@@ -1,0 +1,181 @@
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Card, EmptyState, Pill, Screen } from '@/components/ui';
+import { useLang } from '@/i18n';
+import { getMedications, type Medication } from '@/services/api';
+import { daysUntilISO, localISODate } from '@/services/dates';
+import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { tapLight } from '@/services/haptics';
+
+function scheduleSummary(med: Medication, t: (k: string) => string): string {
+  const weekdayLabels = [t('weekdays.mon'), t('weekdays.tue'), t('weekdays.wed'), t('weekdays.thu'), t('weekdays.fri'), t('weekdays.sat'), t('weekdays.sun')];
+  switch (med.schedule_type) {
+    case 'fixed_times':
+      return med.times.join(' · ');
+    case 'every_x_hours':
+      return `${t('medForm.schedEveryX')}: ${med.interval_hours}h`;
+    case 'weekly':
+      return `${weekdayLabels[med.weekday ?? 0]} · ${med.times[0] ?? ''}`;
+    case 'daily':
+    default:
+      return `${t('medForm.schedDaily')} · ${med.times[0] ?? ''}`;
+  }
+}
+
+/** Estimated units left = starting quantity − doses taken. Descriptive only. */
+function remainingUnits(med: Medication): number | null {
+  if (med.quantity == null) return null;
+  return Math.max(0, med.quantity - (med.doses_taken ?? 0));
+}
+
+function needsRefill(med: Medication): boolean {
+  const left = remainingUnits(med);
+  if (left == null) return false;
+  const threshold = med.refill_threshold ?? 7;
+  return left <= threshold;
+}
+
+type PillTone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger';
+
+/** Countdown status for a time-bound (short-course) treatment. */
+function treatmentStatus(
+  med: Medication,
+  t: (k: string, vars?: Record<string, string | number>) => string,
+): { label: string; tone: PillTone } | null {
+  if (med.course_type !== 'short' || !med.end_date) return null;
+  const d = daysUntilISO(med.end_date);
+  if (d < 0) return { label: t('meds.ended'), tone: 'neutral' };
+  if (d === 0) return { label: t('meds.endsToday'), tone: 'danger' };
+  if (d === 1) return { label: t('meds.endsInDay'), tone: 'warning' };
+  if (d <= 3) return { label: t('meds.endsInDays', { n: d }), tone: 'warning' };
+  return { label: t('meds.endsInDays', { n: d }), tone: 'neutral' };
+}
+
+/** The next dose change that has not yet taken effect. */
+function upcomingDoseChange(med: Medication): { date: string; dose: string } | null {
+  const today = localISODate();
+  const future = (med.dose_changes || [])
+    .filter((dc) => dc.effective_date >= today)
+    .sort((a, b) => a.effective_date.localeCompare(b.effective_date));
+  return future[0] ? { date: future[0].effective_date, dose: future[0].new_dose } : null;
+}
+
+export default function Medications() {
+  const { t } = useLang();
+  const router = useRouter();
+  const [meds, setMeds] = useState<Medication[]>([]);
+  const [showArchived, setShowArchived] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(() => {
+    getMedications(true)
+      .then(setMeds)
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const active = useMemo(() => meds.filter((m) => !m.archived), [meds]);
+  const archived = useMemo(() => meds.filter((m) => m.archived), [meds]);
+
+  const renderMed = (med: Medication) => {
+    const refill = needsRefill(med);
+    const left = remainingUnits(med);
+    const change = upcomingDoseChange(med);
+    const treatment = treatmentStatus(med, t);
+    return (
+      <Pressable
+        key={med.id}
+        onPress={() => { tapLight(); router.push({ pathname: '/medication-form', params: { id: String(med.id) } }); }}
+        style={({ pressed }) => [pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`${med.name} ${med.dose}`}
+      >
+        <Card style={[styles.medCard, med.archived && styles.medCardArchived]}>
+          <View style={styles.medIcon}>
+            <Ionicons name={med.is_injection ? 'fitness-outline' : 'medical'} size={22} color={Colors.primary} />
+          </View>
+          <View style={styles.medBody}>
+            <Text style={styles.medName}>{med.name}{med.dose ? ` · ${med.dose}` : ''}</Text>
+            <Text style={styles.medSchedule}>{scheduleSummary(med, t)}</Text>
+            {med.notes ? <Text style={styles.medNotes} numberOfLines={2}>{med.notes}</Text> : null}
+            {change ? (
+              <Text style={styles.medChange}>
+                {t('medForm.upcomingDoseChange', { dose: change.dose, date: change.date })}
+              </Text>
+            ) : null}
+            <View style={styles.tags}>
+              {refill ? <Pill label={t('meds.refillSoon')} tone="danger" /> : null}
+              {!refill && left != null ? <Pill label={t('meds.remainingCount', { n: left })} tone="neutral" /> : null}
+              {treatment ? <Pill label={treatment.label} tone={treatment.tone} /> : null}
+              {med.course_type === 'short' && !treatment ? <Pill label={t('medForm.courseShort')} tone="warning" /> : null}
+              {med.is_injection ? <Pill label={t('medForm.formInjection')} tone="brand" /> : null}
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
+        </Card>
+      </Pressable>
+    );
+  };
+
+  return (
+    <Screen title={t('meds.title')}>
+      <View style={styles.actions}>
+        <Button
+          label={t('meds.scanPrescription')}
+          icon="camera-outline"
+          variant="primary"
+          onPress={() => router.push('/scan-prescription')}
+        />
+        <Button label={t('meds.addMedication')} icon="add" variant="secondary" onPress={() => router.push('/medication-form')} />
+      </View>
+
+      <View style={styles.list}>
+        {active.length === 0 && !loading ? (
+          <Card><EmptyState icon="medical-outline" message={t('meds.empty')} /></Card>
+        ) : (
+          active.map(renderMed)
+        )}
+      </View>
+
+      {archived.length > 0 ? (
+        <>
+          <Pressable
+            onPress={() => { tapLight(); setShowArchived((v) => !v); }}
+            style={styles.archiveToggle}
+            accessibilityRole="button"
+          >
+            <Ionicons name={showArchived ? 'chevron-down' : 'chevron-forward'} size={16} color={Colors.textSecondary} />
+            <Text style={styles.archiveToggleText}>
+              {showArchived ? t('meds.hideArchived') : t('meds.showArchived', { n: archived.length })}
+            </Text>
+          </Pressable>
+          {showArchived ? <View style={styles.list}>{archived.map(renderMed)}</View> : null}
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  actions: { gap: Spacing.md },
+  list: { marginTop: Spacing.lg, gap: Spacing.md },
+  pressed: { opacity: 0.9 },
+  medCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  medCardArchived: { opacity: 0.6 },
+  medIcon: {
+    width: 44, height: 44, borderRadius: Radius.full, backgroundColor: BrandTint.redFill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  medBody: { flex: 1 },
+  medName: { ...Typography.headline },
+  medSchedule: { ...Typography.footnote, marginTop: 2 },
+  medNotes: { ...Typography.footnote, color: Colors.textSecondary, marginTop: 4, lineHeight: 18 },
+  medChange: { ...Typography.footnote, color: Colors.info, marginTop: 2 },
+  tags: { flexDirection: 'row', gap: Spacing.xs, marginTop: Spacing.sm, flexWrap: 'wrap' },
+  archiveToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, marginTop: Spacing.lg, paddingVertical: Spacing.sm },
+  archiveToggleText: { ...Typography.subhead, color: Colors.textSecondary, fontWeight: '600' },
+});

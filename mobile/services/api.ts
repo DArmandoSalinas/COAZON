@@ -1,0 +1,560 @@
+/**
+ * COAZON API client.
+ *
+ * All requests include the JWT stored in SecureStore. BASE_URL is bundled at
+ * Metro start from EXPO_PUBLIC_API_URL (see mobile/.env). The typed ApiError
+ * carries the HTTP status so callers can branch (401 -> sign out, 404 -> absent).
+ */
+import Constants from 'expo-constants';
+import * as SecureStore from 'expo-secure-store';
+
+const _explicitApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+
+/**
+ * In development, derive the backend host from Expo's dev-server host so the
+ * app "just works" on a physical device or simulator without hand-editing an
+ * IP. Expo serves Metro on e.g. "192.168.1.50:8081"; we reuse that host with
+ * the API port (8000). An explicit EXPO_PUBLIC_API_URL always wins (prod / EAS
+ * builds, or pointing dev at a remote/staging server).
+ */
+const API_PORT = 8000;
+
+function _deriveDevApiUrl(): string | null {
+  const hostUri =
+    Constants.expoConfig?.hostUri
+    || (Constants as unknown as { expoGoConfig?: { debuggerHost?: string } }).expoGoConfig?.debuggerHost
+    || (Constants as unknown as { manifest2?: { extra?: { expoClient?: { hostUri?: string } } } }).manifest2?.extra?.expoClient?.hostUri
+    || (Constants as unknown as { manifest?: { debuggerHost?: string } }).manifest?.debuggerHost
+    || null;
+  if (!hostUri) return null;
+  const host = String(hostUri).replace(/^\w+:\/\//, '').split(':')[0];
+  if (!host) return null;
+  return `http://${host}:${API_PORT}`;
+}
+
+/** Production fallback so a missing env never hard-crashes a release binary. */
+const PRODUCTION_API_FALLBACK = 'https://api-production-5ee0.up.railway.app';
+
+function _resolveBaseUrl(): string {
+  if (_explicitApiUrl) return _explicitApiUrl;
+  const fromExtra = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl?.trim();
+  if (fromExtra) return fromExtra;
+  if (__DEV__) return _deriveDevApiUrl() ?? `http://127.0.0.1:${API_PORT}`;
+  return PRODUCTION_API_FALLBACK;
+}
+
+export const BASE_URL = _resolveBaseUrl();
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: unknown;
+
+  constructor(message: string, status: number, opts?: { detail?: unknown }) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = opts?.detail;
+  }
+}
+
+// --- Centralized 401 handling -----------------------------------------------
+type UnauthorizedHandler = () => void;
+let _onUnauthorized: UnauthorizedHandler | null = null;
+let _unauthorizedInFlight = false;
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  _onUnauthorized = handler;
+}
+
+function _notifyUnauthorized(): void {
+  if (_unauthorizedInFlight) return;
+  _unauthorizedInFlight = true;
+  try {
+    _onUnauthorized?.();
+  } finally {
+    setTimeout(() => { _unauthorizedInFlight = false; }, 0);
+  }
+}
+
+const TOKEN_KEY = 'coazon_jwt';
+
+export async function saveToken(token: string): Promise<void> {
+  await SecureStore.setItemAsync(TOKEN_KEY, token);
+}
+
+export async function getToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(TOKEN_KEY);
+}
+
+export async function deleteToken(): Promise<void> {
+  await SecureStore.deleteItemAsync(TOKEN_KEY);
+}
+
+// --- Base fetch wrapper ------------------------------------------------------
+const DEFAULT_REQUEST_TIMEOUT_MS = 45_000;
+
+function _isUnreachableNetworkMessage(message: string): boolean {
+  return /timed out|timeout|network request failed|failed to fetch|aborted|could not connect|connection refused|network error|load failed/i.test(
+    message,
+  );
+}
+
+function _reachabilityHint(apiOrigin: string): string {
+  // Bilingual — this path can fire before LanguageProvider is available.
+  return (
+    `No se pudo conectar con ${apiOrigin} / Could not reach ${apiOrigin}. `
+    + 'Revisa tu conexión e inténtalo de nuevo. / Check your connection and try again.'
+  );
+}
+
+/** RN / Hermes lack AbortSignal.timeout; this is the portable equivalent. */
+export async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number = DEFAULT_REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  let origin = BASE_URL;
+  try { origin = new URL(url).origin; } catch { /* keep BASE_URL */ }
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (e instanceof Error && e.name === 'AbortError') throw new Error(_reachabilityHint(origin));
+    if (_isUnreachableNetworkMessage(msg)) throw new Error(_reachabilityHint(origin));
+    throw e;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const token = await getToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetchWithTimeout(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    const rawDetail = (err as { detail?: unknown }).detail;
+    const detail = formatFastApiDetail(rawDetail);
+    if (res.status === 401 && token) _notifyUnauthorized();
+    throw new ApiError(detail || `Request failed: ${res.status}`, res.status, { detail: rawDetail });
+  }
+
+  if (res.status === 204) return undefined as T;
+  const text = await res.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
+}
+
+/** FastAPI returns `detail` as a string or a list of validation objects. */
+function formatFastApiDetail(detail: unknown): string {
+  if (detail == null) return '';
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (item && typeof item === 'object' && 'msg' in item) {
+          const o = item as { msg?: string; loc?: unknown[] };
+          const where = Array.isArray(o.loc) ? o.loc.filter((x) => x !== 'body').join('.') : '';
+          return where ? `${where}: ${o.msg ?? ''}` : (o.msg ?? '');
+        }
+        return JSON.stringify(item);
+      })
+      .filter(Boolean)
+      .join(' \u00b7 ');
+  }
+  if (typeof detail === 'object' && detail !== null && 'msg' in detail) {
+    return String((detail as { msg: string }).msg);
+  }
+  return String(detail);
+}
+
+// --- Auth --------------------------------------------------------------------
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+}
+
+export async function register(email: string, password: string): Promise<TokenResponse> {
+  return request<TokenResponse>('POST', '/auth/register', { email, password });
+}
+
+export async function login(email: string, password: string): Promise<TokenResponse> {
+  return request<TokenResponse>('POST', '/auth/login', { email, password });
+}
+
+export async function getMe(): Promise<{ id: number; email: string }> {
+  return request<{ id: number; email: string }>('GET', '/auth/me');
+}
+
+export async function deleteAccount(): Promise<void> {
+  return request<void>('DELETE', '/auth/account');
+}
+
+// --- Profile -----------------------------------------------------------------
+export interface Profile {
+  id: number;
+  email: string;
+  full_name: string;
+  birth_date: string | null;
+  sex: string;
+  language: string;
+  height_cm: number | null;
+  weight_kg: number | null;
+  conditions: string[];
+  allergies: string;
+  cardiologist_name: string;
+  smoking_status: '' | 'never' | 'former' | 'current' | string;
+}
+
+export interface ProfileInput {
+  full_name: string;
+  birth_date?: string | null;
+  sex?: string;
+  language?: 'es' | 'en';
+  height_cm?: number | null;
+  weight_kg?: number | null;
+  conditions?: string[];
+  allergies?: string;
+  cardiologist_name?: string;
+  smoking_status?: '' | 'never' | 'former' | 'current';
+}
+
+export async function getProfile(): Promise<Profile> {
+  return request<Profile>('GET', '/profile');
+}
+
+export async function upsertProfile(data: ProfileInput): Promise<Profile> {
+  return request<Profile>('POST', '/profile', data);
+}
+
+// --- Medications -------------------------------------------------------------
+export type ScheduleType = 'fixed_times' | 'every_x_hours' | 'daily' | 'weekly' | 'custom';
+export type MedForm = 'tablet' | 'capsule' | 'injection' | 'drops' | 'other';
+export type CourseType = 'continuous' | 'short';
+
+export interface DoseChange {
+  id: number;
+  effective_date: string;
+  new_dose: string;
+  note: string;
+  applied: boolean;
+}
+
+export interface Medication {
+  id: number;
+  name: string;
+  brand: string;
+  form: MedForm;
+  dose: string;
+  notes: string;
+  schedule_type: ScheduleType;
+  times: string[];
+  interval_hours: number | null;
+  weekday: number | null;
+  course_type: CourseType;
+  start_date: string | null;
+  end_date: string | null;
+  quantity: number | null;
+  refill_threshold: number | null;
+  is_injection: boolean;
+  archived: boolean;
+  dose_changes: DoseChange[];
+  /** Doses recorded as taken (all-time) — used for refill estimates. */
+  doses_taken: number;
+}
+
+export type MedicationInput = Omit<Medication, 'id' | 'archived' | 'dose_changes' | 'doses_taken'>;
+
+export async function getMedications(includeArchived = false): Promise<Medication[]> {
+  return request<Medication[]>('GET', `/medications?include_archived=${includeArchived}`);
+}
+
+export async function createMedication(data: MedicationInput): Promise<Medication> {
+  return request<Medication>('POST', '/medications', data);
+}
+
+export async function updateMedication(id: number, data: MedicationInput): Promise<Medication> {
+  return request<Medication>('PUT', `/medications/${id}`, data);
+}
+
+export async function archiveMedication(id: number, archived = true): Promise<Medication> {
+  return request<Medication>('POST', `/medications/${id}/archive?archived=${archived}`);
+}
+
+export async function deleteMedication(id: number): Promise<void> {
+  return request<void>('DELETE', `/medications/${id}`);
+}
+
+export interface DoseEvent {
+  id: number;
+  medication_id: number;
+  scheduled_for: string;
+  status: 'taken' | 'missed' | 'skipped';
+  acted_at: string | null;
+}
+
+export async function recordDoseEvent(input: {
+  medication_id: number;
+  scheduled_for: string;
+  status?: 'taken' | 'missed' | 'skipped';
+}): Promise<DoseEvent> {
+  return request<DoseEvent>('POST', '/medications/dose-events', { status: 'taken', ...input });
+}
+
+export async function getDoseEvents(limit = 200): Promise<DoseEvent[]> {
+  return request<DoseEvent[]>('GET', `/medications/dose-events?limit=${limit}`);
+}
+
+export type InjectionSite = 'abdomen' | 'thigh' | 'arm';
+export interface InjectionLog {
+  id: number;
+  applied_at: string;
+  site: InjectionSite;
+  note: string;
+}
+
+export async function logInjection(medId: number, site: InjectionSite, note = ''): Promise<InjectionLog> {
+  return request<InjectionLog>('POST', `/medications/${medId}/injections`, { site, note });
+}
+
+export async function getInjections(medId: number): Promise<InjectionLog[]> {
+  return request<InjectionLog[]>('GET', `/medications/${medId}/injections`);
+}
+
+export async function addDoseChange(medId: number, input: {
+  effective_date: string;
+  new_dose: string;
+  note?: string;
+}): Promise<DoseChange> {
+  return request<DoseChange>('POST', `/medications/${medId}/dose-changes`, input);
+}
+
+// --- Metrics -----------------------------------------------------------------
+export interface MetricType {
+  id: number;
+  key: string;
+  label: string;
+  unit: string;
+  target_min: number | null;
+  target_max: number | null;
+  enabled: boolean;
+}
+
+export interface MetricEntry {
+  id: number;
+  metric_key: string;
+  value: number;
+  value_secondary: number | null;
+  heart_rate: number | null;
+  context: 'am' | 'pm' | '';
+  note: string;
+  measured_at: string;
+}
+
+export interface TriggeredAlarm {
+  message: string;
+  metric_key: string;
+}
+
+export interface MetricEntryResult {
+  entry: MetricEntry;
+  alarms: TriggeredAlarm[];
+}
+
+export async function getMetricTypes(): Promise<MetricType[]> {
+  return request<MetricType[]>('GET', '/metrics/types');
+}
+
+export async function getMetricEntries(metricKey?: string, days = 90): Promise<MetricEntry[]> {
+  const q = metricKey ? `metric_key=${metricKey}&days=${days}` : `days=${days}`;
+  return request<MetricEntry[]>('GET', `/metrics/entries?${q}`);
+}
+
+export async function createMetricEntry(input: {
+  metric_key: string;
+  value: number;
+  value_secondary?: number | null;
+  heart_rate?: number | null;
+  context?: 'am' | 'pm' | '';
+  note?: string;
+  measured_at?: string;
+}): Promise<MetricEntryResult> {
+  return request<MetricEntryResult>('POST', '/metrics/entries', input);
+}
+
+export async function deleteMetricEntry(id: number): Promise<void> {
+  return request<void>('DELETE', `/metrics/entries/${id}`);
+}
+
+// --- Studies -----------------------------------------------------------------
+export interface Study {
+  id: number;
+  name: string;
+  status: 'requested' | 'scheduled' | 'done';
+  requested_date: string | null;
+  scheduled_date: string | null;
+  result_note: string;
+}
+
+export async function getStudies(): Promise<Study[]> {
+  return request<Study[]>('GET', '/studies');
+}
+
+export async function createStudy(data: Omit<Study, 'id'>): Promise<Study> {
+  return request<Study>('POST', '/studies', data);
+}
+
+export async function updateStudy(id: number, data: Omit<Study, 'id'>): Promise<Study> {
+  return request<Study>('PUT', `/studies/${id}`, data);
+}
+
+export async function deleteStudy(id: number): Promise<void> {
+  return request<void>('DELETE', `/studies/${id}`);
+}
+
+// --- Appointments ------------------------------------------------------------
+export interface Appointment {
+  id: number;
+  title: string;
+  location: string;
+  scheduled_at: string;
+  note: string;
+}
+
+export async function getAppointments(): Promise<Appointment[]> {
+  return request<Appointment[]>('GET', '/appointments');
+}
+
+export async function createAppointment(data: Omit<Appointment, 'id'>): Promise<Appointment> {
+  return request<Appointment>('POST', '/appointments', data);
+}
+
+export async function deleteAppointment(id: number): Promise<void> {
+  return request<void>('DELETE', `/appointments/${id}`);
+}
+
+// --- Emergency contacts ------------------------------------------------------
+export interface EmergencyContact {
+  id: number;
+  name: string;
+  phone: string;
+  relationship_label: string;
+}
+
+export async function getContacts(): Promise<EmergencyContact[]> {
+  return request<EmergencyContact[]>('GET', '/contacts');
+}
+
+export async function createContact(data: Omit<EmergencyContact, 'id'>): Promise<EmergencyContact> {
+  return request<EmergencyContact>('POST', '/contacts', data);
+}
+
+export async function deleteContact(id: number): Promise<void> {
+  return request<void>('DELETE', `/contacts/${id}`);
+}
+
+// --- Report ------------------------------------------------------------------
+export interface MetricSummary {
+  metric_key: string;
+  label: string;
+  unit: string;
+  count: number;
+  avg: number | null;
+  avg_secondary: number | null;
+  min: number | null;
+  max: number | null;
+  latest: number | null;
+  latest_secondary: number | null;
+  latest_at: string | null;
+}
+
+export interface ReportMedication {
+  name: string;
+  dose: string;
+  schedule: string;
+  is_injection: boolean;
+  course_type: string;
+}
+
+export interface ReportSummary {
+  patient_name: string;
+  generated_at: string;
+  period_days: number;
+  patient?: {
+    birth_date: string | null;
+    sex: string;
+    height_cm: number | null;
+    weight_kg: number | null;
+    conditions: string[];
+    allergies: string;
+    cardiologist_name: string;
+    smoking_status: string;
+  };
+  medications: ReportMedication[];
+  metrics: MetricSummary[];
+  adherence: { taken: number; missed: number; skipped: number; total_events: number; percent: number | null };
+  studies: Study[];
+  appointments: Appointment[];
+  disclaimer: string;
+}
+
+export async function getReportSummary(days = 30): Promise<ReportSummary> {
+  return request<ReportSummary>('GET', `/report/summary?days=${days}`);
+}
+
+// --- AI (bounded) ------------------------------------------------------------
+export interface ParsedMedication {
+  name: string;
+  brand: string;
+  dose: string;
+  form: MedForm;
+  schedule_type: ScheduleType;
+  times: string[];
+  interval_hours: number | null;
+  weekday: number | null;
+  course_type: CourseType;
+  quantity: number | null;
+  notes: string;
+  is_injection: boolean;
+}
+
+export async function getAiStatus(): Promise<{ ai_available: boolean }> {
+  return request<{ ai_available: boolean }>('GET', '/ai/status');
+}
+
+export async function parsePrescription(imageBase64: string): Promise<{
+  medications: ParsedMedication[];
+  ai_available: boolean;
+  notice: string;
+}> {
+  return request('POST', '/ai/parse-prescription', { image_base64: imageBase64 });
+}
+
+export async function nlLog(text: string): Promise<{
+  metric_key: string | null;
+  value: number | null;
+  value_secondary: number | null;
+  heart_rate: number | null;
+  understood: boolean;
+  ai_available: boolean;
+  notice: string;
+}> {
+  return request('POST', '/ai/nl-log', { text });
+}
+
+export async function aiSummary(days = 30): Promise<{ summary: string; ai_available: boolean }> {
+  return request('POST', `/ai/summary?days=${days}`);
+}
+
+export async function aiAsk(question: string): Promise<{ answer: string; ai_available: boolean }> {
+  return request('POST', '/ai/ask', { question });
+}

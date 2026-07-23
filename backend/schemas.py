@@ -1,0 +1,417 @@
+"""Pydantic request/response schemas."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
+# --- Auth --------------------------------------------------------------------
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+# --- Profile (the single patient) -------------------------------------------
+
+class ProfileIn(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+    birth_date: Optional[date] = None
+    sex: str = Field(default="", max_length=16)
+    language: Literal["es", "en"] = "es"
+    height_cm: Optional[float] = Field(default=None, gt=50, lt=280)
+    weight_kg: Optional[float] = Field(default=None, gt=20, lt=400)
+    conditions: list[str] = Field(default_factory=list, max_length=20)
+    allergies: str = Field(default="", max_length=1000)
+    cardiologist_name: str = Field(default="", max_length=120)
+    smoking_status: Literal["", "never", "former", "current"] = ""
+
+    @field_validator("conditions")
+    @classmethod
+    def _clean_conditions(cls, v: list[str]) -> list[str]:
+        out: list[str] = []
+        for item in v:
+            s = (item or "").strip()[:80]
+            if s and s not in out:
+                out.append(s)
+        return out[:20]
+
+
+class ProfileOut(BaseModel):
+    id: int
+    email: EmailStr
+    full_name: str
+    birth_date: Optional[date]
+    sex: str
+    language: str
+    height_cm: Optional[float] = None
+    weight_kg: Optional[float] = None
+    conditions: list[str] = Field(default_factory=list)
+    allergies: str = ""
+    cardiologist_name: str = ""
+    smoking_status: str = ""
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Medications -------------------------------------------------------------
+
+ScheduleType = Literal["fixed_times", "every_x_hours", "daily", "weekly", "custom"]
+MedForm = Literal["tablet", "capsule", "injection", "drops", "other"]
+CourseType = Literal["continuous", "short"]
+
+
+class MedicationIn(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    brand: str = Field(default="", max_length=160)
+    form: MedForm = "tablet"
+    dose: str = Field(default="", max_length=80)
+    notes: str = Field(default="", max_length=2000)
+
+    schedule_type: ScheduleType = "daily"
+    times: list[str] = Field(default_factory=list)
+    interval_hours: Optional[int] = Field(default=None, ge=1, le=24)
+    weekday: Optional[int] = Field(default=None, ge=0, le=6)
+
+    course_type: CourseType = "continuous"
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    quantity: Optional[int] = Field(default=None, ge=0)
+    refill_threshold: Optional[int] = Field(default=None, ge=0)
+    is_injection: bool = False
+
+    @field_validator("times")
+    @classmethod
+    def _validate_times(cls, v: list[str]) -> list[str]:
+        if len(v) > 12:
+            raise ValueError("Too many times (max 12 per day).")
+        for t in v:
+            parts = t.split(":")
+            if len(parts) != 2 or not (parts[0].isdigit() and parts[1].isdigit()):
+                raise ValueError(f"Invalid time '{t}', expected HH:MM")
+            h, m = int(parts[0]), int(parts[1])
+            if not (0 <= h <= 23 and 0 <= m <= 59):
+                raise ValueError(f"Invalid time '{t}'")
+        return v
+
+    @model_validator(mode="after")
+    def _validate_schedule_consistency(self) -> "MedicationIn":
+        if self.schedule_type == "every_x_hours" and not self.interval_hours:
+            raise ValueError("schedule_type 'every_x_hours' requires interval_hours.")
+        if self.schedule_type == "weekly" and self.weekday is None:
+            raise ValueError("schedule_type 'weekly' requires weekday.")
+        if self.schedule_type == "fixed_times" and not self.times:
+            raise ValueError("schedule_type 'fixed_times' requires at least one time.")
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date.")
+        return self
+
+
+class DoseChangeOut(BaseModel):
+    id: int
+    effective_date: date
+    new_dose: str
+    note: str
+    applied: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DoseChangeIn(BaseModel):
+    effective_date: date
+    new_dose: str = Field(min_length=1, max_length=80)
+    note: str = Field(default="", max_length=500)
+
+
+class MedicationOut(BaseModel):
+    id: int
+    name: str
+    brand: str
+    form: str
+    dose: str
+    notes: str
+    schedule_type: str
+    times: list[str]
+    interval_hours: Optional[int]
+    weekday: Optional[int]
+    course_type: str
+    start_date: Optional[date]
+    end_date: Optional[date]
+    quantity: Optional[int]
+    refill_threshold: Optional[int]
+    is_injection: bool
+    archived: bool
+    dose_changes: list[DoseChangeOut] = Field(default_factory=list)
+    # Count of doses recorded as taken (all-time). With `quantity` this lets
+    # the app estimate remaining supply for refill visibility — descriptive
+    # arithmetic only, never advice.
+    doses_taken: int = 0
+
+
+class InjectionLogIn(BaseModel):
+    site: Literal["abdomen", "thigh", "arm"]
+    note: str = Field(default="", max_length=300)
+    applied_at: Optional[datetime] = None
+
+
+class InjectionLogOut(BaseModel):
+    id: int
+    applied_at: datetime
+    site: str
+    note: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DoseEventIn(BaseModel):
+    medication_id: int
+    scheduled_for: datetime
+    status: Literal["taken", "missed", "skipped"] = "taken"
+
+
+class DoseEventOut(BaseModel):
+    id: int
+    medication_id: int
+    scheduled_for: datetime
+    status: str
+    acted_at: Optional[datetime]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Metrics -----------------------------------------------------------------
+
+MetricKey = Literal["blood_pressure", "heart_rate", "weight", "glucose", "spo2", "custom"]
+
+
+class MetricEntryIn(BaseModel):
+    metric_key: str = Field(max_length=32, pattern=r"^[a-z][a-z0-9_]{1,31}$")
+    value: float = Field(gt=0, lt=2000)
+    value_secondary: Optional[float] = Field(default=None, gt=0, lt=2000)
+    heart_rate: Optional[int] = Field(default=None, ge=20, le=300)
+    context: Literal["am", "pm", ""] = ""
+    note: str = Field(default="", max_length=500)
+    measured_at: Optional[datetime] = None
+
+
+class MetricEntryOut(BaseModel):
+    id: int
+    metric_key: str
+    value: float
+    value_secondary: Optional[float]
+    heart_rate: Optional[int]
+    context: str
+    note: str
+    measured_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TriggeredAlarm(BaseModel):
+    message: str
+    metric_key: str
+
+
+class MetricEntryResult(BaseModel):
+    """A created entry plus any deterministic red-flag alarms it triggered."""
+    entry: MetricEntryOut
+    alarms: list[TriggeredAlarm] = Field(default_factory=list)
+
+
+class MetricTypeOut(BaseModel):
+    id: int
+    key: str
+    label: str
+    unit: str
+    target_min: Optional[float]
+    target_max: Optional[float]
+    enabled: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Studies & appointments --------------------------------------------------
+
+class StudyIn(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    status: Literal["requested", "scheduled", "done"] = "requested"
+    requested_date: Optional[date] = None
+    scheduled_date: Optional[date] = None
+    result_note: str = Field(default="", max_length=2000)
+
+
+class StudyOut(BaseModel):
+    id: int
+    name: str
+    status: str
+    requested_date: Optional[date]
+    scheduled_date: Optional[date]
+    result_note: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Emergency contacts ------------------------------------------------------
+
+class EmergencyContactIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=3, max_length=40)
+    relationship_label: str = Field(default="", max_length=60)
+
+
+class EmergencyContactOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    relationship_label: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Appointments ------------------------------------------------------------
+
+class AppointmentIn(BaseModel):
+    title: str = Field(default="", max_length=160)
+    location: str = Field(default="", max_length=200)
+    scheduled_at: datetime
+    note: str = Field(default="", max_length=1000)
+
+
+class AppointmentOut(BaseModel):
+    id: int
+    title: str
+    location: str
+    scheduled_at: datetime
+    note: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Report ------------------------------------------------------------------
+
+class MetricSummary(BaseModel):
+    metric_key: str
+    label: str
+    unit: str
+    count: int
+    avg: Optional[float] = None
+    avg_secondary: Optional[float] = None
+    min: Optional[float] = None
+    max: Optional[float] = None
+    latest: Optional[float] = None
+    latest_secondary: Optional[float] = None
+    latest_at: Optional[datetime] = None
+
+
+class ReportMedication(BaseModel):
+    name: str
+    dose: str
+    schedule: str
+    is_injection: bool
+    course_type: str
+
+
+class AdherenceSummary(BaseModel):
+    taken: int
+    missed: int = 0
+    skipped: int = 0
+    total_events: int
+    percent: Optional[int] = None
+
+
+class ReportPatientInfo(BaseModel):
+    """Patient-reported profile snapshot for the doctor PDF — not a diagnosis."""
+    birth_date: Optional[date] = None
+    sex: str = ""
+    height_cm: Optional[float] = None
+    weight_kg: Optional[float] = None
+    conditions: list[str] = Field(default_factory=list)
+    allergies: str = ""
+    cardiologist_name: str = ""
+    smoking_status: str = ""
+
+
+class ReportSummary(BaseModel):
+    patient_name: str
+    generated_at: datetime
+    period_days: int
+    patient: ReportPatientInfo = Field(default_factory=ReportPatientInfo)
+    medications: list[ReportMedication]
+    metrics: list[MetricSummary]
+    adherence: AdherenceSummary
+    studies: list[StudyOut]
+    appointments: list[AppointmentOut] = Field(default_factory=list)
+    disclaimer: str
+
+
+# --- AI (bounded; never diagnostic) -----------------------------------------
+
+class ParsedMedication(BaseModel):
+    name: str = ""
+    brand: str = ""
+    dose: str = ""
+    form: str = "tablet"
+    schedule_type: str = "daily"
+    times: list[str] = Field(default_factory=list)
+    interval_hours: Optional[int] = None
+    weekday: Optional[int] = None
+    course_type: str = "continuous"
+    quantity: Optional[int] = None
+    notes: str = ""
+    is_injection: bool = False
+
+
+class ParsePrescriptionRequest(BaseModel):
+    # ~6 MB of base64 ≈ a 4.5 MB image — far above what the app sends after
+    # client-side resize, but a hard cap against payload/cost abuse.
+    image_base64: str = Field(
+        min_length=32,
+        max_length=6_000_000,
+        description="Base64-encoded JPEG/PNG of the prescription",
+    )
+
+
+class ParsePrescriptionResponse(BaseModel):
+    medications: list[ParsedMedication]
+    ai_available: bool
+    notice: str
+
+
+class NlLogRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class NlLogResponse(BaseModel):
+    metric_key: Optional[str] = None
+    value: Optional[float] = None
+    value_secondary: Optional[float] = None
+    heart_rate: Optional[int] = None
+    understood: bool = False
+    ai_available: bool = True
+    notice: str = ""
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+
+
+class AskResponse(BaseModel):
+    answer: str
+    ai_available: bool
+
+
+class SummaryResponse(BaseModel):
+    summary: str
+    ai_available: bool

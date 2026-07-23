@@ -1,0 +1,380 @@
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Card, EmptyState, Screen } from '@/components/ui';
+import { useLang } from '@/i18n';
+import { createMedication, parsePrescription, type MedicationInput, type ParsedMedication } from '@/services/api';
+import { syncMedicationReminders } from '@/services/notifications';
+import { getMedications } from '@/services/api';
+import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { notifySuccess, tapLight } from '@/services/haptics';
+
+type Phase = 'pick' | 'analyzing' | 'review' | 'saving';
+
+function parseTimesInput(raw: string): string[] {
+  return raw
+    .split(/[,;\s]+/)
+    .map((t) => t.trim())
+    .filter((t) => /^\d{1,2}:\d{2}$/.test(t));
+}
+
+/**
+ * Post-OCR cleanup: AI often puts "1/4" / "por la noche" only in notes and
+ * leaves dose as the tablet strength ("3 mg") with time 00:00. Promote the
+ * take-amount into dose and map night language to a sensible clock time.
+ */
+function normalizeParsedMed(m: ParsedMedication): ParsedMedication {
+  const notes = (m.notes || '').trim();
+  const dose = (m.dose || '').trim();
+  const notesLower = notes.toLowerCase();
+  let nextDose = dose;
+  let nextNotes = notes;
+  let nextTimes = Array.isArray(m.times) ? [...m.times] : [];
+
+  const fraction =
+    notes.match(/\b(\d+\s*\/\s*\d+)\b/)?.[1]?.replace(/\s+/g, '')
+    || notes.match(/\b(media|½)\b/i)?.[1];
+
+  const hasFractionInDose = /\d+\s*\/\s*\d+|media|½/i.test(dose);
+  if (fraction && !hasFractionInDose) {
+    const strength = dose || '';
+    nextDose = strength
+      ? `${fraction} tableta (${strength})`
+      : `${fraction} tableta`;
+    // Drop the redundant "tomar 1/4…" phrase from notes if we promoted it.
+    nextNotes = notes
+      .replace(/\btomar\s+\d+\s*\/\s*\d+(\s*(de\s+)?tableta)?/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/^[\s·,.-]+|[\s·,.-]+$/g, '')
+      .trim();
+  }
+
+  const looksMidnight = nextTimes.length === 0 || nextTimes.every((t) => t === '00:00' || t === '0:00');
+  if (looksMidnight) {
+    if (/noche|acostarse|antes de dormir|bedtime|night/i.test(notesLower) || /noche|night/i.test(dose.toLowerCase())) {
+      nextTimes = ['21:00'];
+    } else if (/mañana|morning|ayunas/i.test(notesLower)) {
+      nextTimes = ['08:00'];
+    } else if (/tarde|afternoon|evening/i.test(notesLower)) {
+      nextTimes = ['18:00'];
+    } else if (nextTimes.length === 0) {
+      nextTimes = ['08:00'];
+    }
+  }
+
+  return {
+    ...m,
+    dose: nextDose,
+    notes: nextNotes,
+    times: nextTimes,
+  };
+}
+
+export default function ScanPrescription() {
+  const { t } = useLang();
+  const router = useRouter();
+  const [phase, setPhase] = useState<Phase>('pick');
+  const [meds, setMeds] = useState<ParsedMedication[]>([]);
+  const [selected, setSelected] = useState<Record<number, boolean>>({});
+  const [notice, setNotice] = useState('');
+
+  const updateMed = <K extends keyof ParsedMedication>(index: number, key: K, value: ParsedMedication[K]) => {
+    setMeds((prev) => prev.map((m, i) => (i === index ? { ...m, [key]: value } : m)));
+  };
+
+  const handleImage = async (uri: string) => {
+    setPhase('analyzing');
+    setNotice('');
+    try {
+      const manipulated = await ImageManipulator.manipulateAsync(
+        uri,
+        [{ resize: { width: 1200 } }],
+        { compress: 0.6, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+      );
+      const res = await parsePrescription(manipulated.base64 || '');
+      setNotice(res.notice);
+      if (!res.ai_available) {
+        setMeds([]);
+        setPhase('review');
+        return;
+      }
+      setMeds(res.medications.map(normalizeParsedMed));
+      setSelected(Object.fromEntries(res.medications.map((_, i) => [i, true])));
+      setPhase('review');
+    } catch {
+      setNotice(t('scan.noMeds'));
+      setPhase('review');
+    }
+  };
+
+  const takePhoto = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      setNotice(t('scan.cameraDenied'));
+      Alert.alert(t('common.permissionDeniedTitle'), t('common.cameraPermissionDenied'));
+      return;
+    }
+    const r = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+    if (!r.canceled && r.assets[0]) handleImage(r.assets[0].uri);
+  };
+
+  const pickImage = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setNotice(t('common.photosPermissionDenied'));
+      Alert.alert(t('common.permissionDeniedTitle'), t('common.photosPermissionDenied'));
+      return;
+    }
+    const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] });
+    if (!r.canceled && r.assets[0]) handleImage(r.assets[0].uri);
+  };
+
+  const toParsedInput = (m: ParsedMedication): MedicationInput => {
+    // Normalize incomplete AI-parsed schedules so they pass server validation:
+    // an "every X hours" schedule needs an interval, weekly needs a weekday,
+    // fixed times need at least one time. Otherwise fall back to once-daily.
+    let scheduleType = m.schedule_type || 'daily';
+    const times = Array.isArray(m.times) ? m.times.filter((x) => /^\d{1,2}:\d{2}$/.test(x)) : [];
+    if (scheduleType === 'every_x_hours' && !m.interval_hours) scheduleType = 'daily';
+    if (scheduleType === 'fixed_times' && times.length === 0) scheduleType = 'daily';
+
+    return {
+      name: m.name.trim(),
+      brand: (m.brand || '').trim(),
+      form: m.form || 'tablet',
+      dose: (m.dose || '').trim(),
+      notes: (m.notes || '').trim(),
+      schedule_type: scheduleType,
+      times,
+      interval_hours: scheduleType === 'every_x_hours' ? m.interval_hours : null,
+      weekday: scheduleType === 'weekly' ? (m.weekday ?? 0) : null,
+      course_type: m.course_type || 'continuous',
+      start_date: null,
+      end_date: null,
+      quantity: m.quantity ?? null,
+      refill_threshold: null,
+      is_injection: !!m.is_injection || m.form === 'injection',
+    };
+  };
+
+  const confirm = async () => {
+    setPhase('saving');
+    try {
+      const chosen = meds.filter((_, i) => selected[i] && meds[i].name.trim());
+      for (const m of chosen) {
+        await createMedication(toParsedInput(m));
+      }
+      const all = await getMedications();
+      await syncMedicationReminders(all, t);
+      notifySuccess();
+      router.back();
+    } catch {
+      setNotice(t('common.saveError'));
+      setPhase('review');
+    }
+  };
+
+  const selectedCount = meds.filter((_, i) => selected[i] && meds[i].name.trim()).length;
+
+  return (
+    <Screen title={t('scan.title')} onBack={() => router.back()}>
+      {phase === 'pick' ? (
+        <>
+          <Card accent style={styles.introCard}>
+            <Ionicons name="scan-outline" size={40} color={Colors.primary} />
+            <Text style={styles.intro}>{t('scan.instructions')}</Text>
+          </Card>
+          <Button label={t('scan.takePhoto')} icon="camera-outline" onPress={takePhoto} style={styles.btn} />
+          <Button label={t('scan.pickImage')} icon="image-outline" variant="secondary" onPress={pickImage} style={styles.btn} />
+        </>
+      ) : null}
+
+      {phase === 'analyzing' ? (
+        <Card style={styles.center}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+          <Text style={styles.analyzing}>{t('scan.analyzing')}</Text>
+        </Card>
+      ) : null}
+
+      {phase === 'review' || phase === 'saving' ? (
+        <>
+          {notice ? <Card style={styles.noticeCard}><Text style={styles.notice}>{notice}</Text></Card> : null}
+          {meds.length === 0 ? (
+            <>
+              <Card><EmptyState icon="document-outline" message={t('scan.noMeds')} /></Card>
+              <Button label={t('scan.pickImage')} icon="image-outline" variant="secondary" onPress={() => setPhase('pick')} style={styles.btn} />
+            </>
+          ) : (
+            <>
+              <Text style={styles.reviewTitle}>{t('scan.reviewTitle')}</Text>
+              <Text style={styles.reviewNote}>{t('scan.reviewNote')}</Text>
+              <View style={styles.list}>
+                {meds.map((m, i) => {
+                  const on = !!selected[i];
+                  return (
+                    <Card key={i} style={[styles.medCard, !on && styles.medCardOff]} accent={on}>
+                      <Pressable
+                        onPress={() => { tapLight(); setSelected((s) => ({ ...s, [i]: !s[i] })); }}
+                        style={styles.includeRow}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: on }}
+                        accessibilityLabel={t('scan.include')}
+                      >
+                        <Ionicons
+                          name={on ? 'checkbox' : 'square-outline'}
+                          size={26}
+                          color={on ? Colors.primary : Colors.textTertiary}
+                        />
+                        <Text style={[styles.includeLabel, on && styles.includeLabelOn]}>
+                          {t('scan.include')}
+                        </Text>
+                      </Pressable>
+
+                      <Field label={t('medForm.name')}>
+                        <TextInput
+                          style={styles.input}
+                          value={m.name}
+                          onChangeText={(v) => updateMed(i, 'name', v)}
+                          placeholder={t('medForm.namePlaceholder')}
+                          placeholderTextColor={Colors.textTertiary}
+                          editable={phase === 'review'}
+                        />
+                      </Field>
+
+                      <Field label={t('medForm.dose')}>
+                        <TextInput
+                          style={[styles.input, styles.doseInput]}
+                          value={m.dose}
+                          onChangeText={(v) => updateMed(i, 'dose', v)}
+                          placeholder={t('medForm.dosePlaceholder')}
+                          placeholderTextColor={Colors.textTertiary}
+                          editable={phase === 'review'}
+                        />
+                      </Field>
+
+                      <Field label={t('medForm.brand')}>
+                        <TextInput
+                          style={styles.input}
+                          value={m.brand || ''}
+                          onChangeText={(v) => updateMed(i, 'brand', v)}
+                          placeholder={t('medForm.brand')}
+                          placeholderTextColor={Colors.textTertiary}
+                          editable={phase === 'review'}
+                        />
+                      </Field>
+
+                      <Field label={t('scan.timesHint')}>
+                        <TextInput
+                          style={styles.input}
+                          value={(m.times || []).join(', ')}
+                          onChangeText={(v) => updateMed(i, 'times', parseTimesInput(v))}
+                          placeholder="08:00, 20:00"
+                          placeholderTextColor={Colors.textTertiary}
+                          keyboardType="numbers-and-punctuation"
+                          editable={phase === 'review'}
+                        />
+                      </Field>
+
+                      {m.schedule_type === 'every_x_hours' ? (
+                        <Field label={t('medForm.everyHours')}>
+                          <TextInput
+                            style={styles.input}
+                            value={m.interval_hours != null ? String(m.interval_hours) : ''}
+                            onChangeText={(v) => {
+                              const n = parseInt(v.replace(/\D/g, ''), 10);
+                              updateMed(i, 'interval_hours', Number.isFinite(n) && n > 0 ? n : null);
+                            }}
+                            placeholder="12"
+                            placeholderTextColor={Colors.textTertiary}
+                            keyboardType="number-pad"
+                            editable={phase === 'review'}
+                          />
+                        </Field>
+                      ) : null}
+
+                      <Field label={t('medForm.notes')}>
+                        <TextInput
+                          style={[styles.input, styles.notesInput]}
+                          value={m.notes || ''}
+                          onChangeText={(v) => updateMed(i, 'notes', v)}
+                          placeholder={t('medForm.notesPlaceholder')}
+                          placeholderTextColor={Colors.textTertiary}
+                          multiline
+                          editable={phase === 'review'}
+                        />
+                      </Field>
+
+                      <Text style={styles.scheduleHint}>
+                        {[m.form, scheduleLabel(m, t)].filter(Boolean).join(' · ')}
+                      </Text>
+                    </Card>
+                  );
+                })}
+              </View>
+              <Button
+                label={t('scan.confirmAll')}
+                icon="save-outline"
+                loading={phase === 'saving'}
+                disabled={selectedCount === 0}
+                onPress={confirm}
+                style={styles.btn}
+              />
+            </>
+          )}
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+function scheduleLabel(m: ParsedMedication, t: (k: string, vars?: Record<string, string | number>) => string): string {
+  if (m.schedule_type === 'every_x_hours' && m.interval_hours) return t('scan.scheduleEvery', { n: m.interval_hours });
+  if (m.schedule_type === 'fixed_times' || m.schedule_type === 'daily') return (m.times || []).join(', ');
+  if (m.schedule_type === 'weekly') return t('scan.scheduleWeekly');
+  return '';
+}
+
+const styles = StyleSheet.create({
+  introCard: { alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.lg },
+  intro: { ...Typography.callout, color: Colors.textSecondary, textAlign: 'center' },
+  btn: { marginTop: Spacing.sm },
+  center: { alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.xl },
+  analyzing: { ...Typography.callout, color: Colors.textSecondary },
+  noticeCard: { backgroundColor: Colors.warningSoft, marginBottom: Spacing.md },
+  notice: { ...Typography.footnote, color: Colors.text },
+  reviewTitle: { ...Typography.title3, marginBottom: Spacing.xs },
+  reviewNote: { ...Typography.footnote, marginBottom: Spacing.md },
+  list: { gap: Spacing.md },
+  medCard: { gap: Spacing.sm },
+  medCardOff: { opacity: 0.55 },
+  includeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.xs },
+  includeLabel: { ...Typography.subhead, color: Colors.textSecondary },
+  includeLabelOn: { color: Colors.primary, fontWeight: '700' },
+  field: { gap: 6 },
+  fieldLabel: { ...Typography.caption, color: Colors.textSecondary, fontWeight: '700' },
+  input: {
+    ...Typography.body,
+    backgroundColor: Colors.surfaceSunken,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    minHeight: 50,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  doseInput: { ...Typography.headline, color: Colors.primary },
+  notesInput: { minHeight: 72, textAlignVertical: 'top' },
+  scheduleHint: { ...Typography.caption, color: Colors.textTertiary, marginTop: Spacing.xs },
+});

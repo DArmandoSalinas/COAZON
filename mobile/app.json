@@ -1,0 +1,78 @@
+{
+  "expo": {
+    "name": "COAZON",
+    "slug": "coazon",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "coazon",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#5E0C11"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.coazon.app",
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSCameraUsageDescription": "COAZON uses the camera to scan prescriptions and register medications. / COAZON usa la cámara para escanear tu receta médica y registrar tus medicamentos.",
+        "NSPhotoLibraryUsageDescription": "COAZON accesses your photos to import a prescription. / COAZON accede a tus fotos para importar una receta médica.",
+        "NSUserNotificationsUsageDescription": "COAZON sends reminders for medication doses and blood-pressure readings. / COAZON envía recordatorios de tomas y mediciones de presión."
+      },
+      "runtimeVersion": "1.0.0"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#5E0C11"
+      },
+      "package": "com.coazon.app",
+      "versionCode": 1,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "COAZON accesses your photos to import a prescription. / COAZON accede a tus fotos para importar una receta médica.",
+          "cameraPermission": "COAZON uses the camera to scan prescriptions. / COAZON usa la cámara para escanear tu receta médica.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#771617"
+        }
+      ],
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "66859ac1-6804-46e8-a862-b244c50d57e9"
+      },
+      "apiUrl": "https://api-production-5ee0.up.railway.app"
+    },
+    "owner": "dsalinas798"
+  }
+}

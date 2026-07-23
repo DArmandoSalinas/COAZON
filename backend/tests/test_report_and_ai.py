@@ -1,0 +1,122 @@
+import pytest
+
+
+@pytest.fixture
+def patient(auth_client):
+    auth_client.post("/profile", json={"full_name": "Manuel Salinas", "language": "es"})
+    return auth_client
+
+
+def test_report_summary(patient):
+    patient.post("/medications", json={
+        "name": "Concor", "dose": "1.25 mg", "form": "tablet",
+        "schedule_type": "every_x_hours", "times": ["08:00"], "interval_hours": 12, "course_type": "continuous",
+    })
+    patient.post("/metrics/entries", json={"metric_key": "blood_pressure", "value": 128, "value_secondary": 82})
+    patient.post("/metrics/entries", json={"metric_key": "weight", "value": 78.0})
+
+    res = patient.get("/report/summary?days=30")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["patient_name"] == "Manuel Salinas"
+    assert len(data["medications"]) == 1
+    assert data["medications"][0]["schedule"] == "cada 12 horas"
+    keys = {m["metric_key"] for m in data["metrics"]}
+    assert {"blood_pressure", "weight"}.issubset(keys)
+    assert "disclaimer" in data and data["disclaimer"]
+
+
+def test_appointments_and_contacts(patient):
+    a = patient.post("/appointments", json={"title": "Cardiología", "location": "Christus", "scheduled_at": "2026-09-01T10:00:00"})
+    assert a.status_code == 201
+    assert len(patient.get("/appointments").json()) == 1
+
+    c = patient.post("/contacts", json={"name": "Diego", "phone": "8112345678", "relationship_label": "Hijo"})
+    assert c.status_code == 201
+    contacts = patient.get("/contacts").json()
+    assert contacts[0]["name"] == "Diego"
+
+    assert patient.delete(f"/contacts/{contacts[0]['id']}").status_code == 204
+    assert patient.get("/contacts").json() == []
+
+
+def test_studies_crud(patient):
+    s = patient.post("/studies", json={"name": "Ecocardiograma", "status": "requested", "result_note": ""})
+    assert s.status_code == 201
+    sid = s.json()["id"]
+    upd = patient.put(f"/studies/{sid}", json={"name": "Ecocardiograma", "status": "done", "result_note": "Normal"})
+    assert upd.json()["status"] == "done"
+
+
+def test_report_includes_adherence_breakdown_and_appointments(patient):
+    med = patient.post("/medications", json={
+        "name": "Concor", "dose": "1.25 mg", "form": "tablet",
+        "schedule_type": "daily", "times": ["08:00"], "course_type": "continuous",
+    }).json()
+    patient.post("/medications/dose-events", json={
+        "medication_id": med["id"], "scheduled_for": "2099-01-01T08:00:00", "status": "taken",
+    })
+    patient.post("/appointments", json={"title": "Cardiología", "location": "", "scheduled_at": "2099-09-01T10:00:00"})
+
+    data = patient.get("/report/summary?days=36500").json()
+    assert data["adherence"]["taken"] == 1
+    assert data["adherence"]["missed"] == 0
+    assert data["adherence"]["percent"] == 100
+    assert len(data["appointments"]) == 1
+
+
+def test_dose_event_idempotent_upsert(patient):
+    med = patient.post("/medications", json={
+        "name": "Concor", "dose": "1.25 mg", "form": "tablet",
+        "schedule_type": "daily", "times": ["08:00"], "course_type": "continuous",
+    }).json()
+    body = {"medication_id": med["id"], "scheduled_for": "2099-01-01T08:00:00", "status": "taken"}
+    first = patient.post("/medications/dose-events", json=body)
+    second = patient.post("/medications/dose-events", json={**body, "status": "skipped"})
+    assert first.status_code == 201 and second.status_code == 201
+    events = patient.get("/medications/dose-events").json()
+    assert len(events) == 1
+    assert events[0]["status"] == "skipped"
+
+
+def test_delete_missing_resources_return_404(patient):
+    assert patient.delete("/metrics/entries/999").status_code == 404
+    assert patient.delete("/studies/999").status_code == 404
+    assert patient.delete("/appointments/999").status_code == 404
+    assert patient.delete("/contacts/999").status_code == 404
+
+
+def test_schedule_consistency_validation(patient):
+    bad = patient.post("/medications", json={
+        "name": "X", "schedule_type": "every_x_hours", "times": ["08:00"], "course_type": "continuous",
+    })
+    assert bad.status_code == 422
+
+    bad2 = patient.post("/medications", json={
+        "name": "X", "schedule_type": "weekly", "times": ["08:00"], "course_type": "continuous",
+    })
+    assert bad2.status_code == 422
+
+    bad3 = patient.post("/medications", json={
+        "name": "X", "schedule_type": "fixed_times", "times": [], "course_type": "continuous",
+    })
+    assert bad3.status_code == 422
+
+
+def test_ai_endpoints_degrade_without_key(patient):
+    # No OPENAI_API_KEY in the test env -> graceful fallback, never 500.
+    assert patient.get("/ai/status").json()["ai_available"] is False
+
+    ocr = patient.post("/ai/parse-prescription", json={"image_base64": "a" * 64})
+    assert ocr.status_code == 200
+    assert ocr.json()["ai_available"] is False
+    assert ocr.json()["medications"] == []
+
+    nl = patient.post("/ai/nl-log", json={"text": "pesé 78 kilos"})
+    assert nl.status_code == 200 and nl.json()["ai_available"] is False
+
+    summ = patient.post("/ai/summary?days=30")
+    assert summ.status_code == 200 and summ.json()["ai_available"] is False
+
+    ask = patient.post("/ai/ask", json={"question": "¿para qué sirve el bisoprolol?"})
+    assert ask.status_code == 200 and ask.json()["ai_available"] is False
