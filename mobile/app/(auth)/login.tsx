@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -9,12 +10,25 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
 import { ApiError } from '@/services/api';
+import { LegalUrls } from '@/constants/legal';
 import { Button } from '@/components/ui';
 import { HeartLogo } from '@/components/HeartLogo';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { tapLight } from '@/services/haptics';
+
+function passwordStrength(password: string): 'weak' | 'ok' | 'strong' {
+  if (password.length < 8) return 'weak';
+  const hasLetter = /[A-Za-z]/.test(password);
+  const hasNumber = /\d/.test(password);
+  const hasSpecial = /[^A-Za-z0-9]/.test(password);
+  if (hasLetter && hasNumber && (hasSpecial || password.length >= 12)) return 'strong';
+  if (hasLetter && hasNumber) return 'ok';
+  return 'weak';
+}
 
 export default function Login() {
   const { t } = useLang();
@@ -22,8 +36,19 @@ export default function Login() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const strength = useMemo(() => passwordStrength(password), [password]);
+  const strengthLabel =
+    strength === 'strong'
+      ? t('auth.passwordStrengthStrong')
+      : strength === 'ok'
+        ? t('auth.passwordStrengthOk')
+        : t('auth.passwordStrengthWeak');
+  const strengthColor =
+    strength === 'strong' ? Colors.success : strength === 'ok' ? Colors.warning : Colors.danger;
 
   const submit = async () => {
     setError(null);
@@ -38,6 +63,13 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const openHelp = () => {
+    tapLight();
+    Linking.openURL(LegalUrls.support).catch(() => {
+      Linking.openURL('mailto:salinas.diegoarmando03@hotmail.com?subject=Recuperaci%C3%B3n%20COAZON').catch(() => {});
+    });
   };
 
   return (
@@ -70,18 +102,33 @@ export default function Login() {
             value={email}
             onChangeText={setEmail}
           />
-          <TextInput
-            style={styles.input}
-            placeholder={t('auth.password')}
-            placeholderTextColor={Colors.textTertiary}
-            secureTextEntry
-            autoComplete="password"
-            textContentType="password"
-            accessibilityLabel={t('auth.password')}
-            value={password}
-            onChangeText={setPassword}
-          />
-          {mode === 'signup' ? <Text style={styles.hint}>{t('auth.passwordHint')}</Text> : null}
+          <View style={styles.passwordWrap}>
+            <TextInput
+              style={[styles.input, styles.passwordInput]}
+              placeholder={t('auth.password')}
+              placeholderTextColor={Colors.textTertiary}
+              secureTextEntry={!showPassword}
+              autoComplete="password"
+              textContentType="password"
+              accessibilityLabel={t('auth.password')}
+              value={password}
+              onChangeText={setPassword}
+            />
+            <Pressable
+              onPress={() => setShowPassword((v) => !v)}
+              style={styles.eyeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+              hitSlop={8}
+            >
+              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color={Colors.textSecondary} />
+            </Pressable>
+          </View>
+          {mode === 'signup' && password.length > 0 ? (
+            <Text style={[styles.hint, { color: strengthColor }]}>{strengthLabel}</Text>
+          ) : mode === 'signup' ? (
+            <Text style={styles.hint}>{t('auth.passwordHint')}</Text>
+          ) : null}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -89,9 +136,15 @@ export default function Login() {
             label={mode === 'signin' ? t('auth.signIn') : t('auth.createAccount')}
             onPress={submit}
             loading={loading}
-            disabled={!email || !password}
+            disabled={!email || !password || (mode === 'signup' && strength === 'weak')}
             style={styles.submit}
           />
+
+          {mode === 'signin' ? (
+            <Pressable onPress={openHelp} style={styles.help} accessibilityRole="link">
+              <Text style={styles.helpText}>{t('auth.needHelp')}</Text>
+            </Pressable>
+          ) : null}
 
           <Pressable
             onPress={() => { setError(null); setMode(mode === 'signin' ? 'signup' : 'signin'); }}
@@ -152,9 +205,22 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     minHeight: 54,
   },
+  passwordWrap: { position: 'relative' },
+  passwordInput: { paddingRight: 52 },
+  eyeBtn: {
+    position: 'absolute',
+    right: 12,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    minWidth: 44,
+    alignItems: 'center',
+  },
   hint: { ...Typography.caption, color: Colors.textTertiary, marginTop: -Spacing.sm, marginLeft: Spacing.xs },
   error: { ...Typography.footnote, color: Colors.danger },
   submit: { marginTop: Spacing.sm },
+  help: { alignItems: 'center', marginTop: Spacing.xs },
+  helpText: { ...Typography.subhead, color: Colors.primary, fontWeight: '600' },
   switch: { alignItems: 'center', marginTop: Spacing.md },
   switchText: { ...Typography.subhead, color: Colors.textSecondary },
   switchLink: { color: Colors.primary, fontWeight: '700' },

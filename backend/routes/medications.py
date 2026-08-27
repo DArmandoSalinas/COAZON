@@ -217,6 +217,27 @@ def list_dose_events(
     )
 
 
+@router.post("/dose-events/undo", status_code=status.HTTP_204_NO_CONTENT)
+def undo_dose_event(
+    body: DoseEventIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Undo a recorded dose (e.g. accidental 'taken' tap)."""
+    _owned(body.medication_id, user, db)
+    event = (
+        db.query(DoseEvent)
+        .filter(
+            DoseEvent.medication_id == body.medication_id,
+            DoseEvent.scheduled_for == body.scheduled_for,
+        )
+        .first()
+    )
+    if event:
+        db.delete(event)
+        db.commit()
+
+
 # --- Injection logs ----------------------------------------------------------
 
 @router.post("/{med_id}/injections", response_model=InjectionLogOut, status_code=status.HTTP_201_CREATED)

@@ -1,16 +1,27 @@
 /**
- * Local notification engine for COAZON medication + measurement reminders.
+ * Local notification engine for COAZON.
  *
- * Uses expo-notifications calendar triggers. On every plan change the caller
- * invokes syncMedicationReminders() which cancels COAZON-scheduled reminders
- * and reschedules from the current medication list, so the device always
- * matches the server state without duplicates.
+ * Medication doses, measurement reminders, and end-of-course heads-ups share
+ * one scheduling budget (iOS caps pending notifications at ~64). Priority:
+ * today's doses → end-of-course → measurement → future doses. The window is
+ * rebuilt whenever medications change and on every app foreground.
+ *
+ * Dose notifications carry a "Taken" action that records the event without
+ * opening the app (offline-safe via the dose queue).
  */
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { captureException } from './observability';
 import { parseISODateLocal } from './dates';
+import {
+  IOS_NOTIFICATION_BUDGET,
+  planDoseReminders,
+  selectWithinBudget,
+  type PlannedReminder,
+  type ScheduleMed,
+} from './schedule';
+import { recordDoseEventResilient } from './offlineQueue';
 
 try {
   Notifications.setNotificationHandler({
@@ -32,15 +43,19 @@ export interface ReminderMed {
   name: string;
   dose: string;
   schedule_type: ScheduleType;
-  times: string[];              // "HH:MM"
+  times: string[];
   interval_hours?: number | null;
-  weekday?: number | null;      // 0=Mon .. 6=Sun (our model)
+  weekday?: number | null;
   is_injection?: boolean;
+  course_type?: string;
+  end_date?: string | null;
 }
 
 const MED_PREFIX = 'coazon-med';
 const METRIC_PREFIX = 'coazon-metric';
 const END_PREFIX = 'coazon-end';
+const DOSE_CATEGORY = 'coazon-dose';
+const TAKEN_ACTION = 'TAKEN';
 
 /** Minimal translator shape (matches i18n `t`) so reminder copy is localized. */
 export type Translator = (key: string, vars?: Record<string, string | number>) => string;
@@ -66,29 +81,20 @@ export async function ensurePermissions(t?: Translator): Promise<boolean> {
   }
 }
 
-function parseTime(t: string): { hour: number; minute: number } | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim());
-  if (!m) return null;
-  const hour = Number(m[1]);
-  const minute = Number(m[2]);
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-  return { hour, minute };
-}
-
-/** Convert a medication schedule into a list of daily clock times. */
-function dailyTimesFor(med: ReminderMed): { hour: number; minute: number }[] {
-  if (med.schedule_type === 'every_x_hours' && med.interval_hours && med.interval_hours > 0) {
-    const base = parseTime(med.times[0] || '08:00') ?? { hour: 8, minute: 0 };
-    const out: { hour: number; minute: number }[] = [];
-    for (let h = base.hour; h < 24; h += med.interval_hours) out.push({ hour: h, minute: base.minute });
-    return out;
+async function ensureDoseCategory(t?: Translator): Promise<void> {
+  try {
+    await Notifications.setNotificationCategoryAsync(DOSE_CATEGORY, [
+      {
+        identifier: TAKEN_ACTION,
+        buttonTitle: t ? t('notif.takenAction') : 'Tomado',
+        options: {
+          opensAppToForeground: false,
+        },
+      },
+    ]);
+  } catch (e) {
+    captureException(e, { area: 'notifications.category' });
   }
-  return med.times.map(parseTime).filter((x): x is { hour: number; minute: number } => x !== null);
-}
-
-/** Our weekday (0=Mon..6=Sun) -> expo weekday (1=Sun..7=Sat). */
-function toExpoWeekday(w: number): number {
-  return ((w + 1) % 7) + 1;
 }
 
 async function cancelByPrefix(prefix: string): Promise<void> {
@@ -100,111 +106,92 @@ async function cancelByPrefix(prefix: string): Promise<void> {
   );
 }
 
-async function schedule(identifier: string, title: string, body: string, trigger: Notifications.NotificationTriggerInput): Promise<void> {
+async function cancelAllCoazon(): Promise<void> {
+  await cancelByPrefix(MED_PREFIX);
+  await cancelByPrefix(METRIC_PREFIX);
+  await cancelByPrefix(END_PREFIX);
+}
+
+async function schedulePlanned(item: PlannedReminder): Promise<void> {
   await Notifications.scheduleNotificationAsync({
-    identifier,
-    content: { title, body, sound: true },
-    trigger,
+    identifier: item.id,
+    content: {
+      title: item.title,
+      body: item.body,
+      sound: true,
+      categoryIdentifier: item.categoryId,
+      data: item.data,
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: new Date(item.whenMs),
+    },
   });
 }
 
-/**
- * Cancel and reschedule all medication reminders from the current list.
- * Safe to call whenever medications change.
- */
-export async function syncMedicationReminders(meds: ReminderMed[], t?: Translator): Promise<boolean> {
+// --- Measurement prefs (persisted separately; re-applied into the budget) ---
+
+const MEASURE_PREF_KEY = 'coazon.notif.measure';
+
+export interface MeasurePrefs {
+  enabled: boolean;
+  morning: string;
+  evening: string;
+}
+
+const DEFAULT_MEASURE: MeasurePrefs = { enabled: false, morning: '08:00', evening: '20:00' };
+
+export async function getMeasurePrefs(): Promise<MeasurePrefs> {
   try {
-    const granted = await ensurePermissions(t);
-    if (!granted) return false;
-    await cancelByPrefix(MED_PREFIX);
-
-    for (const med of meds) {
-      const title = med.is_injection ? `💉 ${med.name}` : `💊 ${med.name}`;
-      const body = med.dose
-        ? (t ? t('notif.medDoseBody', { dose: med.dose }) : `Es hora de tu dosis: ${med.dose}`)
-        : (t ? t('notif.medDoseBodyNoDose') : 'Es hora de tu dosis');
-
-      if (med.schedule_type === 'weekly') {
-        const time = parseTime(med.times[0] || '09:00') ?? { hour: 9, minute: 0 };
-        const weekday = toExpoWeekday(med.weekday ?? 0);
-        await schedule(
-          `${MED_PREFIX}-${med.id}-w`,
-          title,
-          body,
-          { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday, hour: time.hour, minute: time.minute },
-        );
-        continue;
-      }
-
-      const times = dailyTimesFor(med);
-      let i = 0;
-      for (const time of times) {
-        await schedule(
-          `${MED_PREFIX}-${med.id}-${i++}`,
-          title,
-          body,
-          { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: time.hour, minute: time.minute },
-        );
-      }
-    }
-    return true;
-  } catch (e) {
-    captureException(e, { area: 'notifications.syncMedications' });
-    return false;
+    const raw = await SecureStore.getItemAsync(MEASURE_PREF_KEY);
+    if (!raw) return { ...DEFAULT_MEASURE };
+    return { ...DEFAULT_MEASURE, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_MEASURE };
   }
 }
 
-/** Schedule the doctor's morning/evening blood-pressure diary reminders.
- * Returns false when reminders were requested but notification permission was denied.
- */
-export async function syncMeasurementReminders(
-  opts: {
-    enabled: boolean;
-    morning?: string;   // "HH:MM"
-    evening?: string;
-  },
-  t?: Translator,
-): Promise<boolean> {
-  try {
-    await cancelByPrefix(METRIC_PREFIX);
-    if (!opts.enabled) return true;
-    const granted = await ensurePermissions(t);
-    if (!granted) return false;
+function planMeasurementReminders(prefs: MeasurePrefs, t?: Translator, now: Date = new Date()): PlannedReminder[] {
+  if (!prefs.enabled) return [];
+  const out: PlannedReminder[] = [];
+  const slots: [string, string][] = [];
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(prefs.morning)) slots.push(['am', prefs.morning]);
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(prefs.evening)) slots.push(['pm', prefs.evening]);
 
-    const slots: [string, string][] = [];
-    if (opts.morning) slots.push(['am', opts.morning]);
-    if (opts.evening) slots.push(['pm', opts.evening]);
-
-    for (const [key, raw] of slots) {
-      const time = parseTime(raw);
-      if (!time) continue;
-      await schedule(
-        `${METRIC_PREFIX}-${key}`,
-        t ? t('notif.bpTitle') : '🩺 Medición de presión',
-        key === 'am'
+  for (const [key, raw] of slots) {
+    const [h, m] = raw.split(':').map(Number);
+    // Schedule today's occurrence if still ahead, else tomorrow.
+    for (let dayOffset = 0; dayOffset < 2; dayOffset++) {
+      const when = new Date(now);
+      when.setHours(0, 0, 0, 0);
+      when.setDate(when.getDate() + dayOffset);
+      when.setHours(h, m, 0, 0);
+      if (when.getTime() <= now.getTime()) continue;
+      const dayISO = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')}`;
+      out.push({
+        id: `${METRIC_PREFIX}-${key}-${dayISO}`,
+        priority: 2,
+        whenMs: when.getTime(),
+        title: t ? t('notif.bpTitle') : '🩺 Medición de presión',
+        body: key === 'am'
           ? (t ? t('notif.bpMorningBody') : 'Registra tu presión de la mañana (antes de medicamentos).')
           : (t ? t('notif.bpEveningBody') : 'Registra tu presión de la noche (antes de dormir).'),
-        { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: time.hour, minute: time.minute },
-      );
+      });
+      break;
     }
-    return true;
-  } catch (e) {
-    captureException(e, { area: 'notifications.syncMeasurements' });
-    return false;
   }
+  return out;
 }
 
 // --- Treatment end-of-course reminders --------------------------------------
 
-/** A medication as far as end-of-treatment reminders care. */
 export interface TreatmentMed {
   id: number;
   name: string;
-  course_type: string;        // 'short' | 'continuous'
-  end_date?: string | null;   // "YYYY-MM-DD"
+  course_type: string;
+  end_date?: string | null;
 }
 
-/** Per-medication end-reminder preference, stored on-device. */
 export interface EndReminderPref {
   remind: boolean;
   leadDays: number;
@@ -213,7 +200,6 @@ export interface EndReminderPref {
 export const DEFAULT_END_REMINDER: EndReminderPref = { remind: true, leadDays: 2 };
 
 const END_PREFS_KEY = 'coazon.treatmentReminders';
-/** Fire end-of-course reminders at this local hour (24h). */
 const END_REMINDER_HOUR = 9;
 
 async function readEndPrefs(): Promise<Record<string, EndReminderPref>> {
@@ -242,85 +228,237 @@ export async function setEndReminderPref(medId: number, pref: EndReminderPref): 
   }
 }
 
-async function scheduleAt(identifier: string, title: string, body: string, when: Date): Promise<void> {
-  await Notifications.scheduleNotificationAsync({
-    identifier,
-    content: { title, body, sound: true },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
-  });
-}
+function planTreatmentEndReminders(
+  meds: TreatmentMed[],
+  prefs: Record<string, EndReminderPref>,
+  t?: Translator,
+  now: Date = new Date(),
+): PlannedReminder[] {
+  const out: PlannedReminder[] = [];
+  for (const med of meds.filter((m) => m.course_type === 'short' && !!m.end_date)) {
+    const pref = { ...DEFAULT_END_REMINDER, ...(prefs[String(med.id)] ?? {}) };
+    if (!pref.remind) continue;
+    const end = parseISODateLocal(med.end_date as string);
+    if (!end) continue;
 
-/**
- * Cancel and reschedule end-of-treatment reminders for short-course meds that
- * have an end date. For each, we schedule (a) a heads-up `leadDays` before the
- * end and (b) a note on the final day — both prompting the patient to check
- * with their doctor whether to continue, extend, or stop. Past times are
- * skipped. Safe to call whenever medications change.
- */
-export async function syncTreatmentEndReminders(meds: TreatmentMed[], t?: Translator): Promise<boolean> {
-  try {
-    await cancelByPrefix(END_PREFIX);
-
-    const relevant = meds.filter((m) => m.course_type === 'short' && !!m.end_date);
-    if (relevant.length === 0) return true;
-
-    const prefs = await readEndPrefs();
-    const now = Date.now();
-    let scheduledAny = false;
-
-    for (const med of relevant) {
-      const pref = { ...DEFAULT_END_REMINDER, ...(prefs[String(med.id)] ?? {}) };
-      if (!pref.remind) continue;
-
-      const end = parseISODateLocal(med.end_date as string);
-      if (!end) continue;
-
-      const endDay = new Date(end);
-      endDay.setHours(END_REMINDER_HOUR, 0, 0, 0);
-
-      if (pref.leadDays > 0) {
-        const lead = new Date(end);
-        lead.setDate(lead.getDate() - pref.leadDays);
-        lead.setHours(END_REMINDER_HOUR, 0, 0, 0);
-        if (lead.getTime() > now) {
-          await scheduleAt(
-            `${END_PREFIX}-${med.id}-lead`,
-            t ? t('notif.treatmentEndTitle') : '⏳ Tratamiento por terminar',
-            t
-              ? t('notif.treatmentEndLeadBody', { name: med.name, n: pref.leadDays })
-              : `Tu tratamiento de ${med.name} termina pronto. Consulta a tu médico si debes continuar, extender o suspender.`,
-            lead,
-          );
-          scheduledAny = true;
-        }
-      }
-
-      if (endDay.getTime() > now) {
-        await scheduleAt(
-          `${END_PREFIX}-${med.id}-end`,
-          t ? t('notif.treatmentEndTodayTitle') : '⏳ Último día de tratamiento',
-          t
-            ? t('notif.treatmentEndTodayBody', { name: med.name })
-            : `Hoy es el último día de tu tratamiento de ${med.name}. Consulta a tu médico si debes continuar, extender o suspender.`,
-          endDay,
-        );
-        scheduledAny = true;
+    if (pref.leadDays > 0) {
+      const lead = new Date(end);
+      lead.setDate(lead.getDate() - pref.leadDays);
+      lead.setHours(END_REMINDER_HOUR, 0, 0, 0);
+      if (lead.getTime() > now.getTime()) {
+        out.push({
+          id: `${END_PREFIX}-${med.id}-lead`,
+          priority: 1,
+          whenMs: lead.getTime(),
+          title: t ? t('notif.treatmentEndTitle') : '⏳ Tratamiento por terminar',
+          body: t
+            ? t('notif.treatmentEndLeadBody', { name: med.name, n: pref.leadDays })
+            : `Tu tratamiento de ${med.name} termina pronto. Consulta a tu médico si debes continuar, extender o suspender.`,
+        });
       }
     }
 
-    return scheduledAny;
+    const endDay = new Date(end);
+    endDay.setHours(END_REMINDER_HOUR, 0, 0, 0);
+    if (endDay.getTime() > now.getTime()) {
+      out.push({
+        id: `${END_PREFIX}-${med.id}-end`,
+        priority: 1,
+        whenMs: endDay.getTime(),
+        title: t ? t('notif.treatmentEndTodayTitle') : '⏳ Último día de tratamiento',
+        body: t
+          ? t('notif.treatmentEndTodayBody', { name: med.name })
+          : `Hoy es el último día de tu tratamiento de ${med.name}. Consulta a tu médico si debes continuar, extender o suspender.`,
+      });
+    }
+  }
+  return out;
+}
+
+// --- Unified refresh ---------------------------------------------------------
+
+let _lastMeds: ReminderMed[] = [];
+let _lastTranslator: Translator | undefined;
+let _refreshing = false;
+
+/**
+ * Rebuild the entire reminder window under the iOS budget.
+ * Safe to call frequently (foreground, after med edits, after prefs change).
+ */
+export async function refreshReminderWindow(meds?: ReminderMed[], t?: Translator): Promise<boolean> {
+  if (meds) _lastMeds = meds;
+  if (t) _lastTranslator = t;
+  if (_refreshing) return true;
+  _refreshing = true;
+  try {
+    const translator = _lastTranslator;
+    const granted = await ensurePermissions(translator);
+    if (!granted) return false;
+
+    await ensureDoseCategory(translator);
+    await cancelAllCoazon();
+
+    const now = new Date();
+    const endPrefs = await readEndPrefs();
+    const measurePrefs = await getMeasurePrefs();
+
+    const dosePlans = planDoseReminders(_lastMeds as ScheduleMed[], {
+      now,
+      horizonDays: 7,
+      categoryId: DOSE_CATEGORY,
+      titleFor: (med) => (med.is_injection ? `💉 ${med.name}` : `💊 ${med.name}`),
+      bodyFor: (med) =>
+        med.dose
+          ? (translator ? translator('notif.medDoseBody', { dose: med.dose }) : `Es hora de tu dosis: ${med.dose}`)
+          : (translator ? translator('notif.medDoseBodyNoDose') : 'Es hora de tu dosis'),
+    });
+
+    const endPlans = planTreatmentEndReminders(
+      _lastMeds.map((m) => ({
+        id: m.id,
+        name: m.name,
+        course_type: m.course_type ?? 'continuous',
+        end_date: m.end_date,
+      })),
+      endPrefs,
+      translator,
+      now,
+    );
+    const measurePlans = planMeasurementReminders(measurePrefs, translator, now);
+
+    const selected = selectWithinBudget(
+      [...dosePlans, ...endPlans, ...measurePlans],
+      IOS_NOTIFICATION_BUDGET,
+    );
+
+    for (const item of selected) {
+      try {
+        await schedulePlanned(item);
+      } catch (e) {
+        captureException(e, { area: 'notifications.scheduleOne', id: item.id });
+      }
+    }
+    return true;
   } catch (e) {
-    captureException(e, { area: 'notifications.treatmentEnd' });
+    captureException(e, { area: 'notifications.refreshWindow' });
+    return false;
+  } finally {
+    _refreshing = false;
+  }
+}
+
+/** @deprecated Prefer refreshReminderWindow — kept as a thin alias for call sites. */
+export async function syncMedicationReminders(meds: ReminderMed[], t?: Translator): Promise<boolean> {
+  return refreshReminderWindow(meds, t);
+}
+
+/**
+ * Persist measurement prefs (SecureStore key unchanged) and rebuild the window.
+ * Returns false when reminders were requested but permission was denied.
+ */
+export async function syncMeasurementReminders(
+  opts: { enabled: boolean; morning?: string; evening?: string },
+  t?: Translator,
+): Promise<boolean> {
+  try {
+    const next: MeasurePrefs = {
+      enabled: opts.enabled,
+      morning: opts.morning || DEFAULT_MEASURE.morning,
+      evening: opts.evening || DEFAULT_MEASURE.evening,
+    };
+    await SecureStore.setItemAsync(MEASURE_PREF_KEY, JSON.stringify(next));
+    // Keep whatever dose plan we last knew; measurements layer into the budget.
+    return refreshReminderWindow(undefined, t);
+  } catch (e) {
+    captureException(e, { area: 'notifications.syncMeasurements' });
     return false;
   }
 }
 
+/** @deprecated Prefer refreshReminderWindow — kept for medication-form call sites. */
+export async function syncTreatmentEndReminders(meds: TreatmentMed[], t?: Translator): Promise<boolean> {
+  // Merge into last-known med list when possible so dose reminders aren't wiped.
+  if (meds.length && _lastMeds.length === 0) {
+    _lastMeds = meds.map((m) => ({
+      id: m.id,
+      name: m.name,
+      dose: '',
+      schedule_type: 'daily' as ScheduleType,
+      times: ['08:00'],
+      course_type: m.course_type,
+      end_date: m.end_date,
+    }));
+  } else {
+    _lastMeds = _lastMeds.map((m) => {
+      const upd = meds.find((x) => x.id === m.id);
+      return upd ? { ...m, course_type: upd.course_type, end_date: upd.end_date, name: upd.name } : m;
+    });
+  }
+  return refreshReminderWindow(undefined, t);
+}
+
 export async function cancelAllReminders(): Promise<void> {
   try {
-    await cancelByPrefix(MED_PREFIX);
-    await cancelByPrefix(METRIC_PREFIX);
-    await cancelByPrefix(END_PREFIX);
+    await cancelAllCoazon();
+    _lastMeds = [];
   } catch (e) {
     captureException(e, { area: 'notifications.cancelAll' });
+  }
+}
+
+// --- "Taken" action handler --------------------------------------------------
+
+let _responseSub: Notifications.Subscription | null = null;
+let _appStateSub: { remove: () => void } | null = null;
+
+/**
+ * Register notification response + foreground refresh listeners once.
+ * Call from the root layout after auth is available.
+ */
+export function startNotificationListeners(t?: Translator): () => void {
+  if (t) _lastTranslator = t;
+
+  if (!_responseSub) {
+    _responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      void handleNotificationResponse(response);
+    });
+  }
+
+  if (!_appStateSub) {
+    _appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && _lastMeds.length > 0) {
+        void refreshReminderWindow(undefined, _lastTranslator);
+      }
+    });
+  }
+
+  return () => {
+    _responseSub?.remove();
+    _responseSub = null;
+    _appStateSub?.remove();
+    _appStateSub = null;
+  };
+}
+
+async function handleNotificationResponse(
+  response: Notifications.NotificationResponse,
+): Promise<void> {
+  try {
+    if (response.actionIdentifier !== TAKEN_ACTION) return;
+    const data = response.notification.request.content.data as {
+      type?: string;
+      medication_id?: number | string;
+      scheduled_for?: string;
+    } | undefined;
+    if (!data || data.type !== 'dose' || data.medication_id == null || !data.scheduled_for) return;
+    const medication_id = Number(data.medication_id);
+    if (!Number.isFinite(medication_id)) return;
+    await recordDoseEventResilient({
+      medication_id,
+      scheduled_for: String(data.scheduled_for),
+      status: 'taken',
+    });
+  } catch (e) {
+    captureException(e, { area: 'notifications.takenAction' });
   }
 }

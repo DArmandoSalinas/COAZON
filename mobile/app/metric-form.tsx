@@ -1,21 +1,44 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { ApiError, createMetricEntry, getAiStatus, nlLog } from '@/services/api';
+import { parseMetricText, type NlMetricKey } from '@/services/nlMetric';
+import {
+  defaultWhenState,
+  formatDayChip,
+  isLateNight,
+  parseWhenFromText,
+  recentDayISOs,
+  resolveContext,
+  resolveMeasuredAt,
+  type DayPart,
+  type WhenState,
+} from '@/services/measuredAt';
+import { addDaysISO, localISODate } from '@/services/dates';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { notifySuccess, notifyWarning, tapLight } from '@/services/haptics';
 
-type MetricKey = 'blood_pressure' | 'heart_rate' | 'weight';
+type MetricKey = NlMetricKey;
 
 export default function MetricForm() {
   const { t } = useLang();
   const router = useRouter();
-  const params = useLocalSearchParams<{ metric?: string; context?: string }>();
-  const initial = (params.metric as MetricKey) || 'blood_pressure';
+  const params = useLocalSearchParams<{ metric?: string; context?: string; date?: string }>();
+  const initial = (['blood_pressure', 'heart_rate', 'weight', 'glucose'].includes(params.metric || '')
+    ? params.metric
+    : 'blood_pressure') as MetricKey;
   const initialContext = params.context === 'am' || params.context === 'pm' ? params.context : '';
 
   const [metric, setMetric] = useState<MetricKey>(initial);
@@ -23,40 +46,94 @@ export default function MetricForm() {
   const [diastolic, setDiastolic] = useState('');
   const [heartRate, setHeartRate] = useState('');
   const [weight, setWeight] = useState('');
-  const [context, setContext] = useState<'am' | 'pm' | ''>(initialContext);
+  const [glucose, setGlucose] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [alarms, setAlarms] = useState<string[]>([]);
+
+  const [when, setWhen] = useState<WhenState>(() =>
+    defaultWhenState({ context: initialContext, date: typeof params.date === 'string' ? params.date : undefined }),
+  );
 
   const [aiAvailable, setAiAvailable] = useState(false);
   const [nlText, setNlText] = useState('');
   const [nlLoading, setNlLoading] = useState(false);
   const [nlError, setNlError] = useState<string | null>(null);
+  const [nlHint, setNlHint] = useState<string | null>(null);
 
-  useEffect(() => { getAiStatus().then((s) => setAiAvailable(s.ai_available)).catch(() => {}); }, []);
+  useEffect(() => {
+    getAiStatus().then((s) => setAiAvailable(s.ai_available)).catch(() => {});
+  }, []);
+
+  const dayStrip = useMemo(() => recentDayISOs(14), []);
+  const lateNight = isLateNight();
+  const measuredPreview = useMemo(() => {
+    const iso = resolveMeasuredAt(when);
+    return new Date(iso).toLocaleString(undefined, {
+      weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    });
+  }, [when]);
+
+  const applyParsed = (res: {
+    metric_key: string | null;
+    value: number | null;
+    value_secondary: number | null;
+    heart_rate: number | null;
+    needsDiastolic?: boolean;
+  }) => {
+    if (!res.metric_key) return;
+    const key = res.metric_key as MetricKey;
+    setMetric(key);
+    setAlarms([]);
+    setNlHint(null);
+    if (key === 'blood_pressure') {
+      if (res.value != null) setSystolic(String(Math.round(res.value)));
+      if (res.value_secondary != null) setDiastolic(String(Math.round(res.value_secondary)));
+      else if (res.needsDiastolic || res.value != null) setNlHint(t('metricForm.nlNeedDiastolic'));
+      if (res.heart_rate != null) setHeartRate(String(res.heart_rate));
+    } else if (key === 'heart_rate') {
+      if (res.value != null) setHeartRate(String(Math.round(res.value)));
+    } else if (key === 'weight') {
+      if (res.value != null) setWeight(String(res.value));
+    } else if (key === 'glucose') {
+      if (res.value != null) setGlucose(String(Math.round(res.value)));
+    }
+  };
 
   const interpret = async () => {
     if (!nlText.trim()) return;
     setNlLoading(true);
     setNlError(null);
+    setNlHint(null);
     try {
-      const res = await nlLog(nlText.trim());
-      if (!res.understood || !res.metric_key) {
-        setNlError(t('metricForm.nlNotUnderstood'));
+      const whenHint = parseWhenFromText(nlText);
+      if (whenHint?.dayISO || whenHint?.part) {
+        setWhen((prev) => ({
+          ...prev,
+          dayISO: whenHint.dayISO ?? prev.dayISO,
+          part: (whenHint.part as DayPart) ?? prev.part,
+          now: new Date(),
+        }));
+      }
+
+      const local = parseMetricText(nlText.trim(), metric);
+      if (local) {
+        applyParsed(local);
+        setNlText('');
         return;
       }
-      const key = res.metric_key as MetricKey;
-      setMetric(key);
-      setAlarms([]);
-      if (key === 'blood_pressure') {
-        if (res.value != null) setSystolic(String(Math.round(res.value)));
-        if (res.value_secondary != null) setDiastolic(String(Math.round(res.value_secondary)));
-        if (res.heart_rate != null) setHeartRate(String(res.heart_rate));
-      } else if (key === 'heart_rate') {
-        if (res.value != null) setHeartRate(String(Math.round(res.value)));
-      } else if (key === 'weight') {
-        if (res.value != null) setWeight(String(res.value));
+      const res = await nlLog(nlText.trim(), metric);
+      if (!res.understood || !res.metric_key) {
+        setNlError(res.notice || t('metricForm.nlNotUnderstood'));
+        return;
       }
+      applyParsed({
+        metric_key: res.metric_key,
+        value: res.value,
+        value_secondary: res.value_secondary,
+        heart_rate: res.heart_rate,
+        needsDiastolic: res.metric_key === 'blood_pressure' && res.value != null && res.value_secondary == null,
+      });
       setNlText('');
     } catch {
       setNlError(t('metricForm.nlNotUnderstood'));
@@ -69,12 +146,39 @@ export default function MetricForm() {
     { key: 'blood_pressure', label: t('metrics.bloodPressure'), icon: 'heart-outline' },
     { key: 'heart_rate', label: t('metrics.heartRate'), icon: 'pulse-outline' },
     { key: 'weight', label: t('metrics.weight'), icon: 'scale-outline' },
+    { key: 'glucose', label: t('metrics.glucose'), icon: 'water-outline' },
   ];
 
   const canSave = () => {
     if (metric === 'blood_pressure') return !!systolic && !!diastolic;
     if (metric === 'heart_rate') return !!heartRate;
+    if (metric === 'glucose') return !!glucose;
     return !!weight;
+  };
+
+  const setPart = (part: DayPart) => {
+    tapLight();
+    setWhen((prev) => ({ ...prev, part, now: new Date() }));
+  };
+
+  const setDay = (dayISO: string) => {
+    tapLight();
+    setWhen((prev) => ({
+      ...prev,
+      dayISO,
+      // Picking a past day with "now" is confusing — default to evening diary.
+      part: prev.part === 'now' && dayISO !== localISODate() ? 'pm' : prev.part,
+      now: new Date(),
+    }));
+  };
+
+  const useLastNight = () => {
+    tapLight();
+    setWhen({
+      dayISO: addDaysISO(localISODate(), -1),
+      part: 'pm',
+      now: new Date(),
+    });
   };
 
   const save = async () => {
@@ -82,12 +186,23 @@ export default function MetricForm() {
     setAlarms([]);
     setSaving(true);
     try {
+      const measured_at = resolveMeasuredAt({ ...when, now: new Date() });
+      const context = resolveContext(when);
       const payload =
         metric === 'blood_pressure'
-          ? { metric_key: metric, value: Number(systolic), value_secondary: Number(diastolic), heart_rate: heartRate ? Number(heartRate) : null, context }
+          ? {
+              metric_key: metric,
+              value: Number(systolic),
+              value_secondary: Number(diastolic),
+              heart_rate: heartRate ? Number(heartRate) : null,
+              context,
+              measured_at,
+            }
           : metric === 'heart_rate'
-          ? { metric_key: metric, value: Number(heartRate) }
-          : { metric_key: metric, value: Number(weight) };
+            ? { metric_key: metric, value: Number(heartRate), measured_at, context }
+            : metric === 'glucose'
+              ? { metric_key: metric, value: Number(glucose), measured_at, context }
+              : { metric_key: metric, value: Number(weight), measured_at, context };
 
       const res = await createMetricEntry(payload);
       if (res.alarms.length > 0) {
@@ -108,46 +223,118 @@ export default function MetricForm() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
         <Text style={styles.topTitle}>{t('metricForm.title')}</Text>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.cancel')}>
           <Ionicons name="close" size={26} color={Colors.textSecondary} />
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {aiAvailable ? (
-          <View style={styles.nlBox}>
-            <View style={styles.nlHeader}>
-              <Ionicons name="sparkles-outline" size={16} color={Colors.primary} />
-              <Text style={styles.nlHint}>{t('metricForm.nlHint')}</Text>
+        {lateNight ? (
+          <Pressable onPress={useLastNight} style={styles.lateBanner} accessibilityRole="button">
+            <Ionicons name="moon" size={20} color={Colors.info} />
+            <View style={styles.lateBody}>
+              <Text style={styles.lateTitle}>{t('metricForm.lateNightTitle')}</Text>
+              <Text style={styles.lateBodyText}>{t('metricForm.lateNightBody')}</Text>
             </View>
-            <View style={styles.nlRow}>
-              <TextInput
-                style={styles.nlInput}
-                value={nlText}
-                onChangeText={setNlText}
-                placeholder={t('metricForm.nlPlaceholder')}
-                placeholderTextColor={Colors.textTertiary}
-                onSubmitEditing={interpret}
-                returnKeyType="done"
-              />
-              <Pressable onPress={interpret} style={styles.nlBtn} disabled={nlLoading || !nlText.trim()}>
-                {nlLoading ? <ActivityIndicator color={Colors.textOnPrimary} size="small" /> : <Ionicons name="arrow-forward" size={18} color={Colors.textOnPrimary} />}
-              </Pressable>
-            </View>
-            {nlError ? <Text style={styles.nlErrorText}>{nlError}</Text> : null}
-          </View>
+            <Text style={styles.lateCta}>{t('metricForm.lateNightCta')}</Text>
+          </Pressable>
         ) : null}
 
-        <View style={styles.metricRow}>
+        <View style={styles.nlBox}>
+          <View style={styles.nlHeader}>
+            <Ionicons name="chatbubble-ellipses-outline" size={16} color={Colors.primary} />
+            <Text style={styles.nlHint}>{t('metricForm.nlHint')}</Text>
+          </View>
+          <View style={styles.nlRow}>
+            <TextInput
+              style={styles.nlInput}
+              value={nlText}
+              onChangeText={setNlText}
+              placeholder={t('metricForm.nlPlaceholder')}
+              placeholderTextColor={Colors.textTertiary}
+              onSubmitEditing={interpret}
+              returnKeyType="done"
+            />
+            <Pressable onPress={interpret} style={styles.nlBtn} disabled={nlLoading || !nlText.trim()} accessibilityRole="button">
+              {nlLoading ? <ActivityIndicator color={Colors.textOnPrimary} size="small" /> : <Ionicons name="arrow-forward" size={18} color={Colors.textOnPrimary} />}
+            </Pressable>
+          </View>
+          {nlHint ? <Text style={styles.nlHintOk}>{nlHint}</Text> : null}
+          {nlError ? <Text style={styles.nlErrorText}>{nlError}</Text> : null}
+          {!aiAvailable ? <Text style={styles.nlOfflineNote}>{t('metricForm.nlLocalNote')}</Text> : null}
+        </View>
+
+        <View style={styles.metricGrid}>
           {metricOptions.map((o) => {
             const active = metric === o.key;
             return (
-              <Pressable key={o.key} onPress={() => { tapLight(); setMetric(o.key); setAlarms([]); }} style={[styles.metricChip, active && styles.metricChipActive]}>
-                <Ionicons name={o.icon} size={20} color={active ? Colors.textOnPrimary : Colors.primary} />
-                <Text style={[styles.metricChipText, active && styles.metricChipTextActive]}>{o.label}</Text>
+              <Pressable
+                key={o.key}
+                onPress={() => { tapLight(); setMetric(o.key); setAlarms([]); setNlHint(null); }}
+                style={[styles.metricChip, active && styles.metricChipActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Ionicons name={o.icon} size={22} color={active ? Colors.textOnPrimary : Colors.primary} />
+                <Text style={[styles.metricChipText, active && styles.metricChipTextActive]} numberOfLines={2}>{o.label}</Text>
               </Pressable>
             );
           })}
+        </View>
+
+        {/* When was this measured? — backdating + late-night catch-up */}
+        <View style={styles.whenBox}>
+          <Text style={styles.whenTitle}>{t('metricForm.whenTitle')}</Text>
+          <Text style={styles.whenHint}>{t('metricForm.whenHint')}</Text>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayStrip}>
+            {dayStrip.map((dayISO) => {
+              const active = when.dayISO === dayISO;
+              return (
+                <Pressable
+                  key={dayISO}
+                  onPress={() => setDay(dayISO)}
+                  style={[styles.dayChip, active && styles.dayChipActive]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>
+                    {formatDayChip(dayISO, t)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View style={styles.partRow}>
+            {([
+              { key: 'now' as const, label: t('metricForm.whenNow'), icon: 'time-outline' as const },
+              { key: 'am' as const, label: t('metricForm.contextAm'), icon: 'sunny-outline' as const },
+              { key: 'pm' as const, label: t('metricForm.contextPm'), icon: 'moon-outline' as const },
+            ]).map((p) => {
+              const active = when.part === p.key;
+              const disabled = p.key === 'now' && when.dayISO !== localISODate();
+              return (
+                <Pressable
+                  key={p.key}
+                  onPress={() => { if (!disabled) setPart(p.key); }}
+                  style={[styles.partChip, active && styles.partChipActive, disabled && styles.partChipDisabled]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active, disabled }}
+                >
+                  <Ionicons name={p.icon} size={18} color={active ? Colors.textOnPrimary : disabled ? Colors.textTertiary : Colors.primary} />
+                  <Text style={[styles.partChipText, active && styles.partChipTextActive, disabled && styles.partChipTextDisabled]}>
+                    {p.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.previewRow}>
+            <Ionicons name="calendar-outline" size={16} color={Colors.textSecondary} />
+            <Text style={styles.previewText}>{t('metricForm.whenPreview', { when: measuredPreview })}</Text>
+          </View>
         </View>
 
         {metric === 'blood_pressure' && (
@@ -168,15 +355,6 @@ export default function MetricForm() {
             <Field label={t('metricForm.heartRate')}>
               <TextInput style={styles.input} value={heartRate} onChangeText={setHeartRate} keyboardType="number-pad" placeholder="70" placeholderTextColor={Colors.textTertiary} />
             </Field>
-            <Field label={t('metricForm.context')}>
-              <View style={styles.ctxRow}>
-                {(['am', 'pm'] as const).map((c) => (
-                  <Pressable key={c} onPress={() => { tapLight(); setContext(context === c ? '' : c); }} style={[styles.chip, context === c && styles.chipActive]}>
-                    <Text style={[styles.chipText, context === c && styles.chipTextActive]}>{c === 'am' ? t('metricForm.contextAm') : t('metricForm.contextPm')}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </Field>
           </>
         )}
 
@@ -189,6 +367,13 @@ export default function MetricForm() {
         {metric === 'weight' && (
           <Field label={t('metricForm.weightValue')}>
             <TextInput style={styles.bigInput} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="78.0" placeholderTextColor={Colors.textTertiary} />
+          </Field>
+        )}
+
+        {metric === 'glucose' && (
+          <Field label={t('metrics.glucose')}>
+            <TextInput style={styles.bigInput} value={glucose} onChangeText={setGlucose} keyboardType="number-pad" placeholder="110" placeholderTextColor={Colors.textTertiary} />
+            <Text style={styles.unitHint}>mg/dL</Text>
           </Field>
         )}
 
@@ -216,7 +401,7 @@ export default function MetricForm() {
   );
 }
 
-function Field({ label, children, style }: { label: string; children: React.ReactNode; style?: any }) {
+function Field({ label, children, style }: { label: string; children: React.ReactNode; style?: object }) {
   return (
     <View style={[styles.field, style]}>
       <Text style={styles.label}>{label}</Text>
@@ -230,18 +415,64 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
   topTitle: { ...Typography.title3 },
   content: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xxl },
+
+  lateBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
+    backgroundColor: Colors.infoSoft, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
+  },
+  lateBody: { flex: 1 },
+  lateTitle: { ...Typography.headline, color: Colors.info },
+  lateBodyText: { ...Typography.footnote, color: Colors.textSecondary, marginTop: 2 },
+  lateCta: { ...Typography.subhead, color: Colors.info, fontWeight: '700' },
+
   nlBox: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.lg, gap: Spacing.sm },
   nlHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nlHint: { ...Typography.footnote, color: Colors.textSecondary, flex: 1 },
   nlRow: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
-  nlInput: { flex: 1, ...Typography.body, backgroundColor: Colors.surfaceSunken, borderRadius: Radius.sm, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, minHeight: 44 },
-  nlBtn: { width: 44, height: 44, borderRadius: Radius.sm, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
+  nlInput: { flex: 1, ...Typography.body, backgroundColor: Colors.surfaceSunken, borderRadius: Radius.sm, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, minHeight: 48 },
+  nlBtn: { width: 48, height: 48, borderRadius: Radius.sm, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
   nlErrorText: { ...Typography.footnote, color: Colors.danger },
-  metricRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.lg },
-  metricChip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: Spacing.md, borderRadius: Radius.md, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border },
+  nlHintOk: { ...Typography.footnote, color: Colors.info },
+  nlOfflineNote: { ...Typography.caption, color: Colors.textTertiary },
+
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.lg },
+  metricChip: {
+    width: '48%', flexGrow: 1, minHeight: 72, flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+    gap: 6, paddingVertical: Spacing.md, paddingHorizontal: Spacing.sm, borderRadius: Radius.md,
+    backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border,
+  },
   metricChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  metricChipText: { ...Typography.caption, color: Colors.textSecondary, fontWeight: '700' },
+  metricChipText: { ...Typography.footnote, color: Colors.textSecondary, fontWeight: '700', textAlign: 'center' },
   metricChipTextActive: { color: Colors.textOnPrimary },
+
+  whenBox: {
+    backgroundColor: Colors.surfaceSunken, borderRadius: Radius.md, padding: Spacing.md,
+    marginBottom: Spacing.lg, gap: Spacing.sm,
+  },
+  whenTitle: { ...Typography.headline },
+  whenHint: { ...Typography.footnote, color: Colors.textSecondary, marginBottom: Spacing.xs },
+  dayStrip: { gap: Spacing.xs, paddingVertical: 2 },
+  dayChip: {
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.md,
+    backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, minHeight: 44, justifyContent: 'center',
+  },
+  dayChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  dayChipText: { ...Typography.subhead, color: Colors.textSecondary, fontWeight: '600' },
+  dayChipTextActive: { color: Colors.textOnPrimary },
+  partRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.xs },
+  partChip: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: Spacing.md, borderRadius: Radius.md, backgroundColor: Colors.surface,
+    borderWidth: 1, borderColor: Colors.border, minHeight: 48,
+  },
+  partChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  partChipDisabled: { opacity: 0.4 },
+  partChipText: { ...Typography.footnote, color: Colors.textSecondary, fontWeight: '700' },
+  partChipTextActive: { color: Colors.textOnPrimary },
+  partChipTextDisabled: { color: Colors.textTertiary },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: Spacing.xs },
+  previewText: { ...Typography.footnote, color: Colors.textSecondary, flex: 1 },
+
   field: { marginBottom: Spacing.md },
   label: { ...Typography.subhead, color: Colors.textSecondary, marginBottom: Spacing.sm },
   input: {
@@ -250,18 +481,14 @@ const styles = StyleSheet.create({
   },
   bigInput: {
     ...Typography.largeTitle, textAlign: 'center', backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border,
-    borderRadius: Radius.md, paddingVertical: Spacing.md,
+    borderRadius: Radius.md, paddingVertical: Spacing.md, minHeight: 64,
   },
+  unitHint: { ...Typography.caption, color: Colors.textTertiary, textAlign: 'center', marginTop: Spacing.xs },
   bpNote: { flexDirection: 'row', gap: Spacing.sm, backgroundColor: Colors.infoSoft, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.lg },
   bpNoteText: { ...Typography.footnote, color: Colors.text, flex: 1, lineHeight: 18 },
   bpRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   bpField: { flex: 1 },
   slash: { ...Typography.largeTitle, color: Colors.textTertiary, marginTop: Spacing.lg },
-  ctxRow: { flexDirection: 'row', gap: Spacing.sm },
-  chip: { flex: 1, paddingVertical: Spacing.md, borderRadius: Radius.md, backgroundColor: Colors.surfaceSunken, alignItems: 'center' },
-  chipActive: { backgroundColor: Colors.primary },
-  chipText: { ...Typography.subhead, color: Colors.textSecondary },
-  chipTextActive: { color: Colors.textOnPrimary, fontWeight: '700' },
   alarmBox: { backgroundColor: Colors.dangerSoft, borderRadius: Radius.lg, padding: Spacing.md, marginVertical: Spacing.md },
   alarmHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm },
   alarmTitle: { ...Typography.headline, color: Colors.danger },

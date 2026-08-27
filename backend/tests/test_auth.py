@@ -42,7 +42,7 @@ def test_profile_404_then_created(auth_client):
     # Seeding created default metric types.
     types = auth_client.get("/metrics/types").json()
     keys = {t["key"] for t in types}
-    assert {"blood_pressure", "heart_rate", "weight"}.issubset(keys)
+    assert {"blood_pressure", "heart_rate", "weight", "glucose"}.issubset(keys)
     # Baseline weight logged as first metric entry.
     weights = auth_client.get("/metrics/entries?metric_key=weight").json()
     assert len(weights) == 1

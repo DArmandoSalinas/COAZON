@@ -34,6 +34,25 @@ def create_appointment(body: AppointmentIn, user: User = Depends(get_current_use
     return appt
 
 
+@router.put("/appointments/{appt_id}", response_model=AppointmentOut)
+def update_appointment(
+    appt_id: int,
+    body: AppointmentIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Appointment:
+    appt = db.get(Appointment, appt_id)
+    if not appt or appt.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Appointment not found.")
+    appt.title = body.title
+    appt.location = body.location
+    appt.scheduled_at = body.scheduled_at
+    appt.note = body.note
+    db.commit()
+    db.refresh(appt)
+    return appt
+
+
 @router.delete("/appointments/{appt_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_appointment(appt_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> None:
     appt = db.get(Appointment, appt_id)

@@ -1,14 +1,25 @@
 /**
  * Auth state for COAZON.
  *
- * Holds the session token in SecureStore and exposes a simple state machine:
+ * Holds the session token in memory (see api.ts) and exposes a simple state
+ * machine:
  *   'loading' -> ('authenticated' | 'unauthenticated')
  *
+ * Because the token is not persisted, a cold start (app killed from the app
+ * switcher) has no token and lands on login. Backgrounding keeps the process
+ * alive, so the in-memory token survives and the user stays signed in.
+ *
+ * When a token is present it is validated with GET /auth/me:
+ *   - 200 → authenticated
+ *   - 401 → clear token, unauthenticated
+ *   - network error → keep token, stay authenticated (offline)
+ *
  * Registers a 401 handler with the API client so an expired/invalid token
- * triggers exactly one sign-out.
+ * later triggers exactly one sign-out.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  ApiError,
   deleteToken,
   getMe,
   getToken,
@@ -33,26 +44,57 @@ const Ctx = createContext<AuthCtx | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>('loading');
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const token = await getToken();
-        setState(token ? 'authenticated' : 'unauthenticated');
-      } catch {
-        setState('unauthenticated');
-      }
-    })();
-  }, []);
-
   const signOut = useCallback(async () => {
     await deleteToken();
     identifyUser(null);
-    // Lazy-load notifications so a native module glitch cannot crash cold start.
+    // Lazy-load so a native/module glitch cannot crash cold start.
     try {
       const { cancelAllReminders } = await import('@/services/notifications');
       await cancelAllReminders();
     } catch { /* ignore */ }
+    // Wipe cached health data + offline queue so the next account sees nothing.
+    try {
+      const { cacheClearAll } = await import('@/services/cache');
+      await cacheClearAll();
+    } catch { /* ignore */ }
+    try {
+      const { clearDoseEventQueue } = await import('@/services/offlineQueue');
+      await clearDoseEventQueue();
+    } catch { /* ignore */ }
     setState('unauthenticated');
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await getToken();
+        if (!token) {
+          if (!cancelled) setState('unauthenticated');
+          return;
+        }
+        try {
+          const me = await getMe();
+          if (cancelled) return;
+          identifyUser(String(me.id));
+          setState('authenticated');
+        } catch (e) {
+          if (cancelled) return;
+          // Invalid / expired token — force a clean sign-out.
+          if (e instanceof ApiError && e.status === 401) {
+            await deleteToken();
+            identifyUser(null);
+            setState('unauthenticated');
+            return;
+          }
+          // Offline or transient network: keep the session so the app can use cache.
+          setState('authenticated');
+        }
+      } catch {
+        if (!cancelled) setState('unauthenticated');
+      }
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {

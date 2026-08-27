@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -40,6 +40,7 @@ export function HeartLogo({ size = 64, animated: animatedProp = true }: { size?:
   const offset = useRef(new Animated.Value(PERIOD)).current;
   const beat = useRef(new Animated.Value(0)).current;
   const [reduceMotion, setReduceMotion] = useState(false);
+  // Respect system Reduce Motion — decorative ECG/heartbeat never overrides it.
   const animated = animatedProp && !reduceMotion;
 
   useEffect(() => {
@@ -142,7 +143,18 @@ export function HeartLogo({ size = 64, animated: animatedProp = true }: { size?:
     </Svg>
   );
 
-  if (!animated) return body;
+  // Decorative mark — hide from VoiceOver so it doesn't interrupt reading.
+  if (!animated) {
+    return <View accessible={false} importantForAccessibility="no-hide-descendants">{body}</View>;
+  }
 
-  return <Animated.View style={{ transform: [{ scale }] }}>{body}</Animated.View>;
+  return (
+    <Animated.View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      style={{ transform: [{ scale }] }}
+    >
+      {body}
+    </Animated.View>
+  );
 }

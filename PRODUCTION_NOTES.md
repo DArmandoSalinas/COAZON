@@ -22,9 +22,36 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    | `TRUSTED_PROXY_COUNT` | `1` (Railway's proxy) |
 
 4. Verify: `GET /health` → 200 and `GET /ready` → 200 (`database: true`).
-5. Schema is created via `create_all` at boot. If you later change columns on an
-   existing production DB, introduce Alembic before deploying that change —
-   `create_all` never alters existing tables.
+5. **Legal pages:** Privacy and Support are static HTML under `/legal/`
+   (mounted in `main.py`). Keep `legal/` and `backend/legal/` in sync:
+
+   ```bash
+   cp legal/*.html backend/legal/
+   # then redeploy
+   curl -sI https://api-production-5ee0.up.railway.app/legal/privacy.html
+   curl -sI https://api-production-5ee0.up.railway.app/legal/support.html
+   ```
+
+6. **Schema / Alembic:** boot still calls `create_all` for brand-new databases.
+   Alembic is initialized (`backend/alembic/`) with revision
+   `a762584f3328` matching the current models. On the **existing** Railway
+   Postgres (already created by `create_all`), stamp once so future migrations
+   apply cleanly:
+
+   ```bash
+   cd backend
+   # against the production DATABASE_URL (Railway shell or local with URL set):
+   alembic stamp head
+   ```
+
+   For the **next** schema change:
+
+   ```bash
+   alembic revision --autogenerate -m "describe change"
+   alembic upgrade head   # run against prod before/at deploy
+   ```
+
+   Do **not** rely on `create_all` to alter existing tables — it never will.
 
 Notes:
 - Rate limiting is in-memory (single instance). If you scale horizontally, move it to Redis.
@@ -40,6 +67,41 @@ Notes:
 4. Dev never needs `.env`: the app auto-derives the API host from Expo's dev server.
 
 See also **`docs/APPLE_PUBLISH.md`** for TestFlight vs App Store readiness.
+
+## Shipping a JS-only fix over the air (EAS Update)
+
+Builds ≥ 6 embed `expo-updates` (runtime version `1.0.0`, channels `preview` /
+`production` set per build profile in `eas.json`). For changes that touch **only
+JS/TS/assets** (no new native modules, no app.json native config):
+
+```bash
+cd mobile
+npx eas-cli update --channel production --message "fix: <what changed>"
+```
+
+Users get it on the next two app launches (download on first, applied on second).
+Rules:
+- **Never** OTA a change that adds/upgrades a native module or edits plugins/
+  Info.plist — that needs a real EAS build + TestFlight/App Store.
+- If `runtimeVersion` changes (e.g. app version bump), updates only reach builds
+  with the same runtime version — cut a new build first, then update that channel.
+- Verify an update with `npx eas-cli update:list --branch production`.
+
+## Sentry (crash reporting) — activation checklist
+
+Both sides ship **disabled by default** and are safe no-ops until configured:
+
+1. Create two Sentry projects (e.g. `coazon-mobile`, `coazon-api`).
+2. Mobile: set `EXPO_PUBLIC_SENTRY_DSN` in `eas.json` env (both profiles) or as an
+   EAS env var; replace `YOUR_SENTRY_ORG` in `app.json` → `@sentry/react-native/expo`
+   plugin options.
+3. Source maps: add `SENTRY_AUTH_TOKEN` as an EAS secret and remove
+   `SENTRY_DISABLE_AUTO_UPLOAD` from `eas.json` (it is set to keep builds green
+   while Sentry is unconfigured). Local Release builds also need
+   `SENTRY_DISABLE_AUTO_UPLOAD=true` until that token exists, or Xcode fails
+   at the upload step.
+4. Backend: set `SENTRY_DSN` on the Railway service.
+5. `send_default_pii` is off on both sides on purpose (health data) — keep it off.
 
 ## Invariants to preserve
 

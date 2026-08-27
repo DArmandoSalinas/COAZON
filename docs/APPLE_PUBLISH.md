@@ -8,10 +8,14 @@ Use this to go from “code ready” to a TestFlight build, then App Store revie
 |---|---|
 | **EAS iOS build** | `eas init` done (`extra.eas.projectId` in `app.json`), Apple Developer account, `eas build --platform ios --profile preview` |
 | **TestFlight** | Build succeeds, ASC app record exists (`com.coazon.app`), submitted via `eas submit` or Transporter |
-| **App Store submit** | Privacy Policy + Support URLs are **public HTTPS pages** (not only GitHub markdown), ASC medical questionnaire answered, screenshots + description ready |
+| **App Store submit** | Privacy Policy + Support URLs are **public HTTPS pages** on the API host (`/legal/*.html`), ASC medical questionnaire answered, screenshots + description ready |
 
-**Current product code** is in good shape for an **internal / TestFlight** build once EAS project id + Apple credentials are set. It is **not** App Store–review ready until legal URLs are hosted and ASC metadata is complete.
+**Current product code** is in good shape for an **internal / TestFlight** build once EAS project id + Apple credentials are set. Legal pages ship with the FastAPI backend at:
 
+- `https://api-production-5ee0.up.railway.app/legal/privacy.html`
+- `https://api-production-5ee0.up.railway.app/legal/support.html`
+
+Use those same URLs in App Store Connect and keep `mobile/constants/legal.ts` resolving from `EXPO_PUBLIC_API_URL` (default). After editing HTML: `cp legal/*.html backend/legal/` and redeploy.
 ---
 
 ## 1. One-time Expo / EAS
@@ -35,9 +39,9 @@ Confirm `eas.json` production/preview both use:
 3. Categories: Health & Fitness (or Medical — answer ASC medical questions carefully; COAZON is a **wellness / logging** companion, **not** a regulated medical device).
 4. Age rating / content: health info, no user-generated public content.
 5. Required URLs in ASC:
-   - Privacy Policy → replace GitHub blob with a hosted page (see `docs/PRIVACY_POLICY.md`).
-   - Support URL → hosted page from `docs/SUPPORT.md`.
-6. Update `mobile/constants/legal.ts` to the same final URLs.
+   - Privacy Policy → `https://api-production-5ee0.up.railway.app/legal/privacy.html`
+   - Support URL → `https://api-production-5ee0.up.railway.app/legal/support.html`
+6. In-app links resolve from the API base via `mobile/constants/legal.ts` (optional env overrides: `EXPO_PUBLIC_PRIVACY_URL` / `EXPO_PUBLIC_SUPPORT_URL`).
 
 ## 3. Build & TestFlight
 

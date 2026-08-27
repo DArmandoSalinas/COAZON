@@ -17,6 +17,7 @@ from schemas import (
     TriggeredAlarm,
 )
 from security import get_current_user
+from seed import seed_defaults
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
 
@@ -85,6 +86,8 @@ def _evaluate_alarms(db: Session, user_id: int, entry: MetricEntry) -> list[Trig
 
 @router.get("/types", response_model=list[MetricTypeOut])
 def list_types(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[MetricType]:
+    # Ensure newly added defaults (e.g. glucose) appear for existing patients.
+    seed_defaults(db, user.id)
     return db.query(MetricType).filter(MetricType.user_id == user.id, MetricType.enabled.is_(True)).all()
 
 

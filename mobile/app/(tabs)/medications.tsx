@@ -1,11 +1,12 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Pill, Screen } from '@/components/ui';
 import { useLang } from '@/i18n';
-import { getMedications, type Medication } from '@/services/api';
-import { daysUntilISO, localISODate } from '@/services/dates';
+import { apiPaths, getMedications, readCachedGet, type Medication } from '@/services/api';
+import { localISODate } from '@/services/dates';
+import { treatmentStatus } from '@/services/schedule';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
@@ -37,22 +38,6 @@ function needsRefill(med: Medication): boolean {
   return left <= threshold;
 }
 
-type PillTone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger';
-
-/** Countdown status for a time-bound (short-course) treatment. */
-function treatmentStatus(
-  med: Medication,
-  t: (k: string, vars?: Record<string, string | number>) => string,
-): { label: string; tone: PillTone } | null {
-  if (med.course_type !== 'short' || !med.end_date) return null;
-  const d = daysUntilISO(med.end_date);
-  if (d < 0) return { label: t('meds.ended'), tone: 'neutral' };
-  if (d === 0) return { label: t('meds.endsToday'), tone: 'danger' };
-  if (d === 1) return { label: t('meds.endsInDay'), tone: 'warning' };
-  if (d <= 3) return { label: t('meds.endsInDays', { n: d }), tone: 'warning' };
-  return { label: t('meds.endsInDays', { n: d }), tone: 'neutral' };
-}
-
 /** The next dose change that has not yet taken effect. */
 function upcomingDoseChange(med: Medication): { date: string; dose: string } | null {
   const today = localISODate();
@@ -69,11 +54,22 @@ export default function Medications() {
   const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const networkLanded = useRef(false);
+
   const load = useCallback(() => {
     getMedications(true)
-      .then(setMeds)
+      .then((m) => { networkLanded.current = true; setMeds(m); })
       .catch(() => {})
       .finally(() => setLoading(false));
+  }, []);
+
+  // Instant paint from the last-known list while the network round-trip runs.
+  useEffect(() => {
+    readCachedGet<Medication[]>(apiPaths.medications(true))
+      .then((cached) => {
+        if (cached && !networkLanded.current) { setMeds(cached); setLoading(false); }
+      })
+      .catch(() => {});
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -85,7 +81,10 @@ export default function Medications() {
     const refill = needsRefill(med);
     const left = remainingUnits(med);
     const change = upcomingDoseChange(med);
-    const treatment = treatmentStatus(med, t);
+    const status = treatmentStatus(med);
+    const treatment = status
+      ? { label: t(status.labelKey, status.vars), tone: status.tone }
+      : null;
     return (
       <Pressable
         key={med.id}

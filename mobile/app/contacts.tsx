@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Screen } from '@/components/ui';
@@ -47,10 +47,21 @@ export default function Contacts() {
                 <Text style={styles.rowTitle}>{c.name}</Text>
                 <Text style={styles.rowSub}>{c.phone}{c.relationship_label ? ` · ${c.relationship_label}` : ''}</Text>
               </View>
-              <Pressable onPress={() => call(c.phone)} style={styles.callBtn} accessibilityRole="button">
-                <Ionicons name="call" size={18} color={Colors.textOnPrimary} />
+              <Pressable onPress={() => call(c.phone)} style={styles.callBtn} accessibilityRole="button" accessibilityLabel={t('emergency.callContact')}>
+                <Ionicons name="call" size={20} color={Colors.textOnPrimary} />
               </Pressable>
-              <Pressable onPress={() => { deleteContact(c.id).then(load); }} hitSlop={8}>
+              <Pressable
+                onPress={() => {
+                  Alert.alert(t('common.delete'), c.name, [
+                    { text: t('common.cancel'), style: 'cancel' },
+                    { text: t('common.delete'), style: 'destructive', onPress: () => { deleteContact(c.id).then(load); } },
+                  ]);
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.delete')}
+                style={styles.trashHit}
+              >
                 <Ionicons name="trash-outline" size={20} color={Colors.textTertiary} />
               </Pressable>
             </Card>
@@ -72,5 +83,6 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, gap: 6 },
   rowTitle: { ...Typography.body, fontWeight: '600' },
   rowSub: { ...Typography.footnote },
-  callBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.success, alignItems: 'center', justifyContent: 'center' },
+  callBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.success, alignItems: 'center', justifyContent: 'center' },
+  trashHit: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

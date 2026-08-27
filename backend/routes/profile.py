@@ -51,10 +51,15 @@ def _to_out(user: User) -> ProfileOut:
 
 
 @router.get("", response_model=ProfileOut)
-def get_profile(user: User = Depends(get_current_user)) -> ProfileOut:
+def get_profile(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProfileOut:
     # 404 signals the mobile route guard to show onboarding.
     if not _is_complete(user):
         raise HTTPException(status_code=404, detail="Profile not set up yet.")
+    # Keep default metrics/alarms current for existing patients (e.g. glucose).
+    seed_defaults(db, user.id)
     return _to_out(user)
 
 

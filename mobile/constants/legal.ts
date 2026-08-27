@@ -1,13 +1,26 @@
 /**
  * Public legal / support URLs for App Store Connect and in-app links.
  *
- * Replace these with your hosted pages before App Store submit.
- * Until then, the in-app buttons open the markdown sources on GitHub
- * once the repo is public — or any URL you set here.
+ * Defaults to {API}/legal/*.html so links work in local dev and on Railway
+ * without a separate static host (same pattern as ARMATUS).
  */
+import { BASE_URL } from '@/services/api';
+
+function legalBase(): string {
+  const override = process.env.EXPO_PUBLIC_LEGAL_BASE_URL?.replace(/\/$/, '');
+  if (override) return override;
+  return `${BASE_URL.replace(/\/$/, '')}/legal`;
+}
+
+const base = legalBase();
+
 export const LegalUrls = {
   /** Required by App Store Connect */
-  privacyPolicy: 'https://github.com/DArmandoSalinas/Heart/blob/main/docs/PRIVACY_POLICY.md',
+  privacyPolicy:
+    process.env.EXPO_PUBLIC_PRIVACY_URL?.trim()
+    || `${base}/privacy.html`,
   /** Required by App Store Connect */
-  support: 'https://github.com/DArmandoSalinas/Heart/blob/main/docs/SUPPORT.md',
+  support:
+    process.env.EXPO_PUBLIC_SUPPORT_URL?.trim()
+    || `${base}/support.html`,
 };

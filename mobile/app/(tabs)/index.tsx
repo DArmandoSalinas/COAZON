@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,49 +8,28 @@ import { ProgressRing } from '@/components/charts';
 import { HeartLogo } from '@/components/HeartLogo';
 import { useLang } from '@/i18n';
 import {
+  apiPaths,
   getAppointments,
   getDoseEvents,
   getMedications,
   getMetricEntries,
-  recordDoseEvent,
+  readCachedGet,
   type Appointment,
+  type DoseEvent,
   type Medication,
   type MetricEntry,
 } from '@/services/api';
+import {
+  flushDoseEventQueue,
+  getQueuedDoseEvents,
+  recordDoseEventResilient,
+  undoDoseEventResilient,
+} from '@/services/offlineQueue';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
-import { localISODate } from '@/services/dates';
+import { addDaysISO, localISODate } from '@/services/dates';
+import { isLateNight } from '@/services/measuredAt';
+import { todaysSlots, type DoseSlot } from '@/services/schedule';
 import { notifySuccess, tapMedium } from '@/services/haptics';
-
-interface DoseSlot {
-  key: string;
-  medId: number;
-  name: string;
-  dose: string;
-  time: string;
-  isInjection: boolean;
-}
-
-function todaysSlots(meds: Medication[]): DoseSlot[] {
-  const today = new Date();
-  const jsWeekday = (today.getDay() + 6) % 7; // 0=Mon..6=Sun
-  const slots: DoseSlot[] = [];
-
-  for (const med of meds) {
-    const push = (time: string) =>
-      slots.push({ key: `${med.id}-${time}`, medId: med.id, name: med.name, dose: med.dose, time, isInjection: med.is_injection });
-
-    if (med.schedule_type === 'weekly') {
-      if ((med.weekday ?? 0) === jsWeekday) push(med.times[0] || '09:00');
-    } else if (med.schedule_type === 'every_x_hours' && med.interval_hours) {
-      const base = med.times[0] || '08:00';
-      const [h, m] = base.split(':').map(Number);
-      for (let hh = h; hh < 24; hh += med.interval_hours) push(`${String(hh).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`);
-    } else {
-      (med.times.length ? med.times : ['08:00']).forEach(push);
-    }
-  }
-  return slots.sort((a, b) => a.time.localeCompare(b.time));
-}
 
 function daysUntil(iso: string): number {
   const target = new Date(iso);
@@ -83,28 +62,64 @@ export default function Today() {
     return t('today.greetingEvening');
   }, [t]);
 
-  const load = useCallback(() => {
-    const today = localISODate();
-    return Promise.all([getMedications(), getMetricEntries(undefined, 30), getDoseEvents(200), getAppointments()])
-      .then(([m, e, events, appts]) => {
-        setMeds(m);
-        setEntries(e);
-        setAppointments(appts);
-        const taken = new Set<string>();
-        for (const ev of events) {
-          if (ev.scheduled_for.startsWith(today) && ev.status === 'taken') {
-            const time = ev.scheduled_for.slice(11, 16);
-            taken.add(`${ev.medication_id}-${time}`);
-          }
+  const networkLanded = useRef(false);
+
+  const applyData = useCallback(
+    async (m: Medication[], e: MetricEntry[], events: DoseEvent[], appts: Appointment[]) => {
+      const today = localISODate();
+      setMeds(m);
+      setEntries(e);
+      setAppointments(appts);
+      const taken = new Set<string>();
+      for (const ev of events) {
+        if (ev.scheduled_for.startsWith(today) && ev.status === 'taken') {
+          taken.add(`${ev.medication_id}-${ev.scheduled_for.slice(11, 16)}`);
         }
-        setTakenKeys(taken);
+      }
+      // Doses marked while offline live in the queue until they sync — count them.
+      const queued = await getQueuedDoseEvents().catch(() => []);
+      for (const q of queued) {
+        if (q.scheduled_for.startsWith(today) && q.status === 'taken') {
+          taken.add(`${q.medication_id}-${q.scheduled_for.slice(11, 16)}`);
+        }
+      }
+      setTakenKeys(taken);
+    },
+    [],
+  );
+
+  const load = useCallback(() => {
+    return Promise.all([getMedications(), getMetricEntries(undefined, 30), getDoseEvents(200), getAppointments()])
+      .then(async ([m, e, events, appts]) => {
+        networkLanded.current = true;
+        await applyData(m, e, events, appts);
         setLoadError(false);
       })
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
-  }, []);
+  }, [applyData]);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  // Instant paint: render the last-known data while the network round-trip runs.
+  useEffect(() => {
+    (async () => {
+      const [m, e, events, appts] = await Promise.all([
+        readCachedGet<Medication[]>(apiPaths.medications(false)),
+        readCachedGet<MetricEntry[]>(apiPaths.metricEntries(undefined, 30)),
+        readCachedGet<DoseEvent[]>(apiPaths.doseEvents(200)),
+        readCachedGet<Appointment[]>(apiPaths.appointments),
+      ]);
+      if (networkLanded.current || !m) return;
+      await applyData(m, e ?? [], events ?? [], appts ?? []);
+      setLoading(false);
+    })().catch(() => {});
+  }, [applyData]);
+
+  useFocusEffect(useCallback(() => {
+    (async () => {
+      await flushDoseEventQueue().catch(() => {});
+      await load();
+    })();
+  }, [load]));
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -117,26 +132,70 @@ export default function Today() {
   const allDone = slots.length > 0 && takenCount === slots.length;
   const nextSlot = useMemo(() => slots.find((s) => !takenKeys.has(s.key)) ?? null, [slots, takenKeys]);
 
-  const markTaken = async (slot: DoseSlot) => {
-    tapMedium();
-    setTakenKeys((prev) => new Set(prev).add(slot.key));
-    try {
-      const scheduledFor = `${localISODate()}T${slot.time}:00`;
-      await recordDoseEvent({ medication_id: slot.medId, scheduled_for: scheduledFor, status: 'taken' });
-      notifySuccess();
-    } catch {
-      setTakenKeys((prev) => { const n = new Set(prev); n.delete(slot.key); return n; });
-    }
+  const markTaken = (slot: DoseSlot) => {
+    Alert.alert(
+      t('today.markTakenTitle'),
+      t('today.markTakenBody', { name: slot.name, time: slot.time }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('today.taken'),
+          onPress: async () => {
+            tapMedium();
+            setTakenKeys((prev) => new Set(prev).add(slot.key));
+            try {
+              const scheduledFor = `${localISODate()}T${slot.time}:00`;
+              await recordDoseEventResilient({ medication_id: slot.medId, scheduled_for: scheduledFor, status: 'taken' });
+              notifySuccess();
+            } catch {
+              setTakenKeys((prev) => { const n = new Set(prev); n.delete(slot.key); return n; });
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const undoTaken = (slot: DoseSlot) => {
+    Alert.alert(
+      t('today.undoTakenTitle'),
+      t('today.undoTakenBody', { name: slot.name }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('today.undoTaken'),
+          style: 'destructive',
+          onPress: async () => {
+            tapMedium();
+            setTakenKeys((prev) => { const n = new Set(prev); n.delete(slot.key); return n; });
+            try {
+              const scheduledFor = `${localISODate()}T${slot.time}:00`;
+              await undoDoseEventResilient({ medication_id: slot.medId, scheduled_for: scheduledFor });
+            } catch {
+              setTakenKeys((prev) => new Set(prev).add(slot.key));
+            }
+          },
+        },
+      ],
+    );
   };
 
   // Today's BP protocol: morning + evening readings (matches the doctor's diary).
   // Compare in local time — `new Date` converts tz-aware server timestamps.
   const today = localISODate();
+  const yesterday = addDaysISO(today, -1);
+  const lateNight = isLateNight();
   const bpToday = entries.filter(
     (e) => e.metric_key === 'blood_pressure' && localISODate(new Date(e.measured_at)) === today,
   );
+  const bpYesterday = entries.filter(
+    (e) => e.metric_key === 'blood_pressure' && localISODate(new Date(e.measured_at)) === yesterday,
+  );
   const hasAm = bpToday.some((e) => e.context === 'am') || bpToday.some((e) => !e.context && new Date(e.measured_at).getHours() < 12);
   const hasPm = bpToday.some((e) => e.context === 'pm') || bpToday.some((e) => !e.context && new Date(e.measured_at).getHours() >= 12);
+  const hasYesterdayPm =
+    bpYesterday.some((e) => e.context === 'pm')
+    || bpYesterday.some((e) => !e.context && new Date(e.measured_at).getHours() >= 17);
 
   const lastBP = entries.filter((e) => e.metric_key === 'blood_pressure').slice(-1)[0];
   const lastWeight = entries.filter((e) => e.metric_key === 'weight').slice(-1)[0];
@@ -169,6 +228,15 @@ export default function Today() {
             <Text style={styles.greeting}>{greeting}</Text>
             <Text style={styles.date}>{dateLabel}</Text>
           </View>
+          <Pressable
+            onPress={() => { tapMedium(); router.push('/assistant'); }}
+            style={styles.askBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('assistant.title')}
+            hitSlop={8}
+          >
+            <Ionicons name="sparkles" size={20} color={Colors.primary} />
+          </Pressable>
           <HeartLogo size={44} animated={false} />
         </View>
 
@@ -242,9 +310,12 @@ export default function Today() {
               return (
                 <Pressable
                   key={slot.key}
-                  onPress={() => !taken && markTaken(slot)}
+                  onPress={() => (taken ? undoTaken(slot) : markTaken(slot))}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: taken }}
+                  accessibilityHint={taken ? t('today.undoTaken') : t('medForm.markTaken')}
                   accessibilityLabel={`${slot.time} ${slot.name}${taken ? ` — ${t('today.taken')}` : ''}`}
+                  style={{ minHeight: 44 }}
                 >
                   <Card style={[styles.doseCard, taken && styles.doseCardTaken]}>
                     <Text style={[styles.doseTime, taken && styles.doseTimeTaken]}>{slot.time}</Text>
@@ -267,6 +338,25 @@ export default function Today() {
         )}
 
         <SectionHeader title={t('today.pendingMeasurements')} />
+        {lateNight && !hasYesterdayPm ? (
+          <Pressable
+            onPress={() => router.push({
+              pathname: '/metric-form',
+              params: { metric: 'blood_pressure', context: 'pm', date: yesterday },
+            })}
+            style={({ pressed }) => [pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Card style={styles.lastNightCard}>
+              <Ionicons name="moon" size={22} color={Colors.info} />
+              <View style={styles.lastNightBody}>
+                <Text style={styles.lastNightTitle}>{t('today.logLastNightBp')}</Text>
+                <Text style={styles.lastNightSub}>{t('metricForm.lateNightBody')}</Text>
+              </View>
+              <Ionicons name="add-circle" size={24} color={Colors.primary} />
+            </Card>
+          </Pressable>
+        ) : null}
         {hasAm && hasPm ? (
           <Card style={styles.measureDoneCard}>
             <Ionicons name="checkmark-circle" size={22} color={Colors.success} />
@@ -274,7 +364,7 @@ export default function Today() {
           </Card>
         ) : (
           <View style={styles.measureRow}>
-            {!hasAm ? (
+            {!hasAm && !lateNight ? (
               <Pressable
                 style={styles.measureWrap}
                 onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'blood_pressure', context: 'am' } })}
@@ -286,7 +376,7 @@ export default function Today() {
                 </Card>
               </Pressable>
             ) : null}
-            {!hasPm ? (
+            {!hasPm && !lateNight ? (
               <Pressable
                 style={styles.measureWrap}
                 onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'blood_pressure', context: 'pm' } })}
@@ -300,6 +390,20 @@ export default function Today() {
             ) : null}
           </View>
         )}
+
+        <Pressable
+          onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'blood_pressure' } })}
+          style={({ pressed }) => [styles.catchUpRow, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={t('today.catchUpCta')}
+        >
+          <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
+          <View style={styles.catchUpBody}>
+            <Text style={styles.catchUpTitle}>{t('today.catchUpTitle')}</Text>
+            <Text style={styles.catchUpSub}>{t('today.catchUpBody')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
+        </Pressable>
 
         <SectionHeader title={t('today.quickGlance')} />
         <View style={styles.glanceRow}>
@@ -332,8 +436,12 @@ export default function Today() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   scrollContent: { padding: Spacing.lg, paddingBottom: Spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm, marginBottom: Spacing.md },
   headerText: { flex: 1 },
+  askBtn: {
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: Colors.surfaceSunken, alignItems: 'center', justifyContent: 'center',
+  },
   greeting: { ...Typography.largeTitle },
   date: { ...Typography.callout, color: Colors.textSecondary, marginTop: 2, textTransform: 'capitalize' },
 
@@ -378,6 +486,23 @@ const styles = StyleSheet.create({
   measureLabel: { ...Typography.body, fontWeight: '600', flex: 1 },
   measureDoneCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.md },
   measureDoneText: { ...Typography.body, color: Colors.textSecondary, flex: 1 },
+
+  lastNightCard: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
+    paddingVertical: Spacing.md, marginBottom: Spacing.sm,
+    borderColor: Colors.info, backgroundColor: Colors.infoSoft,
+  },
+  lastNightBody: { flex: 1, gap: 2 },
+  lastNightTitle: { ...Typography.body, fontWeight: '700' },
+  lastNightSub: { ...Typography.footnote, color: Colors.textSecondary },
+
+  catchUpRow: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
+    paddingVertical: Spacing.md, marginTop: Spacing.xs,
+  },
+  catchUpBody: { flex: 1, gap: 2 },
+  catchUpTitle: { ...Typography.subhead, fontWeight: '600', color: Colors.primary },
+  catchUpSub: { ...Typography.footnote, color: Colors.textSecondary },
 
   glanceRow: { flexDirection: 'row', gap: Spacing.md },
   glanceWrap: { flex: 1 },

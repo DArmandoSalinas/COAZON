@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Pill, Screen, SectionHeader } from '@/components/ui';
+import { DateField } from '@/components/DateField';
 import { useLang } from '@/i18n';
 import {
   createAppointment,
@@ -11,10 +12,12 @@ import {
   deleteStudy,
   getAppointments,
   getStudies,
+  updateAppointment,
   updateStudy,
   type Appointment,
   type Study,
 } from '@/services/api';
+import { localISODate } from '@/services/dates';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
@@ -24,15 +27,22 @@ const STATUS_CYCLE: Record<Study['status'], Study['status']> = {
   done: 'requested',
 };
 
+function apptDateISO(a: Appointment): string {
+  const d = new Date(a.scheduled_at);
+  return localISODate(d);
+}
+
 export default function Studies() {
   const { t } = useLang();
   const router = useRouter();
   const [studies, setStudies] = useState<Study[]>([]);
   const [appts, setAppts] = useState<Appointment[]>([]);
   const [studyName, setStudyName] = useState('');
+  const [editId, setEditId] = useState<number | null>(null);
   const [apptTitle, setApptTitle] = useState('');
   const [apptLoc, setApptLoc] = useState('');
-  const [apptDate, setApptDate] = useState('');
+  const [apptDate, setApptDate] = useState(localISODate());
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(() => {
     getStudies().then(setStudies).catch(() => {});
@@ -40,6 +50,13 @@ export default function Studies() {
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const resetApptForm = () => {
+    setEditId(null);
+    setApptTitle('');
+    setApptLoc('');
+    setApptDate(localISODate());
+  };
 
   const addStudy = async () => {
     if (!studyName.trim()) return;
@@ -55,11 +72,31 @@ export default function Studies() {
     await updateStudy(s.id, { ...s, status: next }).catch(() => load());
   };
 
-  const addAppt = async () => {
+  const saveAppt = async () => {
     if (!apptTitle.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(apptDate)) return;
-    await createAppointment({ title: apptTitle.trim(), location: apptLoc.trim(), scheduled_at: `${apptDate}T09:00:00`, note: '' });
-    setApptTitle(''); setApptLoc(''); setApptDate('');
-    load();
+    setSaving(true);
+    try {
+      const payload = {
+        title: apptTitle.trim(),
+        location: apptLoc.trim(),
+        scheduled_at: `${apptDate}T09:00:00`,
+        note: '',
+      };
+      if (editId != null) await updateAppointment(editId, payload);
+      else await createAppointment(payload);
+      resetApptForm();
+      load();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startEdit = (a: Appointment) => {
+    tapLight();
+    setEditId(a.id);
+    setApptTitle(a.title);
+    setApptLoc(a.location);
+    setApptDate(apptDateISO(a));
   };
 
   const statusTone = (s: Study['status']) => (s === 'done' ? 'success' : s === 'scheduled' ? 'brand' : 'neutral');
@@ -96,8 +133,20 @@ export default function Studies() {
       <Card style={styles.addCard}>
         <TextInput style={styles.input} value={apptTitle} onChangeText={setApptTitle} placeholder={t('studies.apptTitle')} placeholderTextColor={Colors.textTertiary} />
         <TextInput style={styles.input} value={apptLoc} onChangeText={setApptLoc} placeholder={t('studies.apptLocation')} placeholderTextColor={Colors.textTertiary} />
-        <TextInput style={styles.input} value={apptDate} onChangeText={setApptDate} placeholder={t('studies.dateLabel')} placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
-        <Button label={t('studies.addAppointment')} icon="add" variant="secondary" onPress={addAppt} />
+        <DateField value={apptDate} onChange={setApptDate} />
+        <View style={styles.apptActions}>
+          <Button
+            label={editId != null ? t('common.save') : t('studies.addAppointment')}
+            icon={editId != null ? 'checkmark' : 'add'}
+            variant="secondary"
+            onPress={saveAppt}
+            loading={saving}
+            style={{ flex: 1 }}
+          />
+          {editId != null ? (
+            <Button label={t('common.cancel')} variant="ghost" onPress={resetApptForm} />
+          ) : null}
+        </View>
       </Card>
       {appts.length === 0 ? (
         <Card><EmptyState icon="calendar-outline" message={t('studies.emptyAppointments')} /></Card>
@@ -105,10 +154,11 @@ export default function Studies() {
         <View style={styles.list}>
           {appts.map((a) => (
             <Card key={a.id} style={styles.row}>
-              <View style={styles.rowBody}>
+              <Pressable onPress={() => startEdit(a)} style={styles.rowBody} accessibilityRole="button">
                 <Text style={styles.rowTitle}>{a.title}</Text>
                 <Text style={styles.rowSub}>{new Date(a.scheduled_at).toLocaleDateString()}{a.location ? ` · ${a.location}` : ''}</Text>
-              </View>
+                <Text style={styles.editHint}>{t('common.edit')}</Text>
+              </Pressable>
               <Pressable onPress={() => { deleteAppointment(a.id).then(load); }} hitSlop={8}>
                 <Ionicons name="trash-outline" size={20} color={Colors.textTertiary} />
               </Pressable>
@@ -126,10 +176,12 @@ const styles = StyleSheet.create({
     ...Typography.body, backgroundColor: Colors.surfaceSunken, borderRadius: Radius.md,
     paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, minHeight: 48,
   },
+  apptActions: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
   list: { gap: Spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   rowBody: { flex: 1, gap: 6 },
   rowTitle: { ...Typography.body, fontWeight: '600' },
   rowSub: { ...Typography.footnote },
+  editHint: { ...Typography.caption, color: Colors.primary },
   statusPress: { alignSelf: 'flex-start' },
 });

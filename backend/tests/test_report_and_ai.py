@@ -29,7 +29,18 @@ def test_report_summary(patient):
 def test_appointments_and_contacts(patient):
     a = patient.post("/appointments", json={"title": "Cardiología", "location": "Christus", "scheduled_at": "2026-09-01T10:00:00"})
     assert a.status_code == 201
+    appt_id = a.json()["id"]
     assert len(patient.get("/appointments").json()) == 1
+
+    upd = patient.put(
+        f"/appointments/{appt_id}",
+        json={"title": "Cardiología seguimiento", "location": "Christus Sur", "scheduled_at": "2026-09-15T11:00:00", "note": ""},
+    )
+    assert upd.status_code == 200
+    assert upd.json()["title"] == "Cardiología seguimiento"
+    assert upd.json()["location"] == "Christus Sur"
+
+    assert patient.put("/appointments/99999", json={"title": "x", "location": "", "scheduled_at": "2026-09-01T10:00:00", "note": ""}).status_code == 404
 
     c = patient.post("/contacts", json={"name": "Diego", "phone": "8112345678", "relationship_label": "Hijo"})
     assert c.status_code == 201
@@ -38,6 +49,9 @@ def test_appointments_and_contacts(patient):
 
     assert patient.delete(f"/contacts/{contacts[0]['id']}").status_code == 204
     assert patient.get("/contacts").json() == []
+
+    assert patient.delete(f"/appointments/{appt_id}").status_code == 204
+    assert patient.get("/appointments").json() == []
 
 
 def test_studies_crud(patient):
@@ -77,6 +91,23 @@ def test_dose_event_idempotent_upsert(patient):
     events = patient.get("/medications/dose-events").json()
     assert len(events) == 1
     assert events[0]["status"] == "skipped"
+
+
+def test_dose_event_can_be_undone(patient):
+    med = patient.post("/medications", json={
+        "name": "Concor", "dose": "1.25 mg", "form": "tablet",
+        "schedule_type": "daily", "times": ["08:00"], "course_type": "continuous",
+    }).json()
+    scheduled = "2099-01-02T08:00:00"
+    assert patient.post("/medications/dose-events", json={
+        "medication_id": med["id"], "scheduled_for": scheduled, "status": "taken",
+    }).status_code == 201
+    deleted = patient.post("/medications/dose-events/undo", json={
+        "medication_id": med["id"], "scheduled_for": scheduled, "status": "taken",
+    })
+    assert deleted.status_code == 204
+    events = patient.get("/medications/dose-events").json()
+    assert not any(e["medication_id"] == med["id"] and "2099-01-02" in e["scheduled_for"] for e in events)
 
 
 def test_delete_missing_resources_return_404(patient):

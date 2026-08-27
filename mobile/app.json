@@ -7,6 +7,9 @@
     "icon": "./assets/icon.png",
     "scheme": "coazon",
     "userInterfaceStyle": "light",
+    "updates": {
+      "url": "https://u.expo.dev/66859ac1-6804-46e8-a862-b244c50d57e9"
+    },
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -61,7 +64,16 @@
           "color": "#771617"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "@react-native-community/datetimepicker",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "YOUR_SENTRY_ORG",
+          "project": "coazon-mobile"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
@@ -71,7 +83,8 @@
       "eas": {
         "projectId": "66859ac1-6804-46e8-a862-b244c50d57e9"
       },
-      "apiUrl": "https://api-production-5ee0.up.railway.app"
+      "apiUrl": "https://api-production-5ee0.up.railway.app",
+      "sentryDsn": ""
     },
     "owner": "dsalinas798"
   }

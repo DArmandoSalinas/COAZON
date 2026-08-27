@@ -16,7 +16,7 @@ deterministic red-flag alarms, and a doctor-ready report for the next visit.
 ## Monorepo layout
 
 ```
-Heart/
+COAZON/
 ├── mobile/     # Expo / React Native app (iOS + Android), TypeScript
 └── backend/    # FastAPI + SQLAlchemy + PostgreSQL API
 ```
@@ -73,13 +73,22 @@ preserve (deterministic alarms, AI degradation, ES/EN parity).
 ## Roadmap
 
 - **M0 — Foundation** ✅ scaffold, design system, auth, i18n, navigation, DB schema
-- **M1 — Meds core** — medication builder + flexible scheduler + notifications
-- **M2 — Metrics core** — guided BP flow, weight/HR entries
-- **M3 — Graphs** — analytics dashboard (trends, zones, correlation)
-- **M4 — Safety** — deterministic alarm engine + emergency center
-- **M5 — Report** — doctor-ready PDF + studies/appointments
-- **M6 — AI layer** — bounded prescription OCR, NL logging, descriptive summaries
-- **M7 — Polish & ship** — accessibility, legal, App Store
+- **M1 — Meds core** ✅ medication builder + flexible scheduler + notifications
+- **M2 — Metrics core** ✅ guided BP flow, weight/HR/glucose entries
+- **M3 — Graphs** ✅ trend charts with clinical zones
+- **M4 — Safety** ✅ deterministic alarm engine + emergency center
+- **M5 — Report** ✅ doctor-ready PDF + studies/appointments
+- **M6 — AI layer** ✅ bounded prescription OCR, NL logging, descriptive summaries
+- **M7 — Polish & ship** 🚧 accessibility, legal pages on API host, App Store metadata
+
+## Legal URLs (App Store)
+
+Served by the Railway API (same pattern as ARMATUS):
+
+- Privacy: `https://api-production-5ee0.up.railway.app/legal/privacy.html`
+- Support: `https://api-production-5ee0.up.railway.app/legal/support.html`
+
+After editing HTML in `legal/`, sync with `cp legal/*.html backend/legal/` and redeploy the backend.
 
 ## Scope (v1)
 

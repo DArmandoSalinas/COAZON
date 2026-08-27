@@ -1,13 +1,18 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import { Button, Screen } from '@/components/ui';
+import { DateField } from '@/components/DateField';
 import { HeartLogo } from '@/components/HeartLogo';
 import { useProfile } from '@/context/ProfileContext';
 import { useLang } from '@/i18n';
 import { ApiError, upsertProfile } from '@/services/api';
+import { syncMeasurementReminders } from '@/services/notifications';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
+
+const MEASURE_PREF_KEY = 'coazon.notif.measure';
 
 type Sex = 'M' | 'F' | 'O';
 type Smoking = '' | 'never' | 'former' | 'current';
@@ -109,6 +114,37 @@ export default function Onboarding() {
       });
       await setChoice(lang);
       setHasProfile(true);
+
+      // Soft prompt for AM/PM BP reminders — never blocks finishing onboarding.
+      await new Promise<void>((resolve) => {
+        Alert.alert(
+          t('onboarding.enableRemindersTitle'),
+          t('onboarding.enableRemindersBody'),
+          [
+            {
+              text: t('onboarding.enableRemindersSkip'),
+              style: 'cancel',
+              onPress: () => resolve(),
+            },
+            {
+              text: t('onboarding.enableRemindersEnable'),
+              onPress: () => {
+                void (async () => {
+                  const prefs = { enabled: true, morning: '08:00', evening: '20:00' };
+                  await SecureStore.setItemAsync(MEASURE_PREF_KEY, JSON.stringify(prefs)).catch(() => {});
+                  await syncMeasurementReminders(
+                    { enabled: true, morning: '08:00', evening: '20:00' },
+                    t,
+                  ).catch(() => {});
+                  resolve();
+                })();
+              },
+            },
+          ],
+          { cancelable: true, onDismiss: () => resolve() },
+        );
+      });
+
       router.replace('/(tabs)');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.saveError'));
@@ -180,13 +216,12 @@ export default function Onboarding() {
           </View>
 
           <Text style={styles.label}>{t('onboarding.birthDate')}</Text>
-          <TextInput
-            style={styles.input}
-            placeholder={t('onboarding.birthDateHint')}
-            placeholderTextColor={Colors.textTertiary}
+          <DateField
             value={birth}
-            onChangeText={setBirth}
-            keyboardType="numbers-and-punctuation"
+            onChange={setBirth}
+            placeholder={t('onboarding.birthDateHint')}
+            maximumDate={new Date()}
+            optional
           />
         </>
       ) : null}

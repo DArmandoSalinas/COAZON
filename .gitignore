@@ -16,6 +16,7 @@ backend/**/__pycache__/
 backend/.venv/
 backend/*.db
 backend/.pytest_cache/
+backend/alembic/versions/__pycache__/
 
 # Secrets / env
 **/.env

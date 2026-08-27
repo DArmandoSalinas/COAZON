@@ -47,7 +47,7 @@ export default function TabsLayout() {
           paddingTop: 8,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: '700',
           marginBottom: Platform.OS === 'ios' ? 0 : 6,
         },

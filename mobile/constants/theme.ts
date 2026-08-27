@@ -106,17 +106,26 @@ export const Radius = {
   full: 9999,
 };
 
+/** Source Sans 3 — loaded in app/_layout via @expo-google-fonts/source-sans-3. */
+export const Fonts = {
+  regular: 'SourceSans3_400Regular',
+  medium: 'SourceSans3_500Medium',
+  semibold: 'SourceSans3_600SemiBold',
+  bold: 'SourceSans3_700Bold',
+  extrabold: 'SourceSans3_800ExtraBold',
+};
+
 export const Typography = {
-  largeTitle: { fontSize: 34, fontWeight: '800' as const, color: Colors.text },
-  title1: { fontSize: 28, fontWeight: '800' as const, color: Colors.text },
-  title2: { fontSize: 22, fontWeight: '700' as const, color: Colors.text },
-  title3: { fontSize: 20, fontWeight: '700' as const, color: Colors.text },
-  headline: { fontSize: 17, fontWeight: '700' as const, color: Colors.text },
-  body: { fontSize: 17, fontWeight: '400' as const, color: Colors.text },
-  callout: { fontSize: 16, fontWeight: '400' as const, color: Colors.text },
-  subhead: { fontSize: 15, fontWeight: '500' as const, color: Colors.text },
-  footnote: { fontSize: 13, fontWeight: '400' as const, color: Colors.textSecondary },
-  caption: { fontSize: 12, fontWeight: '500' as const, color: Colors.textSecondary },
+  largeTitle: { fontSize: 34, fontFamily: Fonts.extrabold, fontWeight: '800' as const, color: Colors.text },
+  title1: { fontSize: 28, fontFamily: Fonts.extrabold, fontWeight: '800' as const, color: Colors.text },
+  title2: { fontSize: 22, fontFamily: Fonts.bold, fontWeight: '700' as const, color: Colors.text },
+  title3: { fontSize: 20, fontFamily: Fonts.bold, fontWeight: '700' as const, color: Colors.text },
+  headline: { fontSize: 17, fontFamily: Fonts.bold, fontWeight: '700' as const, color: Colors.text },
+  body: { fontSize: 17, fontFamily: Fonts.regular, fontWeight: '400' as const, color: Colors.text },
+  callout: { fontSize: 16, fontFamily: Fonts.regular, fontWeight: '400' as const, color: Colors.text },
+  subhead: { fontSize: 15, fontFamily: Fonts.medium, fontWeight: '500' as const, color: Colors.text },
+  footnote: { fontSize: 13, fontFamily: Fonts.regular, fontWeight: '400' as const, color: Colors.textSecondary },
+  caption: { fontSize: 12, fontFamily: Fonts.medium, fontWeight: '500' as const, color: Colors.textSecondary },
 };
 
 // ---------------------------------------------------------------------------

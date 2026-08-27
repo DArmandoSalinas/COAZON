@@ -1,0 +1,272 @@
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Button, Screen } from '@/components/ui';
+import { DateField } from '@/components/DateField';
+import { useLang } from '@/i18n';
+import { ApiError, getProfile, upsertProfile, type Profile } from '@/services/api';
+import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { notifySuccess, tapLight } from '@/services/haptics';
+
+type Sex = 'M' | 'F' | 'O' | '';
+type Smoking = '' | 'never' | 'former' | 'current';
+
+export default function ProfileScreen() {
+  const { t, lang } = useLang();
+  const router = useRouter();
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [sex, setSex] = useState<Sex>('M');
+  const [birth, setBirth] = useState('');
+  const [height, setHeight] = useState('');
+  const [weight, setWeight] = useState('');
+  const [conditionsText, setConditionsText] = useState('');
+  const [allergies, setAllergies] = useState('');
+  const [cardiologist, setCardiologist] = useState('');
+  const [smoking, setSmoking] = useState<Smoking>('');
+
+  const hydrate = useCallback((p: Profile) => {
+    setName(p.full_name || '');
+    setSex((p.sex as Sex) || 'M');
+    setBirth(p.birth_date || '');
+    setHeight(p.height_cm != null ? String(p.height_cm) : '');
+    setWeight(p.weight_kg != null ? String(p.weight_kg) : '');
+    setConditionsText((p.conditions || []).join(', '));
+    setAllergies(p.allergies || '');
+    setCardiologist(p.cardiologist_name || '');
+    setSmoking((p.smoking_status as Smoking) || '');
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    setLoading(true);
+    getProfile()
+      .then(hydrate)
+      .catch(() => setError(t('common.loadError')))
+      .finally(() => setLoading(false));
+  }, [hydrate, t]));
+
+  const parseOptionalNumber = (raw: string): number | null => {
+    const n = Number(raw.replace(',', '.').trim());
+    return raw.trim() && Number.isFinite(n) ? n : null;
+  };
+
+  const save = async () => {
+    if (!name.trim()) {
+      setError(t('profile.nameRequired'));
+      return;
+    }
+    if (birth.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(birth.trim())) {
+      setError(t('onboarding.birthDateHint'));
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const conditions = conditionsText
+        .split(/[,;]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await upsertProfile({
+        full_name: name.trim(),
+        sex: sex || '',
+        birth_date: birth.trim() || null,
+        language: lang,
+        height_cm: parseOptionalNumber(height),
+        weight_kg: parseOptionalNumber(weight),
+        conditions,
+        allergies: allergies.trim(),
+        cardiologist_name: cardiologist.trim(),
+        smoking_status: smoking,
+      });
+      notifySuccess();
+      router.back();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.saveError'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sexes: { key: Sex; label: string }[] = [
+    { key: 'M', label: t('onboarding.male') },
+    { key: 'F', label: t('onboarding.female') },
+    { key: 'O', label: t('onboarding.other') },
+  ];
+  const smokeOptions: { key: Smoking; label: string }[] = [
+    { key: 'never', label: t('onboarding.smokeNever') },
+    { key: 'former', label: t('onboarding.smokeFormer') },
+    { key: 'current', label: t('onboarding.smokeCurrent') },
+    { key: '', label: t('onboarding.smokeSkip') },
+  ];
+
+  return (
+    <Screen title={t('profile.title')} subtitle={t('profile.subtitle')} onBack={() => router.back()}>
+      {loading ? (
+        <Text style={styles.hint}>{t('common.loading')}</Text>
+      ) : (
+        <>
+          <Field label={t('onboarding.fullName')}>
+            <TextInput
+              style={styles.input}
+              value={name}
+              onChangeText={setName}
+              placeholder={t('onboarding.fullNamePlaceholder')}
+              placeholderTextColor={Colors.textTertiary}
+              autoCapitalize="words"
+            />
+          </Field>
+
+          <Text style={styles.label}>{t('onboarding.sex')}</Text>
+          <View style={styles.chipRow}>
+            {sexes.map((s) => {
+              const active = sex === s.key;
+              return (
+                <Pressable
+                  key={s.key}
+                  onPress={() => { tapLight(); setSex(s.key); }}
+                  style={[styles.chip, active && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{s.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Field label={t('onboarding.birthDate')}>
+            <DateField
+              value={birth}
+              onChange={setBirth}
+              placeholder={t('onboarding.birthDateHint')}
+              maximumDate={new Date()}
+              optional
+            />
+          </Field>
+
+          <View style={styles.row2}>
+            <Field label={t('onboarding.height')} style={styles.half}>
+              <TextInput
+                style={styles.input}
+                value={height}
+                onChangeText={setHeight}
+                keyboardType="decimal-pad"
+                placeholder={t('onboarding.heightPlaceholder')}
+                placeholderTextColor={Colors.textTertiary}
+              />
+            </Field>
+            <Field label={t('onboarding.weight')} style={styles.half}>
+              <TextInput
+                style={styles.input}
+                value={weight}
+                onChangeText={setWeight}
+                keyboardType="decimal-pad"
+                placeholder={t('onboarding.weightPlaceholder')}
+                placeholderTextColor={Colors.textTertiary}
+              />
+            </Field>
+          </View>
+
+          <Field label={t('profile.conditions')}>
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              value={conditionsText}
+              onChangeText={setConditionsText}
+              placeholder={t('profile.conditionsHint')}
+              placeholderTextColor={Colors.textTertiary}
+              multiline
+            />
+          </Field>
+
+          <Field label={t('onboarding.allergies')}>
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              value={allergies}
+              onChangeText={setAllergies}
+              placeholder={t('onboarding.allergiesPlaceholder')}
+              placeholderTextColor={Colors.textTertiary}
+              multiline
+            />
+          </Field>
+
+          <Field label={t('onboarding.cardiologist')}>
+            <TextInput
+              style={styles.input}
+              value={cardiologist}
+              onChangeText={setCardiologist}
+              placeholder={t('onboarding.cardiologistPlaceholder')}
+              placeholderTextColor={Colors.textTertiary}
+            />
+          </Field>
+
+          <Text style={styles.label}>{t('onboarding.smoking')}</Text>
+          <View style={styles.chipRow}>
+            {smokeOptions.map((s) => {
+              const active = smoking === s.key;
+              return (
+                <Pressable
+                  key={s.key || 'skip'}
+                  onPress={() => { tapLight(); setSmoking(s.key); }}
+                  style={[styles.chip, active && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{s.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Button label={t('common.save')} onPress={save} loading={saving} style={styles.save} />
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function Field({
+  label,
+  children,
+  style,
+}: {
+  label: string;
+  children: React.ReactNode;
+  style?: object;
+}) {
+  return (
+    <View style={[styles.field, style]}>
+      <Text style={styles.label}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  hint: { ...Typography.body, color: Colors.textSecondary },
+  field: { marginBottom: Spacing.md },
+  label: { ...Typography.subhead, fontWeight: '600', marginBottom: Spacing.xs },
+  input: {
+    ...Typography.body,
+    backgroundColor: Colors.surfaceSunken,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    minHeight: 52,
+    color: Colors.text,
+  },
+  multiline: { minHeight: 88, textAlignVertical: 'top' },
+  row2: { flexDirection: 'row', gap: Spacing.md },
+  half: { flex: 1 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.md },
+  chip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceSunken,
+  },
+  chipActive: { backgroundColor: BrandTint.redFill, borderWidth: 1, borderColor: BrandTint.redBorder },
+  chipText: { ...Typography.subhead, color: Colors.textSecondary },
+  chipTextActive: { color: Colors.primary, fontWeight: '700' },
+  error: { ...Typography.footnote, color: Colors.danger, marginBottom: Spacing.sm },
+  save: { marginTop: Spacing.sm, marginBottom: Spacing.xl },
+});

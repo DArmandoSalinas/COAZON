@@ -1,28 +1,55 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Button, Card, EmptyState, Pill, Screen, SectionHeader } from '@/components/ui';
 import { useLang } from '@/i18n';
-import { aiSummary, getAiStatus, getReportSummary, type ReportSummary } from '@/services/api';
+import {
+  aiSummary,
+  getAiStatus,
+  getMetricEntries,
+  getReportSummary,
+  type MetricEntry,
+  type ReportSummary,
+} from '@/services/api';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
 const PERIODS = [7, 30, 90];
 
+function ageFromBirth(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  const now = new Date();
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age -= 1;
+  return age >= 0 && age < 130 ? age : null;
+}
+
 export default function Report() {
   const { t, lang } = useLang();
   const [days, setDays] = useState(30);
   const [data, setData] = useState<ReportSummary | null>(null);
+  const [bpDiary, setBpDiary] = useState<MetricEntry[]>([]);
   const [aiText, setAiText] = useState('');
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState(false);
   const [loadingAi, setLoadingAi] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback((d: number) => {
-    getReportSummary(d).then(setData).catch(() => setData(null));
+    setLoadError(false);
+    getReportSummary(d)
+      .then(setData)
+      .catch(() => { setData(null); setLoadError(true); });
+    getMetricEntries('blood_pressure', d)
+      .then(setBpDiary)
+      .catch(() => setBpDiary([]));
   }, []);
 
   useFocusEffect(useCallback(() => {
@@ -47,14 +74,12 @@ export default function Report() {
     }
   };
 
-  const [exportError, setExportError] = useState<string | null>(null);
-
   const exportPdf = async () => {
     if (!data) return;
     setExporting(true);
     setExportError(null);
     try {
-      const html = buildHtml(data, aiText, lang);
+      const html = buildHtml(data, aiText, lang, bpDiary, t);
       const { uri } = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: t('report.forDoctor'), UTI: 'com.adobe.pdf' });
@@ -66,7 +91,20 @@ export default function Report() {
     }
   };
 
-  const hasData = data && (data.medications.length > 0 || data.metrics.length > 0);
+  const shareDiaryText = async () => {
+    if (!data) return;
+    setExportError(null);
+    try {
+      const text = buildDiaryText(data, bpDiary, lang);
+      await Share.share({ message: text, title: t('report.diarySection') });
+    } catch {
+      setExportError(t('report.exportError'));
+    }
+  };
+
+  const hasData = data && (data.medications.length > 0 || data.metrics.length > 0 || bpDiary.length > 0);
+  const patient = data?.patient;
+  const age = ageFromBirth(patient?.birth_date);
 
   return (
     <Screen title={t('report.title')}>
@@ -78,29 +116,47 @@ export default function Report() {
         ))}
       </View>
 
-      {!hasData ? (
+      {loadError ? (
+        <Pressable onPress={() => load(days)} style={styles.errorBanner} accessibilityRole="button">
+          <Text style={styles.errorBannerText}>{t('common.loadError')}</Text>
+        </Pressable>
+      ) : null}
+
+      {!hasData && !loadError ? (
         <Card><EmptyState icon="document-text-outline" message={t('report.noData')} /></Card>
-      ) : (
+      ) : data ? (
         <>
           <Card accent style={styles.headerCard}>
-            <Text style={styles.patient}>{data!.patient_name}</Text>
+            <Text style={styles.patient}>{data.patient_name}</Text>
             <Text style={styles.period}>{t('report.period').replace('{n}', String(days))}</Text>
-            {data!.adherence.percent !== null ? (
+            {data.adherence.percent !== null ? (
               <View style={styles.adherenceRow}>
-                <Text style={styles.adherenceNum}>{data!.adherence.percent}%</Text>
+                <Text style={styles.adherenceNum}>{data.adherence.percent}%</Text>
                 <View style={styles.adherenceDetail}>
-                  <Text style={styles.adherenceLabel}>{t('report.adherence')} · {data!.adherence.taken}/{data!.adherence.total_events} {t('report.taken')}</Text>
-                  {(data!.adherence.missed ?? 0) + (data!.adherence.skipped ?? 0) > 0 ? (
+                  <Text style={styles.adherenceLabel}>{t('report.adherence')} · {data.adherence.taken}/{data.adherence.total_events} {t('report.taken')}</Text>
+                  {(data.adherence.missed ?? 0) + (data.adherence.skipped ?? 0) > 0 ? (
                     <Text style={styles.adherenceSub}>
-                      {data!.adherence.missed ? `${data!.adherence.missed} ${t('report.missed')}` : ''}
-                      {data!.adherence.missed && data!.adherence.skipped ? ' · ' : ''}
-                      {data!.adherence.skipped ? `${data!.adherence.skipped} ${t('report.skipped')}` : ''}
+                      {data.adherence.missed ? `${data.adherence.missed} ${t('report.missed')}` : ''}
+                      {data.adherence.missed && data.adherence.skipped ? ' · ' : ''}
+                      {data.adherence.skipped ? `${data.adherence.skipped} ${t('report.skipped')}` : ''}
                     </Text>
                   ) : null}
                 </View>
               </View>
             ) : null}
           </Card>
+
+          {patient && (patient.cardiologist_name || patient.conditions?.length || patient.allergies || age != null) ? (
+            <>
+              <SectionHeader title={t('report.patientSection')} />
+              <Card style={styles.list}>
+                {age != null ? <InfoRow label={t('report.age')} value={String(age)} /> : null}
+                {patient.cardiologist_name ? <InfoRow label={t('report.cardiologist')} value={patient.cardiologist_name} /> : null}
+                {patient.conditions?.length ? <InfoRow label={t('report.conditions')} value={patient.conditions.join(', ')} /> : null}
+                {patient.allergies ? <InfoRow label={t('report.allergies')} value={patient.allergies} /> : null}
+              </Card>
+            </>
+          ) : null}
 
           {aiAvailable ? (
             <Card style={styles.aiCard}>
@@ -117,11 +173,11 @@ export default function Report() {
             </Card>
           ) : null}
 
-          {data!.metrics.length > 0 ? (
+          {data.metrics.length > 0 ? (
             <>
               <SectionHeader title={t('report.metricsSection')} />
               <Card style={styles.list}>
-                {data!.metrics.map((m) => (
+                {data.metrics.map((m) => (
                   <View key={m.metric_key} style={styles.metricRow}>
                     <Text style={styles.metricLabel}>{m.label}</Text>
                     <View style={styles.metricVals}>
@@ -138,11 +194,31 @@ export default function Report() {
             </>
           ) : null}
 
-          {data!.medications.length > 0 ? (
+          {bpDiary.length > 0 ? (
+            <>
+              <SectionHeader title={t('report.diarySection')} />
+              <Card style={styles.list}>
+                {[...bpDiary].reverse().slice(0, 14).map((e) => (
+                  <View key={e.id} style={styles.diaryRow}>
+                    <Text style={styles.diaryDate}>
+                      {new Date(e.measured_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                      {e.context ? ` · ${e.context === 'am' ? t('metricForm.contextAm') : t('metricForm.contextPm')}` : ''}
+                    </Text>
+                    <Text style={styles.diaryVal}>
+                      {Math.round(e.value)}/{Math.round(e.value_secondary ?? 0)}
+                      {e.heart_rate ? ` · ${e.heart_rate}` : ''}
+                    </Text>
+                  </View>
+                ))}
+              </Card>
+            </>
+          ) : null}
+
+          {data.medications.length > 0 ? (
             <>
               <SectionHeader title={t('report.medications')} />
               <Card style={styles.list}>
-                {data!.medications.map((m, i) => (
+                {data.medications.map((m, i) => (
                   <View key={i} style={styles.medRow}>
                     <Text style={styles.medName}>{m.name}</Text>
                     <Text style={styles.medSub}>{[m.dose, m.schedule].filter(Boolean).join(' · ')}</Text>
@@ -152,11 +228,11 @@ export default function Report() {
             </>
           ) : null}
 
-          {data!.studies.length > 0 ? (
+          {data.studies.length > 0 ? (
             <>
               <SectionHeader title={t('report.studiesSection')} />
               <Card style={styles.list}>
-                {data!.studies.map((s) => (
+                {data.studies.map((s) => (
                   <View key={s.id} style={styles.studyRow}>
                     <Text style={styles.medName}>{s.name}</Text>
                     <Pill label={t(`studies.status${s.status.charAt(0).toUpperCase()}${s.status.slice(1)}`)} tone={s.status === 'done' ? 'success' : s.status === 'scheduled' ? 'brand' : 'neutral'} />
@@ -166,11 +242,11 @@ export default function Report() {
             </>
           ) : null}
 
-          {(data!.appointments ?? []).length > 0 ? (
+          {(data.appointments ?? []).length > 0 ? (
             <>
               <SectionHeader title={t('report.appointmentsSection')} />
               <Card style={styles.list}>
-                {data!.appointments.map((a) => (
+                {data.appointments.map((a) => (
                   <View key={a.id} style={styles.medRow}>
                     <Text style={styles.medName}>{a.title || '—'}</Text>
                     <Text style={styles.medSub}>
@@ -184,9 +260,21 @@ export default function Report() {
 
           {exportError ? <Text style={styles.exportError}>{exportError}</Text> : null}
           <Button label={t('report.export')} icon="share-outline" loading={exporting} onPress={exportPdf} style={styles.exportBtn} />
+          {bpDiary.length > 0 ? (
+            <Button label={t('report.exportCsv')} icon="list-outline" variant="secondary" onPress={shareDiaryText} style={styles.exportBtnSecondary} />
+          ) : null}
         </>
-      )}
+      ) : null}
     </Screen>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue}>{value}</Text>
+    </View>
   );
 }
 
@@ -196,7 +284,30 @@ function formatVal(v: number | null, secondary: number | null): string {
   return `${v}`;
 }
 
-function buildHtml(d: ReportSummary, aiText: string, lang: string): string {
+function buildDiaryText(d: ReportSummary, diary: MetricEntry[], lang: string): string {
+  const es = lang === 'es';
+  const lines = [
+    `COAZON — ${es ? 'Diario de presión' : 'Blood pressure diary'}`,
+    `${d.patient_name} · ${es ? 'Últimos' : 'Last'} ${d.period_days} ${es ? 'días' : 'days'}`,
+    '',
+    `${es ? 'Fecha' : 'Date'}\t${es ? 'Contexto' : 'Context'}\tSYS/DIA\t${es ? 'Pulso' : 'Pulse'}`,
+  ];
+  for (const e of diary) {
+    const when = new Date(e.measured_at).toLocaleString();
+    const ctx = e.context === 'am' ? (es ? 'mañana' : 'AM') : e.context === 'pm' ? (es ? 'noche' : 'PM') : '';
+    lines.push(`${when}\t${ctx}\t${Math.round(e.value)}/${Math.round(e.value_secondary ?? 0)}\t${e.heart_rate ?? ''}`);
+  }
+  lines.push('', d.disclaimer);
+  return lines.join('\n');
+}
+
+function buildHtml(
+  d: ReportSummary,
+  aiText: string,
+  lang: string,
+  diary: MetricEntry[],
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
   const es = lang === 'es';
   const rows = (title: string, body: string) => `<h2>${title}</h2>${body}`;
   const metricsHtml = d.metrics.map((m) =>
@@ -218,6 +329,23 @@ function buildHtml(d: ReportSummary, aiText: string, lang: string): string {
     ? `<p><strong>${es ? 'Adherencia' : 'Adherence'}:</strong> ${d.adherence.percent}% (${d.adherence.taken}/${d.adherence.total_events})${adherenceDetail ? ` — ${adherenceDetail}` : ''}</p>`
     : '';
 
+  const p = d.patient;
+  const age = ageFromBirth(p?.birth_date);
+  const patientBits = [
+    age != null ? `<li><strong>${es ? 'Edad' : 'Age'}:</strong> ${age}</li>` : '',
+    p?.sex ? `<li><strong>${es ? 'Sexo' : 'Sex'}:</strong> ${p.sex}</li>` : '',
+    p?.height_cm != null ? `<li><strong>${es ? 'Talla' : 'Height'}:</strong> ${p.height_cm} cm</li>` : '',
+    p?.weight_kg != null ? `<li><strong>${es ? 'Peso' : 'Weight'}:</strong> ${p.weight_kg} kg</li>` : '',
+    p?.cardiologist_name ? `<li><strong>${es ? 'Cardiólogo' : 'Cardiologist'}:</strong> ${p.cardiologist_name}</li>` : '',
+    p?.conditions?.length ? `<li><strong>${es ? 'Condiciones' : 'Conditions'}:</strong> ${p.conditions.join(', ')}</li>` : '',
+    p?.allergies ? `<li><strong>${es ? 'Alergias' : 'Allergies'}:</strong> ${p.allergies}</li>` : '',
+  ].filter(Boolean).join('');
+
+  const diaryHtml = diary.map((e) => {
+    const ctx = e.context === 'am' ? t('metricForm.contextAm') : e.context === 'pm' ? t('metricForm.contextPm') : '';
+    return `<tr><td>${new Date(e.measured_at).toLocaleString()}</td><td>${ctx}</td><td>${Math.round(e.value)}/${Math.round(e.value_secondary ?? 0)}</td><td>${e.heart_rate ?? '—'}</td></tr>`;
+  }).join('');
+
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8" />
   <style>
     body { font-family: -apple-system, Helvetica, Arial, sans-serif; color: #1A1D21; padding: 24px; }
@@ -234,8 +362,10 @@ function buildHtml(d: ReportSummary, aiText: string, lang: string): string {
     <h1>COAZON</h1>
     <div class="muted">${d.patient_name} · ${es ? 'Últimos' : 'Last'} ${d.period_days} ${es ? 'días' : 'days'} · ${new Date(d.generated_at).toLocaleString()}</div>
     ${adherence}
+    ${patientBits ? rows(es ? 'Datos del paciente' : 'Patient details', `<ul>${patientBits}</ul>`) : ''}
     ${aiText ? rows(es ? 'Resumen' : 'Summary', `<div class="ai">${aiText.replace(/\n/g, '<br/>')}</div>`) : ''}
     ${d.metrics.length ? rows(es ? 'Mediciones' : 'Measurements', `<table><tr><th>${es ? 'Métrica' : 'Metric'}</th><th>${es ? 'Última' : 'Latest'}</th><th>${es ? 'Prom.' : 'Avg'}</th><th>${es ? 'Rango' : 'Range'}</th><th>n</th></tr>${metricsHtml}</table>`) : ''}
+    ${diaryHtml ? rows(es ? 'Diario de presión' : 'Blood pressure diary', `<table><tr><th>${es ? 'Fecha' : 'Date'}</th><th>${es ? 'Momento' : 'When'}</th><th>SYS/DIA</th><th>${es ? 'Pulso' : 'Pulse'}</th></tr>${diaryHtml}</table>`) : ''}
     ${d.medications.length ? rows(es ? 'Medicamentos' : 'Medications', `<ul>${medsHtml}</ul>`) : ''}
     ${d.studies.length ? rows(es ? 'Estudios' : 'Studies', `<ul>${studiesHtml}</ul>`) : ''}
     ${apptsHtml ? rows(es ? 'Próximas citas' : 'Upcoming appointments', `<ul>${apptsHtml}</ul>`) : ''}
@@ -260,7 +390,7 @@ const styles = StyleSheet.create({
   exportError: { ...Typography.footnote, color: Colors.danger, marginTop: Spacing.md, textAlign: 'center' },
   aiCard: { marginBottom: Spacing.md, gap: Spacing.sm },
   aiText: { ...Typography.callout, color: Colors.text, marginBottom: Spacing.sm },
-  list: { gap: Spacing.md },
+  list: { gap: Spacing.md, marginBottom: Spacing.md },
   metricRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   metricLabel: { ...Typography.body, fontWeight: '600', flex: 1 },
   metricVals: { alignItems: 'flex-end' },
@@ -270,5 +400,17 @@ const styles = StyleSheet.create({
   medName: { ...Typography.body, fontWeight: '600' },
   medSub: { ...Typography.footnote },
   studyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  exportBtn: { marginTop: Spacing.lg },
+  diaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm },
+  diaryDate: { ...Typography.footnote, flex: 1, color: Colors.textSecondary },
+  diaryVal: { ...Typography.body, fontWeight: '700', color: Colors.primary },
+  infoRow: { gap: 2 },
+  infoLabel: { ...Typography.caption, color: Colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.4 },
+  infoValue: { ...Typography.body },
+  exportBtn: { marginTop: Spacing.md },
+  exportBtnSecondary: { marginTop: Spacing.sm },
+  errorBanner: {
+    backgroundColor: Colors.warningSoft, borderRadius: Radius.md,
+    padding: Spacing.md, marginBottom: Spacing.md,
+  },
+  errorBannerText: { ...Typography.footnote, color: Colors.text },
 });

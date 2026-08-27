@@ -391,6 +391,8 @@ class ParsePrescriptionResponse(BaseModel):
 
 class NlLogRequest(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+    # Current form metric — helps bare numbers like "130" mean systolic BP.
+    hint: Optional[str] = Field(default=None, max_length=32)
 
 
 class NlLogResponse(BaseModel):

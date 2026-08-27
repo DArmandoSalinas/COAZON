@@ -5,12 +5,22 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { enableScreens } from 'react-native-screens';
+import {
+  SourceSans3_400Regular,
+  SourceSans3_500Medium,
+  SourceSans3_600SemiBold,
+  SourceSans3_700Bold,
+  SourceSans3_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/source-sans-3';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ProfileProvider, useProfile } from '@/context/ProfileContext';
 import { LanguageProvider, useLang } from '@/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { ApiError, getProfile } from '@/services/api';
+import { ApiError, getMedications, getProfile } from '@/services/api';
 import { initObservability, captureException } from '@/services/observability';
+import { flushDoseEventQueue } from '@/services/offlineQueue';
+import { refreshReminderWindow, startNotificationListeners } from '@/services/notifications';
 import { Button } from '@/components/ui';
 import { Colors, Spacing, Typography } from '@/constants/theme';
 
@@ -41,6 +51,7 @@ function ConnectionErrorGate({ onRetry }: { onRetry: () => void }) {
 function RouteGuard() {
   const { state } = useAuth();
   const { hasProfile, setHasProfile } = useProfile();
+  const { t } = useLang();
   const router = useRouter();
   const segments = useSegments();
   const navState = useRootNavigationState();
@@ -53,6 +64,23 @@ function RouteGuard() {
     const t = setTimeout(() => hideSplashOnce(), 2500);
     return () => clearTimeout(t);
   }, []);
+
+  // "Taken" action on dose notifications + rebuild the reminder budget on foreground.
+  useEffect(() => {
+    return startNotificationListeners(t);
+  }, [t]);
+
+  // When signed in, flush the offline dose queue and refresh the reminder window.
+  useEffect(() => {
+    if (state !== 'authenticated') return;
+    (async () => {
+      await flushDoseEventQueue().catch(() => {});
+      try {
+        const meds = await getMedications();
+        await refreshReminderWindow(meds, t);
+      } catch { /* offline — keep whatever was already scheduled */ }
+    })();
+  }, [state, t]);
 
   const runProfileCheck = useCallback(() => {
     const seq = ++checkSeq.current;
@@ -126,6 +154,23 @@ function RouteGuard() {
 }
 
 function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    SourceSans3_400Regular,
+    SourceSans3_500Medium,
+    SourceSans3_600SemiBold,
+    SourceSans3_700Bold,
+    SourceSans3_800ExtraBold,
+  });
+
+  // Don't block forever if fonts fail — fall back to system after a beat.
+  const fontsReady = fontsLoaded || !!fontError;
+
+  useEffect(() => {
+    if (fontsReady) hideSplashOnce();
+  }, [fontsReady]);
+
+  if (!fontsReady) return null;
+
   return (
     <ErrorBoundary>
       <LanguageProvider>
@@ -147,6 +192,7 @@ function RootLayout() {
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="studies" />
                 <Stack.Screen name="contacts" />
+                <Stack.Screen name="profile" />
                 <Stack.Screen name="notifications-settings" />
                 <Stack.Screen name="emergency" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="medication-form" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

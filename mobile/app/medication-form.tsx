@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/ui';
+import { DateField } from '@/components/DateField';
 import { useLang } from '@/i18n';
 import {
   ApiError,
@@ -282,6 +283,9 @@ export default function MedicationForm() {
         <Field label={t('medForm.name')}>
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholder={t('medForm.namePlaceholder')} placeholderTextColor={Colors.textTertiary} />
         </Field>
+        <Field label={t('medForm.brand')}>
+          <TextInput style={styles.input} value={brand} onChangeText={setBrand} placeholder={t('medForm.brand')} placeholderTextColor={Colors.textTertiary} />
+        </Field>
         <Field label={t('medForm.dose')}>
           <TextInput style={styles.input} value={dose} onChangeText={setDose} placeholder={t('medForm.dosePlaceholder')} placeholderTextColor={Colors.textTertiary} />
         </Field>
@@ -372,15 +376,7 @@ export default function MedicationForm() {
             <Text style={styles.treatmentHint}>{t('medForm.treatmentHint')}</Text>
 
             <Field label={t('medForm.startDate')}>
-              <TextInput
-                style={styles.input}
-                value={startDate}
-                onChangeText={setStartDate}
-                placeholder={t('medForm.datePlaceholder')}
-                placeholderTextColor={Colors.textTertiary}
-                keyboardType="numbers-and-punctuation"
-                maxLength={10}
-              />
+              <DateField value={startDate} onChange={setStartDate} />
             </Field>
 
             <Field label={t('medForm.durationDays')}>
@@ -509,7 +505,9 @@ export default function MedicationForm() {
             )}
             <View style={styles.timeRow}>
               <TextInput style={[styles.input, styles.timeInput]} value={dcDose} onChangeText={setDcDose} placeholder={t('medForm.newDose')} placeholderTextColor={Colors.textTertiary} />
-              <TextInput style={[styles.input, styles.timeInput]} value={dcDate} onChangeText={setDcDate} placeholder={t('medForm.effectiveDate')} placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
+              <View style={styles.timeInput}>
+                <DateField value={dcDate} onChange={setDcDate} placeholder={t('medForm.effectiveDate')} />
+              </View>
             </View>
             <Pressable onPress={doAddDoseChange} style={styles.addRow}>
               <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />

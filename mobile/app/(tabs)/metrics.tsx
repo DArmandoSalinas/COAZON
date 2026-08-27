@@ -5,18 +5,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Pill, Screen, SectionHeader } from '@/components/ui';
 import { LineChart, type LineSeries } from '@/components/charts';
 import { useLang } from '@/i18n';
-import { deleteMetricEntry, getMetricEntries, type MetricEntry } from '@/services/api';
-import { Colors, Spacing, Typography, ZoneColors, type StatusZone } from '@/constants/theme';
+import { apiPaths, deleteMetricEntry, getMetricEntries, readCachedGet, type MetricEntry } from '@/services/api';
+import { BrandTint, Colors, Spacing, Typography, ZoneColors, type StatusZone } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
-type MetricKey = 'blood_pressure' | 'heart_rate' | 'weight';
+type MetricKey = 'blood_pressure' | 'heart_rate' | 'weight' | 'glucose';
 
 const RANGES = [30, 90, 180];
 
 /**
  * Deterministic zone classification mirroring the doctor's thresholds seeded
- * on the backend (target 90–130 systolic, alarms at >180 / <90; diastolic
- * >110 / <60). Pure arithmetic — never AI.
+ * on the backend. Pure arithmetic — never AI.
  */
 function bpZone(sys: number, dia: number | null): StatusZone {
   if (sys > 180 || sys < 90 || (dia != null && (dia > 110 || dia < 60))) return 'danger';
@@ -30,6 +29,12 @@ function hrZone(hr: number): StatusZone {
   return 'normal';
 }
 
+function glucoseZone(g: number): StatusZone {
+  if (g < 54 || g > 250) return 'danger';
+  if (g < 70 || g > 180) return 'caution';
+  return 'normal';
+}
+
 export default function Metrics() {
   const { t } = useLang();
   const router = useRouter();
@@ -37,12 +42,20 @@ export default function Metrics() {
   const [days, setDays] = useState(90);
   const [entries, setEntries] = useState<MetricEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
 
   const load = useCallback((key: MetricKey, d: number) => {
     setLoading(true);
+    let landed = false;
+    let primed = false;
+    readCachedGet<MetricEntry[]>(apiPaths.metricEntries(key, d))
+      .then((cached) => {
+        if (cached && !landed) { primed = true; setEntries(cached); setLoading(false); }
+      })
+      .catch(() => {});
     getMetricEntries(key, d)
-      .then(setEntries)
-      .catch(() => setEntries([]))
+      .then((fresh) => { landed = true; setEntries(fresh); })
+      .catch(() => { if (!landed && !primed) setEntries([]); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -54,6 +67,7 @@ export default function Metrics() {
     { key: 'blood_pressure', label: t('metrics.bloodPressure'), icon: 'heart-outline' },
     { key: 'heart_rate', label: t('metrics.heartRate'), icon: 'pulse-outline' },
     { key: 'weight', label: t('metrics.weight'), icon: 'scale-outline' },
+    { key: 'glucose', label: t('metrics.glucose'), icon: 'water-outline' },
   ];
 
   const series: LineSeries[] = useMemo(() => {
@@ -63,12 +77,20 @@ export default function Metrics() {
         { name: 'dia', color: Colors.accent, data: entries.map((e) => ({ value: e.value_secondary ?? 0 })) },
       ];
     }
-    return [{ name: metric, color: metric === 'weight' ? Colors.accent : Colors.primary, data: entries.map((e) => ({ value: e.value })) }];
+    const color = metric === 'weight' ? Colors.accent : metric === 'glucose' ? Colors.info : Colors.primary;
+    return [{ name: metric, color, data: entries.map((e) => ({ value: e.value })) }];
   }, [entries, metric]);
 
   const stats = useMemo(() => computeStats(entries, metric), [entries, metric]);
-  const unit = metric === 'blood_pressure' ? 'mmHg' : metric === 'heart_rate' ? t('metrics.unitBpm') : 'kg';
-  const target = metric === 'blood_pressure' ? { min: 90, max: 130 } : null;
+  const unit =
+    metric === 'blood_pressure' ? 'mmHg'
+      : metric === 'heart_rate' ? t('metrics.unitBpm')
+        : metric === 'glucose' ? 'mg/dL'
+          : 'kg';
+  const target =
+    metric === 'blood_pressure' ? { min: 90, max: 130 }
+      : metric === 'glucose' ? { min: 70, max: 140 }
+        : null;
 
   const latest = entries[entries.length - 1] ?? null;
   const latestZone: StatusZone | null = latest
@@ -76,7 +98,9 @@ export default function Metrics() {
       ? bpZone(latest.value, latest.value_secondary)
       : metric === 'heart_rate'
         ? hrZone(latest.value)
-        : null
+        : metric === 'glucose'
+          ? glucoseZone(latest.value)
+          : null
     : null;
 
   const zoneLabel = (z: StatusZone) =>
@@ -104,19 +128,50 @@ export default function Metrics() {
 
   return (
     <Screen title={t('metrics.title')}>
+      {/* 2×2 grid — avoids the cramped overlapping row of long Spanish labels. */}
       <View style={styles.switcher}>
         {options.map((o) => {
           const active = metric === o.key;
           return (
-            <Pressable key={o.key} onPress={() => switchMetric(o.key)} style={[styles.tab, active && styles.tabActive]} accessibilityRole="button">
-              <Ionicons name={o.icon} size={18} color={active ? Colors.primary : Colors.textTertiary} />
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>{o.label}</Text>
+            <Pressable
+              key={o.key}
+              onPress={() => switchMetric(o.key)}
+              style={[styles.tab, active && styles.tabActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={o.label}
+            >
+              <Ionicons name={o.icon} size={22} color={active ? Colors.primary : Colors.textTertiary} />
+              <Text style={[styles.tabText, active && styles.tabTextActive]} numberOfLines={2}>
+                {o.label}
+              </Text>
             </Pressable>
           );
         })}
       </View>
 
-      <Button label={t('metrics.addReading')} icon="add" onPress={() => router.push({ pathname: '/metric-form', params: { metric } })} style={styles.add} />
+      <Button
+        label={t('metrics.addReading')}
+        icon="add"
+        onPress={() => router.push({ pathname: '/metric-form', params: { metric } })}
+        style={styles.add}
+      />
+
+      <Pressable
+        onPress={() => { tapLight(); router.push('/assistant'); }}
+        style={({ pressed }) => [styles.askCard, pressed && { opacity: 0.9 }]}
+        accessibilityRole="button"
+        accessibilityLabel={t('assistant.title')}
+      >
+        <View style={styles.askIcon}>
+          <Ionicons name="sparkles" size={20} color={Colors.primary} />
+        </View>
+        <View style={styles.askBody}>
+          <Text style={styles.askTitle}>{t('assistant.quickAsk')}</Text>
+          <Text style={styles.askSub}>{t('assistant.quickAskHint')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
+      </Pressable>
 
       {latest ? (
         <Card style={styles.latestCard}>
@@ -129,6 +184,7 @@ export default function Metrics() {
             <Text style={styles.latestDate}>
               {new Date(latest.measured_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
             </Text>
+            {latestZone ? <Text style={styles.zoneNote}>{t('metrics.zoneNote')}</Text> : null}
           </View>
           {latestZone ? <Pill label={zoneLabel(latestZone)} tone={zoneTone(latestZone)} /> : null}
         </Card>
@@ -139,7 +195,13 @@ export default function Metrics() {
         action={
           <View style={styles.rangeRow}>
             {RANGES.map((d) => (
-              <Pressable key={d} onPress={() => { tapLight(); setDays(d); }} style={[styles.rangeChip, days === d && styles.rangeChipActive]}>
+              <Pressable
+                key={d}
+                onPress={() => { tapLight(); setDays(d); }}
+                style={[styles.rangeChip, days === d && styles.rangeChipActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: days === d }}
+              >
                 <Text style={[styles.rangeText, days === d && styles.rangeTextActive]}>{d}d</Text>
               </Pressable>
             ))}
@@ -148,7 +210,16 @@ export default function Metrics() {
       />
       <Card>
         {entries.length === 0 && !loading ? (
-          <EmptyState icon="pulse-outline" message={t('metrics.empty')} />
+          <View style={styles.emptyWrap}>
+            <EmptyState icon="pulse-outline" message={t('metrics.empty')} />
+            <Button
+              label={t('metrics.emptyCta')}
+              icon="add"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/metric-form', params: { metric } })}
+              style={styles.emptyCta}
+            />
+          </View>
         ) : (
           <>
             <LineChart series={series} unit={unit} targetMin={target?.min} targetMax={target?.max} emptyLabel={t('common.loading')} />
@@ -173,21 +244,46 @@ export default function Metrics() {
 
       {entries.length > 0 ? (
         <>
-          <SectionHeader title={t('metrics.recentReadings')} />
+          <SectionHeader title={t('metrics.historyAll')} />
           <Card style={styles.readingsCard}>
-            {entries.slice(-7).reverse().map((e, i, arr) => (
-              <View key={e.id} style={[styles.readingRow, i < arr.length - 1 && styles.readingRowBorder]}>
-                <Text style={styles.readingDate}>
-                  {new Date(e.measured_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-                  {e.context ? ` · ${e.context === 'am' ? t('metricForm.contextAm') : t('metricForm.contextPm')}` : ''}
-                </Text>
-                <Text style={styles.readingValue}>{formatValue(e)} {unit}</Text>
-                <Pressable onPress={() => confirmDelete(e)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.delete')}>
-                  <Ionicons name="trash-outline" size={18} color={Colors.textTertiary} />
-                </Pressable>
-              </View>
-            ))}
+            {(historyExpanded ? [...entries].reverse() : [...entries].slice(-12).reverse()).map((e, i, arr) => {
+              const zone = metric === 'blood_pressure'
+                ? bpZone(e.value, e.value_secondary)
+                : metric === 'heart_rate'
+                  ? hrZone(e.value)
+                  : metric === 'glucose'
+                    ? glucoseZone(e.value)
+                    : null;
+              return (
+                <View key={e.id} style={[styles.readingRow, i < arr.length - 1 && styles.readingRowBorder]}>
+                  <View style={styles.readingMeta}>
+                    <Text style={styles.readingDate}>
+                      {new Date(e.measured_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                      {' · '}
+                      {new Date(e.measured_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                    </Text>
+                    <Text style={styles.readingContext}>
+                      {e.context === 'am' ? t('metricForm.contextAm') : e.context === 'pm' ? t('metricForm.contextPm') : ''}
+                      {zone ? `${e.context ? ' · ' : ''}${zoneLabel(zone)}` : ''}
+                    </Text>
+                  </View>
+                  <Text style={styles.readingValue}>{formatValue(e)}</Text>
+                  <Pressable onPress={() => confirmDelete(e)} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.delete')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name="trash-outline" size={18} color={Colors.textTertiary} />
+                  </Pressable>
+                </View>
+              );
+            })}
           </Card>
+          {entries.length > 12 ? (
+            <Pressable
+              onPress={() => { tapLight(); setHistoryExpanded((v) => !v); }}
+              style={styles.showMore}
+              accessibilityRole="button"
+            >
+              <Text style={styles.showMoreText}>{historyExpanded ? t('metrics.showLess') : t('metrics.showMore')}</Text>
+            </Pressable>
+          ) : null}
         </>
       ) : null}
     </Screen>
@@ -222,12 +318,58 @@ function computeStats(entries: MetricEntry[], metric: MetricKey): { avg: string;
 }
 
 const styles = StyleSheet.create({
-  switcher: { flexDirection: 'row', gap: Spacing.xs, backgroundColor: Colors.surfaceSunken, borderRadius: 14, padding: 4, marginBottom: Spacing.md },
-  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: Spacing.sm, borderRadius: 10 },
-  tabActive: { backgroundColor: Colors.surface },
-  tabText: { ...Typography.caption, color: Colors.textTertiary, fontWeight: '700' },
+  switcher: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  tab: {
+    width: '48%',
+    flexGrow: 1,
+    minHeight: 72,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: 14,
+    backgroundColor: Colors.surfaceSunken,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  tabActive: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+  },
+  tabText: {
+    ...Typography.footnote,
+    color: Colors.textTertiary,
+    fontWeight: '700',
+    textAlign: 'center',
+    paddingHorizontal: 2,
+  },
   tabTextActive: { color: Colors.primary },
   add: { marginBottom: Spacing.sm },
+
+  askCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: BrandTint.redFill,
+    borderRadius: 14,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1,
+    borderColor: BrandTint.redBorder,
+    minHeight: 64,
+  },
+  askIcon: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center',
+  },
+  askBody: { flex: 1 },
+  askTitle: { ...Typography.headline, color: Colors.primary },
+  askSub: { ...Typography.footnote, color: Colors.textSecondary, marginTop: 2 },
 
   latestCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginTop: Spacing.sm },
   latestBody: { flex: 1 },
@@ -236,9 +378,13 @@ const styles = StyleSheet.create({
   latestValue: { ...Typography.title1 },
   latestUnit: { ...Typography.subhead, color: Colors.textSecondary },
   latestDate: { ...Typography.footnote, marginTop: 2 },
+  zoneNote: { ...Typography.caption, color: Colors.textTertiary, marginTop: Spacing.xs },
+
+  emptyWrap: { gap: Spacing.md, paddingVertical: Spacing.sm },
+  emptyCta: { alignSelf: 'stretch' },
 
   rangeRow: { flexDirection: 'row', gap: Spacing.xs },
-  rangeChip: { paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: 999, backgroundColor: Colors.surfaceSunken },
+  rangeChip: { paddingHorizontal: Spacing.sm, paddingVertical: 6, borderRadius: 999, backgroundColor: Colors.surfaceSunken, minHeight: 32, justifyContent: 'center' },
   rangeChipActive: { backgroundColor: Colors.primary },
   rangeText: { ...Typography.caption, fontWeight: '700', color: Colors.textSecondary },
   rangeTextActive: { color: Colors.textOnPrimary },
@@ -258,6 +404,10 @@ const styles = StyleSheet.create({
   readingsCard: { gap: 0 },
   readingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm },
   readingRowBorder: { borderBottomWidth: 1, borderBottomColor: Colors.border },
-  readingDate: { ...Typography.footnote, flex: 1 },
-  readingValue: { ...Typography.body, fontWeight: '700' },
+  readingMeta: { flex: 1, gap: 2 },
+  readingDate: { ...Typography.footnote, color: Colors.textSecondary },
+  readingContext: { ...Typography.caption, color: Colors.textTertiary },
+  readingValue: { ...Typography.body, fontWeight: '700', color: Colors.primary },
+  showMore: { alignItems: 'center', paddingVertical: Spacing.md },
+  showMoreText: { ...Typography.subhead, color: Colors.primary, fontWeight: '700' },
 });

@@ -63,22 +63,43 @@ def nl_log(
     request: Request,
     user: User = Depends(get_current_user),
 ) -> NlLogResponse:
-    if not ai_service.is_ai_available():
-        return NlLogResponse(understood=False, ai_available=False, notice=_NO_AI_NOTICE)
-    enforce_ip(request, "ai-nl", limit=60, window_seconds=3600)
+    """Parse free-text measurements.
+
+    A deterministic local parser always runs first, so elders can type \"130\"
+    or \"130/80\" even when OpenAI is unavailable. AI is only a fallback.
+    """
+    ai_on = ai_service.is_ai_available()
+    if ai_on:
+        enforce_ip(request, "ai-nl", limit=60, window_seconds=3600)
     try:
-        data = ai_service.parse_nl_log(body.text)
+        data = ai_service.parse_nl_log(body.text, hint=body.hint)
+        understood = bool(data.get("understood"))
         return NlLogResponse(
             metric_key=data.get("metric_key"),
             value=data.get("value"),
             value_secondary=data.get("value_secondary"),
             heart_rate=data.get("heart_rate"),
-            understood=bool(data.get("understood")),
-            ai_available=True,
+            understood=understood,
+            ai_available=ai_on,
+            notice="" if understood else (
+                "Prueba con ejemplos: 130/80, glucosa 110, pulso 72, 78 kg."
+                if not ai_on
+                else "No se pudo interpretar. Intenta de nuevo o llena los campos."
+            ),
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("nl_log failed: %s", exc)
-        return NlLogResponse(understood=False, ai_available=True, notice="No se pudo interpretar. Intenta de nuevo.")
+        # Last resort: local-only parse so a flaky AI never blocks logging.
+        local = ai_service.parse_nl_log_local(body.text, hint=body.hint) or {}
+        return NlLogResponse(
+            metric_key=local.get("metric_key"),
+            value=local.get("value"),
+            value_secondary=local.get("value_secondary"),
+            heart_rate=local.get("heart_rate"),
+            understood=bool(local.get("understood")),
+            ai_available=ai_on,
+            notice="" if local.get("understood") else "No se pudo interpretar. Intenta de nuevo.",
+        )
 
 
 @router.post("/summary", response_model=SummaryResponse)

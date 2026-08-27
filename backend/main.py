@@ -15,9 +15,26 @@ _BACKEND_DIR = Path(__file__).resolve().parent
 load_dotenv(_BACKEND_DIR / ".env")
 load_dotenv()
 
+# Sentry activates only when SENTRY_DSN is set; without it this is a no-op and
+# the API runs exactly as before. Never let telemetry break the service.
+_SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+if _SENTRY_DSN:
+    try:
+        import sentry_sdk
+
+        sentry_sdk.init(
+            dsn=_SENTRY_DSN,
+            environment=(os.getenv("COAZON_ENV") or "development").strip().lower(),
+            traces_sample_rate=0.1,
+            send_default_pii=False,  # health data: never attach user PII
+        )
+    except Exception:  # noqa: BLE001
+        logging.getLogger("coazon").warning("Sentry init failed; continuing without it")
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 import models  # noqa: F401 — ensure models are registered before create_all
@@ -25,6 +42,7 @@ from database import Base, engine
 from routes import ai, appointments, auth, medications, metrics, profile, report, studies
 
 log = logging.getLogger("coazon")
+_REPO_ROOT = _BACKEND_DIR.parent
 
 
 def _init_db() -> None:
@@ -100,7 +118,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="COAZON API",
     version="1.0.0",
-    description="Heart-health companion — medications, metrics, alarms, and doctor-ready reports.",
+    description="COAZON — heart-health companion: medications, metrics, alarms, and doctor-ready reports.",
     lifespan=lifespan,
 )
 
@@ -135,6 +153,23 @@ app.include_router(studies.router)
 app.include_router(appointments.router)
 app.include_router(report.router)
 app.include_router(ai.router)
+
+
+def _resolve_legal_dir() -> Path | None:
+    """Legal pages: `backend/legal` ships with Railway; repo `legal/` for local monorepo runs."""
+    for candidate in (_BACKEND_DIR / "legal", _REPO_ROOT / "legal"):
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
+_legal_dir = _resolve_legal_dir()
+if _legal_dir is not None:
+    app.mount(
+        "/legal",
+        StaticFiles(directory=str(_legal_dir), html=True),
+        name="legal",
+    )
 
 
 @app.get("/health")

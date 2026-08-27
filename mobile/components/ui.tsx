@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { BrandTint, Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
+import { useLang } from '@/i18n';
 import { tapLight } from '@/services/haptics';
 
 // --- Screen ------------------------------------------------------------------
@@ -37,15 +38,21 @@ export function Screen({
   edges?: ('top' | 'bottom' | 'left' | 'right')[];
   onBack?: () => void;
 }) {
+  const { t } = useLang();
   const header = title ? (
     <View style={styles.screenHeader}>
       {onBack ? (
-        <Pressable onPress={() => { tapLight(); onBack(); }} hitSlop={10} style={styles.backBtn} accessibilityRole="button">
-          <Ionicons name="chevron-back" size={22} color={Colors.primary} />
-          <Text style={styles.backText}>{'\u00A0'}</Text>
+        <Pressable
+          onPress={() => { tapLight(); onBack(); }}
+          hitSlop={12}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+        >
+          <Ionicons name="chevron-back" size={24} color={Colors.primary} />
         </Pressable>
       ) : null}
-      <Text style={Typography.largeTitle}>{title}</Text>
+      <Text style={Typography.largeTitle} accessibilityRole="header">{title}</Text>
       {subtitle ? <Text style={styles.screenSubtitle}>{subtitle}</Text> : null}
     </View>
   ) : null;
@@ -217,7 +224,7 @@ const styles = StyleSheet.create({
   sectionTitle: { ...Typography.title3 },
 
   button: {
-    minHeight: 54,
+    minHeight: 54, // well above the 44pt Apple HIG minimum for elderly tap targets
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',

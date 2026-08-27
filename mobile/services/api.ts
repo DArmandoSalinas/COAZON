@@ -7,6 +7,7 @@
  */
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
+import { cacheGet, cacheSet } from './cache';
 
 const _explicitApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 
@@ -78,16 +79,46 @@ function _notifyUnauthorized(): void {
 
 const TOKEN_KEY = 'coazon_jwt';
 
+/**
+ * Session lifetime is tied to the running app process.
+ *
+ * The JWT is kept in memory only — it is intentionally NOT persisted to
+ * SecureStore. This gives the exact behavior we want:
+ *   - Backgrounding (home button / app switch) keeps the JS process alive, so
+ *     the in-memory token survives and the user stays signed in on reopen.
+ *   - Killing the app from the app switcher ("second plane") destroys the
+ *     process; the next launch is a cold start with no token, so the user
+ *     lands on the login screen (and can switch accounts).
+ *
+ * Any leftover token written to SecureStore by earlier builds is proactively
+ * wiped so it can never silently restore a previous session.
+ */
+let _memoryToken: string | null = null;
+let _legacyStoreCleared = false;
+
+async function _clearLegacyStoredToken(): Promise<void> {
+  if (_legacyStoreCleared) return;
+  _legacyStoreCleared = true;
+  try {
+    await SecureStore.deleteItemAsync(TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function saveToken(token: string): Promise<void> {
-  await SecureStore.setItemAsync(TOKEN_KEY, token);
+  _memoryToken = token;
+  await _clearLegacyStoredToken();
 }
 
 export async function getToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(TOKEN_KEY);
+  await _clearLegacyStoredToken();
+  return _memoryToken;
 }
 
 export async function deleteToken(): Promise<void> {
-  await SecureStore.deleteItemAsync(TOKEN_KEY);
+  _memoryToken = null;
+  await _clearLegacyStoredToken();
 }
 
 // --- Base fetch wrapper ------------------------------------------------------
@@ -130,29 +161,61 @@ export async function fetchWithTimeout(
 }
 
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const token = await getToken();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const isGet = method === 'GET';
+  try {
+    const token = await getToken();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetchWithTimeout(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+    const res = await fetchWithTimeout(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    const rawDetail = (err as { detail?: unknown }).detail;
-    const detail = formatFastApiDetail(rawDetail);
-    if (res.status === 401 && token) _notifyUnauthorized();
-    throw new ApiError(detail || `Request failed: ${res.status}`, res.status, { detail: rawDetail });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      const rawDetail = (err as { detail?: unknown }).detail;
+      const detail = formatFastApiDetail(rawDetail);
+      if (res.status === 401 && token) _notifyUnauthorized();
+      throw new ApiError(detail || `Request failed: ${res.status}`, res.status, { detail: rawDetail });
+    }
+
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    if (!text) return undefined as T;
+    const data = JSON.parse(text) as T;
+    // Remember the last good response so screens work offline (stale > empty).
+    if (isGet) void cacheSet(path, data);
+    return data;
+  } catch (e) {
+    // Network-level failure (not an HTTP error from the server): fall back to
+    // the last cached response for reads. ApiError always propagates — the
+    // server answered and that answer is the truth.
+    if (isGet && !(e instanceof ApiError)) {
+      const cached = await cacheGet<T>(path);
+      if (cached !== null) return cached;
+    }
+    throw e;
   }
-
-  if (res.status === 204) return undefined as T;
-  const text = await res.text();
-  if (!text) return undefined as T;
-  return JSON.parse(text) as T;
 }
+
+/** Read the last cached response for a GET path (see `apiPaths`), if any. */
+export async function readCachedGet<T>(path: string): Promise<T | null> {
+  return cacheGet<T>(path);
+}
+
+/**
+ * Canonical GET paths — single source of truth shared by the typed getters
+ * below and by screens that prime their state from cache for instant paint.
+ */
+export const apiPaths = {
+  medications: (includeArchived = false) => `/medications?include_archived=${includeArchived}`,
+  metricEntries: (metricKey?: string, days = 90) =>
+    metricKey ? `/metrics/entries?metric_key=${metricKey}&days=${days}` : `/metrics/entries?days=${days}`,
+  doseEvents: (limit = 200) => `/medications/dose-events?limit=${limit}`,
+  appointments: '/appointments',
+} as const;
 
 /** FastAPI returns `detail` as a string or a list of validation objects. */
 function formatFastApiDetail(detail: unknown): string {
@@ -275,7 +338,7 @@ export interface Medication {
 export type MedicationInput = Omit<Medication, 'id' | 'archived' | 'dose_changes' | 'doses_taken'>;
 
 export async function getMedications(includeArchived = false): Promise<Medication[]> {
-  return request<Medication[]>('GET', `/medications?include_archived=${includeArchived}`);
+  return request<Medication[]>('GET', apiPaths.medications(includeArchived));
 }
 
 export async function createMedication(data: MedicationInput): Promise<Medication> {
@@ -311,7 +374,16 @@ export async function recordDoseEvent(input: {
 }
 
 export async function getDoseEvents(limit = 200): Promise<DoseEvent[]> {
-  return request<DoseEvent[]>('GET', `/medications/dose-events?limit=${limit}`);
+  return request<DoseEvent[]>('GET', apiPaths.doseEvents(limit));
+}
+
+/** Undo a dose event (accidental “taken”). */
+export async function deleteDoseEvent(medicationId: number, scheduledFor: string): Promise<void> {
+  await request<void>('POST', '/medications/dose-events/undo', {
+    medication_id: medicationId,
+    scheduled_for: scheduledFor,
+    status: 'taken',
+  });
 }
 
 export type InjectionSite = 'abdomen' | 'thigh' | 'arm';
@@ -375,8 +447,7 @@ export async function getMetricTypes(): Promise<MetricType[]> {
 }
 
 export async function getMetricEntries(metricKey?: string, days = 90): Promise<MetricEntry[]> {
-  const q = metricKey ? `metric_key=${metricKey}&days=${days}` : `days=${days}`;
-  return request<MetricEntry[]>('GET', `/metrics/entries?${q}`);
+  return request<MetricEntry[]>('GET', apiPaths.metricEntries(metricKey, days));
 }
 
 export async function createMetricEntry(input: {
@@ -431,11 +502,15 @@ export interface Appointment {
 }
 
 export async function getAppointments(): Promise<Appointment[]> {
-  return request<Appointment[]>('GET', '/appointments');
+  return request<Appointment[]>('GET', apiPaths.appointments);
 }
 
 export async function createAppointment(data: Omit<Appointment, 'id'>): Promise<Appointment> {
   return request<Appointment>('POST', '/appointments', data);
+}
+
+export async function updateAppointment(id: number, data: Omit<Appointment, 'id'>): Promise<Appointment> {
+  return request<Appointment>('PUT', `/appointments/${id}`, data);
 }
 
 export async function deleteAppointment(id: number): Promise<void> {
@@ -539,7 +614,7 @@ export async function parsePrescription(imageBase64: string): Promise<{
   return request('POST', '/ai/parse-prescription', { image_base64: imageBase64 });
 }
 
-export async function nlLog(text: string): Promise<{
+export async function nlLog(text: string, hint?: string | null): Promise<{
   metric_key: string | null;
   value: number | null;
   value_secondary: number | null;
@@ -548,7 +623,7 @@ export async function nlLog(text: string): Promise<{
   ai_available: boolean;
   notice: string;
 }> {
-  return request('POST', '/ai/nl-log', { text });
+  return request('POST', '/ai/nl-log', { text, hint: hint || undefined });
 }
 
 export async function aiSummary(days = 30): Promise<{ summary: string; ai_available: boolean }> {

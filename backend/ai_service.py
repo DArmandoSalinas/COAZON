@@ -106,14 +106,138 @@ def parse_prescription(image_base64: str) -> list[dict[str, Any]]:
 
 _NL_INSTRUCTIONS = (
     "Convierte la frase del paciente en una medición estructurada. Devuelve JSON: "
-    "{\"metric_key\": one of ['blood_pressure','heart_rate','weight'] or null, "
+    "{\"metric_key\": one of ['blood_pressure','heart_rate','weight','glucose'] or null, "
     "\"value\": number|null, \"value_secondary\": number|null, \"heart_rate\": int|null, "
-    "\"understood\": bool}. Para presión arterial: value=sistólica, value_secondary=diastólica. "
-    "Para peso: value en kg. Si no entiendes, understood=false. No des consejos."
+    "\"understood\": bool}. "
+    "Presión: value=sistólica, value_secondary=diastólica (acepta '130/80', '130 sobre 80', "
+    "o solo '130' como sistólica con value_secondary=null). "
+    "Pulso: value en lpm. Peso: value en kg. Glucosa: value en mg/dL. "
+    "Si no entiendes, understood=false. No des consejos."
 )
 
 
-def parse_nl_log(text: str) -> dict[str, Any]:
+def parse_nl_log_local(text: str, hint: str | None = None) -> dict[str, Any] | None:
+    """Deterministic elder-friendly parser. No AI, no network.
+
+    Handles bare numbers (\"130\" → systolic), pairs (\"130/80\"), and common
+    Spanish/English keywords. Returns None when nothing matched.
+    """
+    import re
+    import unicodedata
+
+    raw = (text or "").strip()
+    if not raw:
+        return None
+
+    def _norm(s: str) -> str:
+        s = s.lower().replace(",", ".")
+        s = unicodedata.normalize("NFD", s)
+        s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+        return re.sub(r"\s+", " ", s).strip()
+
+    t = _norm(raw)
+
+    def _ok(d: dict[str, Any]) -> dict[str, Any]:
+        d["understood"] = True
+        return d
+
+    # Blood pressure pairs
+    m = (
+        re.search(r"(\d{2,3})\s*[/\-]\s*(\d{2,3})", t)
+        or re.search(r"(\d{2,3})\s*(?:sobre|over|y|and)\s*(\d{2,3})", t)
+        or re.search(r"(?:presion|pressure|pa|bp|tas|tad|sis(?:tolica)?|sys)\D{0,12}(\d{2,3})\D+(\d{2,3})", t)
+    )
+    if m:
+        sys, dia = float(m.group(1)), float(m.group(2))
+        if 70 <= sys <= 260 and 40 <= dia <= 160:
+            hr_m = re.search(r"(?:pulso|fc|hr|heart\s*rate|lpm|bpm)\D{0,6}(\d{2,3})", t) or re.search(
+                r"(\d{2,3})\s*(?:lpm|bpm)", t
+            )
+            hr = int(hr_m.group(1)) if hr_m and 30 <= int(hr_m.group(1)) <= 220 else None
+            return _ok({
+                "metric_key": "blood_pressure",
+                "value": sys,
+                "value_secondary": dia,
+                "heart_rate": hr,
+            })
+
+    # Glucose
+    m = re.search(r"(?:glucosa|glucose|azucar|sugar|glu)\D{0,10}(\d{2,3}(?:\.\d)?)", t) or re.search(
+        r"(\d{2,3}(?:\.\d)?)\s*(?:mg/?dl|mg)\b", t
+    )
+    if m:
+        v = float(m.group(1))
+        if 40 <= v <= 600:
+            return _ok({"metric_key": "glucose", "value": v, "value_secondary": None, "heart_rate": None})
+
+    # Weight
+    m = re.search(r"(?:peso|pese|weight|kg)\D{0,10}(\d{2,3}(?:\.\d)?)", t) or re.search(
+        r"(\d{2,3}(?:\.\d)?)\s*kg\b", t
+    )
+    if m:
+        v = float(m.group(1))
+        if 25 <= v <= 400:
+            return _ok({"metric_key": "weight", "value": v, "value_secondary": None, "heart_rate": None})
+
+    # Heart rate named
+    m = re.search(r"(?:pulso|fc|hr|heart\s*rate|frecuencia)\D{0,10}(\d{2,3})", t) or re.search(
+        r"(\d{2,3})\s*(?:lpm|bpm)\b", t
+    )
+    if m:
+        v = int(m.group(1))
+        if 30 <= v <= 220:
+            return _ok({"metric_key": "heart_rate", "value": v, "value_secondary": None, "heart_rate": v})
+
+    # Bare number — use hint / plausible ranges (elders often type just "130").
+    m = re.fullmatch(r"(\d{2,3}(?:\.\d)?)", t)
+    if m:
+        v = float(m.group(1))
+        h = (hint or "blood_pressure").strip().lower()
+        if h == "blood_pressure" and 70 <= v <= 260:
+            return _ok({
+                "metric_key": "blood_pressure",
+                "value": v,
+                "value_secondary": None,
+                "heart_rate": None,
+            })
+        if h == "heart_rate" and 30 <= v <= 220:
+            return _ok({"metric_key": "heart_rate", "value": v, "value_secondary": None, "heart_rate": int(v)})
+        if h == "weight" and 25 <= v <= 400:
+            return _ok({"metric_key": "weight", "value": v, "value_secondary": None, "heart_rate": None})
+        if h == "glucose" and 40 <= v <= 600:
+            return _ok({"metric_key": "glucose", "value": v, "value_secondary": None, "heart_rate": None})
+        if 90 <= v <= 200:
+            return _ok({
+                "metric_key": "blood_pressure",
+                "value": v,
+                "value_secondary": None,
+                "heart_rate": None,
+            })
+        if 40 <= v <= 89:
+            return _ok({"metric_key": "heart_rate", "value": v, "value_secondary": None, "heart_rate": int(v)})
+
+    m = re.search(r"(?:sis(?:tolica)?|sys|tas)\D{0,8}(\d{2,3})", t)
+    if m:
+        v = float(m.group(1))
+        if 70 <= v <= 260:
+            return _ok({
+                "metric_key": "blood_pressure",
+                "value": v,
+                "value_secondary": None,
+                "heart_rate": None,
+            })
+
+    return None
+
+
+def parse_nl_log(text: str, hint: str | None = None) -> dict[str, Any]:
+    """Local parser first (works offline / without API key); AI only as fallback."""
+    local = parse_nl_log_local(text, hint=hint)
+    if local and local.get("understood"):
+        return local
+    if not is_ai_available():
+        return {"understood": False, "metric_key": None, "value": None, "value_secondary": None, "heart_rate": None}
+
     client = _client()
     resp = client.chat.completions.create(
         model=_MODEL,
@@ -124,7 +248,10 @@ def parse_nl_log(text: str) -> dict[str, Any]:
             {"role": "user", "content": text},
         ],
     )
-    return _safe_json(resp.choices[0].message.content or "{}")
+    data = _safe_json(resp.choices[0].message.content or "{}")
+    if not data.get("understood") and local:
+        return local
+    return data
 
 
 # --- Descriptive summary -----------------------------------------------------

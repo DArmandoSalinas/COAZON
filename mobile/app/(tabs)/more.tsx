@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Screen } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useLang, type LangChoice } from '@/i18n';
-import { deleteAccount, getMe } from '@/services/api';
+import { deleteAccount, getMe, getProfile } from '@/services/api';
 import { LegalUrls } from '@/constants/legal';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
@@ -16,19 +16,31 @@ export default function More() {
   const { signOut } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
+  const [patientName, setPatientName] = useState('');
 
-  useEffect(() => { getMe().then((me) => setEmail(me.email)).catch(() => {}); }, []);
+  useFocusEffect(useCallback(() => {
+    getMe().then((me) => setEmail(me.email)).catch(() => {});
+    getProfile()
+      .then((p) => setPatientName(p.full_name || ''))
+      .catch(() => setPatientName(''));
+  }, []));
 
   const openUrl = (url: string) => {
     tapLight();
     Linking.openURL(url).catch(() => {});
   };
 
-  const rows: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; danger?: boolean }[] = [
-    { icon: 'flask-outline', label: t('more.studies'), onPress: () => router.push('/studies') },
-    { icon: 'sparkles-outline', label: t('assistant.title'), onPress: () => router.push('/assistant') },
+  const careRows: MenuRow[] = [
     { icon: 'alert-circle-outline', label: t('more.emergency'), onPress: () => router.push('/emergency'), danger: true },
     { icon: 'call-outline', label: t('more.contacts'), onPress: () => router.push('/contacts') },
+  ];
+
+  const toolRows: MenuRow[] = [
+    { icon: 'sparkles-outline', label: t('assistant.title'), onPress: () => router.push('/assistant') },
+    { icon: 'flask-outline', label: t('more.studies'), onPress: () => router.push('/studies') },
+  ];
+
+  const settingRows: MenuRow[] = [
     { icon: 'notifications-outline', label: t('more.notifications'), onPress: () => router.push('/notifications-settings') },
   ];
 
@@ -65,9 +77,44 @@ export default function More() {
 
   return (
     <Screen title={t('more.title')}>
+      <Pressable
+        onPress={() => { tapLight(); router.push('/profile' as Href); }}
+        style={({ pressed }) => [pressed && styles.rowPressed]}
+        accessibilityRole="button"
+        accessibilityLabel={t('more.editProfile')}
+      >
+        <Card style={styles.profileCard}>
+          <View style={styles.profileAvatar}>
+            <Ionicons name="person" size={28} color={Colors.primary} />
+          </View>
+          <View style={styles.profileBody}>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {patientName || t('more.profile')}
+            </Text>
+            <Text style={styles.profileHint} numberOfLines={2}>{t('more.profileHint')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
+        </Card>
+      </Pressable>
+
+      <Text style={styles.groupLabel}>{t('more.sectionCare')}</Text>
       <Card style={styles.group}>
-        {rows.map((r, i) => (
-          <Row key={r.label} row={r} last={i === rows.length - 1} />
+        {careRows.map((r, i) => (
+          <Row key={r.label} row={r} last={i === careRows.length - 1} />
+        ))}
+      </Card>
+
+      <Text style={styles.groupLabel}>{t('more.sectionTools')}</Text>
+      <Card style={styles.group}>
+        {toolRows.map((r, i) => (
+          <Row key={r.label} row={r} last={i === toolRows.length - 1} />
+        ))}
+      </Card>
+
+      <Text style={styles.groupLabel}>{t('more.sectionSettings')}</Text>
+      <Card style={styles.group}>
+        {settingRows.map((r, i) => (
+          <Row key={r.label} row={r} last={i === settingRows.length - 1} />
         ))}
       </Card>
 
@@ -148,6 +195,25 @@ function Row({ row, last }: { row: MenuRow; last: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.md,
+    paddingVertical: Spacing.md,
+  },
+  profileAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: BrandTint.redFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileBody: { flex: 1, gap: 2 },
+  profileName: { ...Typography.title3 },
+  profileHint: { ...Typography.footnote, color: Colors.textSecondary },
+
   group: { padding: 0, overflow: 'hidden' },
   groupLabel: { ...Typography.footnote, marginTop: Spacing.lg, marginBottom: Spacing.sm, marginLeft: Spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.md, paddingVertical: Spacing.md },
