@@ -7,6 +7,7 @@ import {
   selectWithinBudget,
   todaysSlots,
   treatmentStatus,
+  wallClockFromScheduledFor,
   type PlannedReminder,
   type ScheduleMed,
 } from '../services/schedule';
@@ -57,6 +58,25 @@ describe('todaysSlots', () => {
     expect(todaysSlots([
       med({ id: 3, name: 'W', schedule_type: 'weekly', weekday: 2, times: ['10:00'] }),
     ], thu)).toHaveLength(0);
+  });
+
+  test('wallClockFromScheduledFor keeps the stored HH:MM (not UTC-shifted)', () => {
+    expect(wallClockFromScheduledFor('2026-08-26T08:00:00')).toEqual({ date: '2026-08-26', time: '08:00' });
+    expect(wallClockFromScheduledFor('2026-08-26T08:00:00.000Z')).toEqual({ date: '2026-08-26', time: '08:00' });
+    expect(wallClockFromScheduledFor('2026-08-26T08:00:00-06:00')).toEqual({ date: '2026-08-26', time: '08:00' });
+  });
+
+  test('skips meds before start_date or after end_date', () => {
+    const day = new Date(2026, 7, 26, 10, 0, 0);
+    expect(todaysSlots([
+      med({ id: 1, name: 'Future', start_date: '2026-09-01', times: ['08:00'] }),
+    ], day)).toHaveLength(0);
+    expect(todaysSlots([
+      med({ id: 2, name: 'Ended', end_date: '2026-08-20', times: ['08:00'] }),
+    ], day)).toHaveLength(0);
+    expect(todaysSlots([
+      med({ id: 3, name: 'Active', start_date: '2026-08-01', end_date: '2026-08-31', times: ['08:00'] }),
+    ], day)).toHaveLength(1);
   });
 });
 

@@ -32,6 +32,15 @@ _GUARDRAILS = (
     "No menciones ningún médico en específico; refiérete siempre a 'tu médico'."
 )
 
+_LOGGING_GUARD = (
+    " Sobre el registro: NUNCA digas que el paciente ha sido constante, consistente, cumplido, "
+    "adherente o que el diario está completo, salvo que readiness.status sea exactamente 'ready'. "
+    "Si status es 'insufficient' o 'partial', di con claridad que el diario está incompleto y cita "
+    "los huecos (tomas sin registrar, mediciones de presión faltantes). "
+    "Adherence.percent es tomas marcadas / tomas esperadas; no lo trates como 100% si coverage_percent "
+    "es bajo. Unas pocas tomas anotadas no equivalen a un registro constante."
+)
+
 
 def is_ai_available() -> bool:
     key = (os.getenv("OPENAI_API_KEY") or "").strip()
@@ -264,9 +273,10 @@ def summarize_report(report_json: str) -> str:
         messages=[
             {
                 "role": "system",
-                "content": _GUARDRAILS + (
+                "content": _GUARDRAILS + _LOGGING_GUARD + (
                     " Escribe un resumen breve, descriptivo y factual (2-4 frases) de los datos para llevar "
-                    "a la consulta. Describe tendencias observadas SIN recomendar cambios ni interpretar clínicamente."
+                    "a la consulta. Describe tendencias observadas SIN recomendar cambios ni interpretar clínicamente. "
+                    "Si el diario está incompleto, esa debe ser una de las frases."
                 ),
             },
             {"role": "user", "content": f"Datos del periodo (JSON):\n{report_json}"},

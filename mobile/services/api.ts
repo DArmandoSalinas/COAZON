@@ -8,6 +8,7 @@
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { cacheGet, cacheSet } from './cache';
+import { localISODate } from './dates';
 
 const _explicitApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 
@@ -560,6 +561,27 @@ export interface ReportMedication {
   course_type: string;
 }
 
+export interface AdherenceSummary {
+  taken: number;
+  missed: number;
+  skipped: number;
+  unrecorded?: number;
+  total_events: number;
+  expected?: number;
+  percent: number | null;
+  coverage_percent?: number | null;
+}
+
+export interface DiaryReadiness {
+  status: 'insufficient' | 'partial' | 'ready';
+  blood_pressure: {
+    expected_slots: number;
+    filled_slots: number;
+    complete_days: number;
+    coverage_percent: number | null;
+  };
+}
+
 export interface ReportSummary {
   patient_name: string;
   generated_at: string;
@@ -576,14 +598,20 @@ export interface ReportSummary {
   };
   medications: ReportMedication[];
   metrics: MetricSummary[];
-  adherence: { taken: number; missed: number; skipped: number; total_events: number; percent: number | null };
+  adherence: AdherenceSummary;
+  readiness?: DiaryReadiness;
   studies: Study[];
   appointments: Appointment[];
   disclaimer: string;
 }
 
+function reportClockQuery(days: number): string {
+  const now = new Date();
+  return `days=${days}&local_date=${localISODate(now)}&local_hour=${now.getHours()}`;
+}
+
 export async function getReportSummary(days = 30): Promise<ReportSummary> {
-  return request<ReportSummary>('GET', `/report/summary?days=${days}`);
+  return request<ReportSummary>('GET', `/report/summary?${reportClockQuery(days)}`);
 }
 
 // --- AI (bounded) ------------------------------------------------------------
@@ -627,7 +655,7 @@ export async function nlLog(text: string, hint?: string | null): Promise<{
 }
 
 export async function aiSummary(days = 30): Promise<{ summary: string; ai_available: boolean }> {
-  return request('POST', `/ai/summary?days=${days}`);
+  return request('POST', `/ai/summary?${reportClockQuery(days)}`);
 }
 
 export async function aiAsk(question: string): Promise<{ answer: string; ai_available: boolean }> {

@@ -105,6 +105,11 @@ export default function Report() {
   const hasData = data && (data.medications.length > 0 || data.metrics.length > 0 || bpDiary.length > 0);
   const patient = data?.patient;
   const age = ageFromBirth(patient?.birth_date);
+  const coverageHeadline = data
+    ? (data.adherence.coverage_percent
+        ?? data.readiness?.blood_pressure.coverage_percent
+        ?? data.adherence.percent)
+    : null;
 
   return (
     <Screen title={t('report.title')}>
@@ -129,16 +134,53 @@ export default function Report() {
           <Card accent style={styles.headerCard}>
             <Text style={styles.patient}>{data.patient_name}</Text>
             <Text style={styles.period}>{t('report.period').replace('{n}', String(days))}</Text>
-            {data.adherence.percent !== null ? (
+            {data.readiness ? (
+              <View style={[
+                styles.readinessBanner,
+                data.readiness.status === 'ready' && styles.readinessReady,
+                data.readiness.status === 'partial' && styles.readinessPartial,
+                data.readiness.status === 'insufficient' && styles.readinessSparse,
+              ]}>
+                <Text style={styles.readinessText}>
+                  {data.readiness.status === 'ready'
+                    ? t('report.readinessReady')
+                    : data.readiness.status === 'partial'
+                      ? t('report.readinessPartial')
+                      : t('report.readinessInsufficient')}
+                </Text>
+              </View>
+            ) : null}
+            {coverageHeadline != null ? (
               <View style={styles.adherenceRow}>
-                <Text style={styles.adherenceNum}>{data.adherence.percent}%</Text>
+                <Text style={[
+                  styles.adherenceNum,
+                  data.readiness?.status !== 'ready' && styles.adherenceNumMuted,
+                ]}>
+                  {coverageHeadline}%
+                </Text>
                 <View style={styles.adherenceDetail}>
-                  <Text style={styles.adherenceLabel}>{t('report.adherence')} · {data.adherence.taken}/{data.adherence.total_events} {t('report.taken')}</Text>
-                  {(data.adherence.missed ?? 0) + (data.adherence.skipped ?? 0) > 0 ? (
+                  <Text style={styles.adherenceLabel}>{t('report.coverageLabel')}</Text>
+                  {(data.adherence.expected ?? 0) > 0 ? (
                     <Text style={styles.adherenceSub}>
-                      {data.adherence.missed ? `${data.adherence.missed} ${t('report.missed')}` : ''}
-                      {data.adherence.missed && data.adherence.skipped ? ' · ' : ''}
-                      {data.adherence.skipped ? `${data.adherence.skipped} ${t('report.skipped')}` : ''}
+                      {t('report.loggedOfExpected', {
+                        logged: data.adherence.total_events,
+                        expected: data.adherence.expected ?? data.adherence.total_events,
+                      })}
+                      {(data.adherence.unrecorded ?? 0) > 0
+                        ? ` · ${t('report.unrecordedCount', { n: data.adherence.unrecorded ?? 0 })}`
+                        : ''}
+                    </Text>
+                  ) : (
+                    <Text style={styles.adherenceSub}>
+                      {t('report.adherence')} · {data.adherence.taken}/{data.adherence.total_events} {t('report.taken')}
+                    </Text>
+                  )}
+                  {data.readiness?.blood_pressure.expected_slots ? (
+                    <Text style={styles.adherenceSub}>
+                      {t('report.bpLoggedOfExpected', {
+                        filled: data.readiness.blood_pressure.filled_slots,
+                        expected: data.readiness.blood_pressure.expected_slots,
+                      })}
                     </Text>
                   ) : null}
                 </View>
@@ -322,11 +364,26 @@ function buildHtml(
     `<li>${new Date(a.scheduled_at).toLocaleDateString()} — ${a.title || '—'}${a.location ? ` (${a.location})` : ''}</li>`
   ).join('');
   const adherenceDetail = [
+    d.adherence.unrecorded ? `${d.adherence.unrecorded} ${es ? 'sin registrar' : 'not logged'}` : '',
     d.adherence.missed ? `${d.adherence.missed} ${es ? 'no tomadas' : 'missed'}` : '',
     d.adherence.skipped ? `${d.adherence.skipped} ${es ? 'omitidas' : 'skipped'}` : '',
   ].filter(Boolean).join(' · ');
-  const adherence = d.adherence.percent !== null
-    ? `<p><strong>${es ? 'Adherencia' : 'Adherence'}:</strong> ${d.adherence.percent}% (${d.adherence.taken}/${d.adherence.total_events})${adherenceDetail ? ` — ${adherenceDetail}` : ''}</p>`
+  const readiness = d.readiness;
+  const readinessCopy = readiness
+    ? (readiness.status === 'ready'
+      ? (es ? 'Diario suficientemente completo para la consulta.' : 'Diary is complete enough for the visit.')
+      : readiness.status === 'partial'
+        ? (es ? 'Registro parcial — hay huecos; no se puede hablar de constancia.' : 'Partial log — gaps remain; do not call this consistent.')
+        : (es ? 'Registro incompleto — no hay constancia todavía.' : 'Incomplete log — not a consistent register.'))
+    : '';
+  const coveragePct = d.adherence.coverage_percent ?? d.adherence.percent;
+  const expected = d.adherence.expected ?? d.adherence.total_events;
+  const adherence = coveragePct !== null && coveragePct !== undefined
+    ? `<p><strong>${es ? 'Completitud del diario' : 'Diary completeness'}:</strong> ${coveragePct}% (${d.adherence.total_events}/${expected} ${es ? 'tomas anotadas' : 'doses logged'})${adherenceDetail ? ` — ${adherenceDetail}` : ''}</p>
+       ${readinessCopy ? `<p>${readinessCopy}</p>` : ''}
+       ${readiness?.blood_pressure.expected_slots
+         ? `<p>${es ? 'Presión' : 'Blood pressure'}: ${readiness.blood_pressure.filled_slots}/${readiness.blood_pressure.expected_slots} ${es ? 'mediciones del protocolo' : 'protocol readings'}</p>`
+         : ''}`
     : '';
 
   const p = d.patient;
@@ -382,8 +439,16 @@ const styles = StyleSheet.create({
   headerCard: { marginBottom: Spacing.md, gap: 4 },
   patient: { ...Typography.title3 },
   period: { ...Typography.footnote },
+  readinessBanner: {
+    marginTop: Spacing.sm, padding: Spacing.sm, borderRadius: Radius.sm,
+  },
+  readinessSparse: { backgroundColor: Colors.warningSoft },
+  readinessPartial: { backgroundColor: Colors.warningSoft },
+  readinessReady: { backgroundColor: Colors.successSoft },
+  readinessText: { ...Typography.footnote, color: Colors.text },
   adherenceRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.sm },
   adherenceNum: { ...Typography.largeTitle, color: Colors.primary },
+  adherenceNumMuted: { color: Colors.warning },
   adherenceDetail: { flex: 1, gap: 2 },
   adherenceLabel: { ...Typography.footnote },
   adherenceSub: { ...Typography.caption, color: Colors.textTertiary },

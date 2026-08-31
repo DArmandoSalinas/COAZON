@@ -1,10 +1,25 @@
-import pytest
+from datetime import datetime, timezone
+
+from database import SessionLocal
+from models import Medication, User
 
 
 @pytest.fixture
 def patient(auth_client):
     auth_client.post("/profile", json={"full_name": "Manuel Salinas", "language": "es"})
     return auth_client
+
+
+def _backdate_account(when: datetime) -> None:
+    db = SessionLocal()
+    try:
+        for row in db.query(User).all():
+            row.created_at = when
+        for row in db.query(Medication).all():
+            row.created_at = when
+        db.commit()
+    finally:
+        db.close()
 
 
 def test_report_summary(patient):
@@ -67,16 +82,49 @@ def test_report_includes_adherence_breakdown_and_appointments(patient):
         "name": "Concor", "dose": "1.25 mg", "form": "tablet",
         "schedule_type": "daily", "times": ["08:00"], "course_type": "continuous",
     }).json()
+    today = "2026-08-26"
     patient.post("/medications/dose-events", json={
-        "medication_id": med["id"], "scheduled_for": "2099-01-01T08:00:00", "status": "taken",
+        "medication_id": med["id"], "scheduled_for": f"{today}T08:00:00", "status": "taken",
     })
     patient.post("/appointments", json={"title": "Cardiología", "location": "", "scheduled_at": "2099-09-01T10:00:00"})
+    _backdate_account(datetime(2026, 8, 26, tzinfo=timezone.utc))
 
-    data = patient.get("/report/summary?days=36500").json()
+    data = patient.get(f"/report/summary?days=1&local_date={today}&local_hour=10").json()
     assert data["adherence"]["taken"] == 1
-    assert data["adherence"]["missed"] == 0
+    assert data["adherence"]["expected"] >= 1
     assert data["adherence"]["percent"] == 100
+    assert data["readiness"]["status"] in ("insufficient", "partial", "ready")
     assert len(data["appointments"]) == 1
+
+
+def test_sparse_logging_is_not_reported_as_complete(patient):
+    """Two remembered 'taken' taps must not look like a consistent register."""
+    med = patient.post("/medications", json={
+        "name": "Concor", "dose": "1.25 mg", "form": "tablet",
+        "schedule_type": "daily", "times": ["08:00"], "course_type": "continuous",
+    }).json()
+    patient.post("/medications/dose-events", json={
+        "medication_id": med["id"], "scheduled_for": "2026-08-10T08:00:00", "status": "taken",
+    })
+    patient.post("/medications/dose-events", json={
+        "medication_id": med["id"], "scheduled_for": "2026-08-11T08:00:00", "status": "taken",
+    })
+    patient.post("/metrics/entries", json={
+        "metric_key": "blood_pressure", "value": 128, "value_secondary": 82,
+        "context": "am", "measured_at": "2026-08-10T08:00:00",
+    })
+    _backdate_account(datetime(2026, 7, 1, tzinfo=timezone.utc))
+
+    data = patient.get("/report/summary?days=30&local_date=2026-08-26&local_hour=20").json()
+    assert data["adherence"]["taken"] == 2
+    assert data["adherence"]["expected"] >= 20
+    assert data["adherence"]["unrecorded"] >= 18
+    assert data["adherence"]["percent"] is not None and data["adherence"]["percent"] < 20
+    assert data["readiness"]["status"] == "insufficient"
+    bp = data["readiness"]["blood_pressure"]
+    assert bp["expected_slots"] >= 40
+    assert bp["filled_slots"] == 1
+    assert bp["coverage_percent"] is not None and bp["coverage_percent"] < 15
 
 
 def test_dose_event_idempotent_upsert(patient):

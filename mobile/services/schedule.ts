@@ -18,6 +18,7 @@ export interface ScheduleMed {
   weekday?: number | null;
   is_injection?: boolean;
   course_type?: string;
+  start_date?: string | null;
   end_date?: string | null;
 }
 
@@ -62,6 +63,25 @@ export function toExpoWeekday(w: number): number {
   return ((w + 1) % 7) + 1;
 }
 
+/** True when the medication should produce slots on this local calendar day. */
+export function isMedActiveOn(med: ScheduleMed, day: Date = new Date()): boolean {
+  const iso = localISODate(day);
+  const start = med.start_date?.slice(0, 10);
+  const end = med.end_date?.slice(0, 10);
+  if (start && iso < start) return false;
+  if (end && iso > end) return false;
+  return true;
+}
+
+/** Wall-clock date + HH:MM as the client stored them (ignore UTC conversion). */
+export function wallClockFromScheduledFor(
+  scheduledFor: string,
+): { date: string; time: string } | null {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(scheduledFor);
+  if (!m) return null;
+  return { date: m[1], time: m[2] };
+}
+
 /** Dose slots scheduled for a given local calendar day. */
 export function todaysSlots(meds: ScheduleMed[], day: Date = new Date()): DoseSlot[] {
   const jsWeekday = day.getDay(); // 0=Sun
@@ -69,6 +89,7 @@ export function todaysSlots(meds: ScheduleMed[], day: Date = new Date()): DoseSl
   const slots: DoseSlot[] = [];
 
   for (const med of meds) {
+    if (!isMedActiveOn(med, day)) continue;
     const push = (time: string) =>
       slots.push({
         key: `${med.id}-${time}`,

@@ -106,13 +106,17 @@ def nl_log(
 def ai_summary(
     request: Request,
     days: int = 30,
+    local_date: str | None = None,
+    local_hour: int | None = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> SummaryResponse:
     if not ai_service.is_ai_available():
         return SummaryResponse(summary="", ai_available=False)
     enforce_ip(request, "ai-summary", limit=30, window_seconds=3600)
-    summary = report_summary(days=days, user=user, db=db)
+    summary = report_summary(
+        days=days, local_date=local_date, local_hour=local_hour, user=user, db=db,
+    )
     payload = summary.model_dump(mode="json", exclude={"disclaimer"})
     try:
         text = ai_service.summarize_report(json.dumps(payload, ensure_ascii=False))

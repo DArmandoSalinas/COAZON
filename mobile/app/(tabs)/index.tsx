@@ -28,7 +28,8 @@ import {
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
 import { addDaysISO, localISODate } from '@/services/dates';
 import { isLateNight } from '@/services/measuredAt';
-import { todaysSlots, type DoseSlot } from '@/services/schedule';
+import { protocolSlotsForDay } from '@/services/bpProtocol';
+import { todaysSlots, wallClockFromScheduledFor, type DoseSlot } from '@/services/schedule';
 import { notifySuccess, tapMedium } from '@/services/haptics';
 
 function daysUntil(iso: string): number {
@@ -72,16 +73,16 @@ export default function Today() {
       setAppointments(appts);
       const taken = new Set<string>();
       for (const ev of events) {
-        if (ev.scheduled_for.startsWith(today) && ev.status === 'taken') {
-          taken.add(`${ev.medication_id}-${ev.scheduled_for.slice(11, 16)}`);
-        }
+        if (ev.status !== 'taken') continue;
+        const wall = wallClockFromScheduledFor(ev.scheduled_for);
+        if (wall && wall.date === today) taken.add(`${ev.medication_id}-${wall.time}`);
       }
       // Doses marked while offline live in the queue until they sync — count them.
       const queued = await getQueuedDoseEvents().catch(() => []);
       for (const q of queued) {
-        if (q.scheduled_for.startsWith(today) && q.status === 'taken') {
-          taken.add(`${q.medication_id}-${q.scheduled_for.slice(11, 16)}`);
-        }
+        if (q.status !== 'taken') continue;
+        const wall = wallClockFromScheduledFor(q.scheduled_for);
+        if (wall && wall.date === today) taken.add(`${q.medication_id}-${wall.time}`);
       }
       setTakenKeys(taken);
     },
@@ -185,17 +186,8 @@ export default function Today() {
   const today = localISODate();
   const yesterday = addDaysISO(today, -1);
   const lateNight = isLateNight();
-  const bpToday = entries.filter(
-    (e) => e.metric_key === 'blood_pressure' && localISODate(new Date(e.measured_at)) === today,
-  );
-  const bpYesterday = entries.filter(
-    (e) => e.metric_key === 'blood_pressure' && localISODate(new Date(e.measured_at)) === yesterday,
-  );
-  const hasAm = bpToday.some((e) => e.context === 'am') || bpToday.some((e) => !e.context && new Date(e.measured_at).getHours() < 12);
-  const hasPm = bpToday.some((e) => e.context === 'pm') || bpToday.some((e) => !e.context && new Date(e.measured_at).getHours() >= 12);
-  const hasYesterdayPm =
-    bpYesterday.some((e) => e.context === 'pm')
-    || bpYesterday.some((e) => !e.context && new Date(e.measured_at).getHours() >= 17);
+  const { hasAm, hasPm } = protocolSlotsForDay(entries, today, localISODate);
+  const { hasPm: hasYesterdayPm } = protocolSlotsForDay(entries, yesterday, localISODate);
 
   const lastBP = entries.filter((e) => e.metric_key === 'blood_pressure').slice(-1)[0];
   const lastWeight = entries.filter((e) => e.metric_key === 'weight').slice(-1)[0];

@@ -13,12 +13,15 @@ from models import Appointment, DoseEvent, Medication, MetricEntry, MetricType, 
 from schemas import (
     AdherenceSummary,
     AppointmentOut,
+    BpLoggingSummary,
+    DiaryReadiness,
     MetricSummary,
     ReportMedication,
     ReportPatientInfo,
     ReportSummary,
     StudyOut,
 )
+from schedule import diary_stats, parse_local_date
 from security import get_current_user
 
 router = APIRouter(prefix="/report", tags=["report"])
@@ -58,11 +61,15 @@ def _schedule_text(med: Medication) -> str:
 @router.get("/summary", response_model=ReportSummary)
 def report_summary(
     days: int = 30,
+    local_date: str | None = None,
+    local_hour: int | None = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ReportSummary:
     days = max(1, min(days, 365))
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    today = parse_local_date(local_date) or datetime.now(timezone.utc).date()
+    hour = 12 if local_hour is None else max(0, min(int(local_hour), 23))
+    since = datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc) - timedelta(days=days)
 
     meds = (
         db.query(Medication)
@@ -81,32 +88,48 @@ def report_summary(
         for m in meds
     ]
 
-    # Adherence over the period.
     events = (
         db.query(DoseEvent)
         .join(Medication, Medication.id == DoseEvent.medication_id)
         .filter(Medication.user_id == user.id, DoseEvent.scheduled_for >= since)
         .all()
     )
-    total = len(events)
-    taken = sum(1 for e in events if e.status == "taken")
-    missed = sum(1 for e in events if e.status == "missed")
-    skipped = sum(1 for e in events if e.status == "skipped")
-    adherence = AdherenceSummary(
-        taken=taken,
-        missed=missed,
-        skipped=skipped,
-        total_events=total,
-        percent=round(taken / total * 100) if total else None,
-    )
 
-    # Metric summaries.
     types = {t.key: t for t in db.query(MetricType).filter(MetricType.user_id == user.id).all()}
     entries = (
         db.query(MetricEntry)
         .filter(MetricEntry.user_id == user.id, MetricEntry.measured_at >= since)
         .order_by(MetricEntry.measured_at.asc())
         .all()
+    )
+    bp_entries = [e for e in entries if e.metric_key == "blood_pressure"]
+    stats = diary_stats(
+        user=user,
+        meds=meds,
+        events=events,
+        bp_entries=bp_entries,
+        period_days=days,
+        today=today,
+        local_hour=hour,
+    )
+    adherence = AdherenceSummary(
+        taken=stats["taken"],
+        missed=stats["missed"],
+        skipped=stats["skipped"],
+        unrecorded=stats["unrecorded"],
+        total_events=stats["recorded"],
+        expected=stats["expected"],
+        percent=stats["percent"],
+        coverage_percent=stats["coverage_percent"],
+    )
+    readiness = DiaryReadiness(
+        status=stats["readiness"],
+        blood_pressure=BpLoggingSummary(
+            expected_slots=stats["bp_expected"],
+            filled_slots=stats["bp_filled"],
+            complete_days=stats["bp_complete_days"],
+            coverage_percent=stats["bp_coverage_percent"],
+        ),
     )
     by_key: dict[str, list[MetricEntry]] = {}
     for e in entries:
@@ -159,6 +182,7 @@ def report_summary(
         medications=report_meds,
         metrics=summaries,
         adherence=adherence,
+        readiness=readiness,
         studies=[StudyOut.model_validate(s) for s in studies],
         appointments=[AppointmentOut.model_validate(a) for a in upcoming],
         disclaimer=DISCLAIMER,

@@ -327,8 +327,32 @@ class AdherenceSummary(BaseModel):
     taken: int
     missed: int = 0
     skipped: int = 0
+    unrecorded: int = 0
     total_events: int
+    expected: int = 0
     percent: Optional[int] = None
+    coverage_percent: Optional[int] = None
+
+
+class BpLoggingSummary(BaseModel):
+    expected_slots: int
+    filled_slots: int
+    complete_days: int
+    coverage_percent: Optional[int] = None
+
+
+class DiaryReadiness(BaseModel):
+    """Whether the diary is complete enough to describe as consistent.
+
+    `ready` requires a week of history and ≥80% logging coverage.
+    Never treat a handful of remembered taps as a full register.
+    """
+    status: Literal["insufficient", "partial", "ready"] = "insufficient"
+    blood_pressure: BpLoggingSummary = Field(
+        default_factory=lambda: BpLoggingSummary(
+            expected_slots=0, filled_slots=0, complete_days=0
+        )
+    )
 
 
 class ReportPatientInfo(BaseModel):
@@ -351,6 +375,7 @@ class ReportSummary(BaseModel):
     medications: list[ReportMedication]
     metrics: list[MetricSummary]
     adherence: AdherenceSummary
+    readiness: DiaryReadiness = Field(default_factory=DiaryReadiness)
     studies: list[StudyOut]
     appointments: list[AppointmentOut] = Field(default_factory=list)
     disclaimer: str
