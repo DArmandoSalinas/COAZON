@@ -136,11 +136,11 @@ export default function More() {
             <Text style={[styles.rowLabel, styles.emailText]} numberOfLines={1}>{email}</Text>
           </View>
         ) : null}
-        <Pressable onPress={confirmSignOut} style={({ pressed }) => [styles.row, styles.rowBorder, pressed && styles.rowPressed]} accessibilityRole="button">
+        <Pressable onPress={confirmSignOut} style={({ pressed }) => [styles.row, styles.rowBorder, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={t('more.signOut')}>
           <Ionicons name="log-out-outline" size={22} color={Colors.textSecondary} />
           <Text style={styles.rowLabel}>{t('more.signOut')}</Text>
         </Pressable>
-        <Pressable onPress={confirmDeleteAccount} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} accessibilityRole="button">
+        <Pressable onPress={confirmDeleteAccount} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={t('more.deleteAccount')}>
           <Ionicons name="trash-outline" size={22} color={Colors.danger} />
           <Text style={[styles.rowLabel, { color: Colors.danger }]}>{t('more.deleteAccount')}</Text>
         </Pressable>
@@ -150,11 +150,11 @@ export default function More() {
       <Card style={styles.aboutCard}>
         <Text style={styles.aboutBody}>{t('more.aboutBody')}</Text>
         <Text style={styles.aboutVersion}>{t('more.version', { v: version })}</Text>
-        <Pressable onPress={() => openUrl(LegalUrls.privacyPolicy)} style={styles.linkRow} accessibilityRole="link">
+        <Pressable onPress={() => openUrl(LegalUrls.privacyPolicy)} style={styles.linkRow} accessibilityRole="link" accessibilityLabel={t('more.privacy')}>
           <Ionicons name="document-text-outline" size={18} color={Colors.primary} />
           <Text style={styles.linkText}>{t('more.privacy')}</Text>
         </Pressable>
-        <Pressable onPress={() => openUrl(LegalUrls.support)} style={styles.linkRow} accessibilityRole="link">
+        <Pressable onPress={() => openUrl(LegalUrls.support)} style={styles.linkRow} accessibilityRole="link" accessibilityLabel={t('more.support')}>
           <Ionicons name="help-circle-outline" size={18} color={Colors.primary} />
           <Text style={styles.linkText}>{t('more.support')}</Text>
         </Pressable>
