@@ -129,3 +129,10 @@ Both sides ship **disabled by default** and are safe no-ops until configured:
 - Alarms compare a reading with limits the person confirmed (`backend/alarms.py`). They stay silent until that confirmation. Never AI.
 - Every AI endpoint returns 200 with `ai_available: false` when no key is set; manual flows always work.
 - ES/EN dictionaries in `mobile/i18n/translations.ts` must stay key-for-key in sync (`en: typeof es` enforces this at compile time).
+
+## Domain and legal URLs (2026-12-04)
+
+- coazon.app is registered in Vercel (MasdasAI team), Vercel DNS. MX 10 mx1.improvmx.com, MX 20 mx2.improvmx.com, TXT `v=spf1 include:spf.improvmx.com ~all` added for privacy@coazon.app forwarding (ImprovMX account still to create).
+- `PRIVACY_EMAIL` = privacy@coazon.app in `legal/operator.json`; rendered with `python backend/legal_render.py`.
+- `EXPO_PUBLIC_LEGAL_BASE_URL=https://coazon.app/legal/` in `eas.json` (preview, production). https://coazon.app/legal/ must serve the pages (Vercel project rewriting `/legal/*` to the Railway API) before the next EAS build ships.
+- Redeploy Railway so `backend/legal/*.html` carries the new email.

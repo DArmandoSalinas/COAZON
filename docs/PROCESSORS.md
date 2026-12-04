@@ -36,8 +36,8 @@ What it does not cover: data the person shares out of the app (the JSON export, 
 ## Owner actions, in order
 
 1. Sign the processor DPAs (OpenAI, Railway, Sentry if used).
-2. Create [[PRIVACY_EMAIL]] and put it in the legal pages in place of the placeholder.
-3. Register a domain and point `EXPO_PUBLIC_LEGAL_BASE_URL` at it, for example `https://coazon.app/legal/`.
+2. Create the privacy mailbox. Address chosen: privacy@coazon.app (in `legal/operator.json` and the rendered pages; MX/SPF for ImprovMX forwarding added in Vercel DNS on 2026-12-04). Pending: ImprovMX account and alias to the owner's inbox, then a test email.
+3. Domain coazon.app is registered (Vercel, MasdasAI team) and `EXPO_PUBLIC_LEGAL_BASE_URL=https://coazon.app/legal/` is set in `eas.json`. Pending: serve https://coazon.app/legal/ (Vercel rewrite to Railway) before the next EAS build.
 4. Appoint EU and UK representatives before enabling those store regions.
 5. Send the legal HTML to a professional. Use LEGAL_REVIEW_CHECKLIST.md.
 

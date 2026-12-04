@@ -6,5 +6,5 @@ export const OPERATOR = {
   legalName: "DIEGO ARMANDO SALINAS LUGO",
   operatorTypeEs: "persona física con actividad empresarial",
   operatorTypeEn: "an individual",
-  privacyEmail: "[[PRIVACY_EMAIL]]",
+  privacyEmail: "privacy@coazon.app",
 } as const;

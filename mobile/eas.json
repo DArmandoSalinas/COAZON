@@ -16,7 +16,8 @@
       "channel": "preview",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api-production-5ee0.up.railway.app",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_LEGAL_BASE_URL": "https://coazon.app/legal/"
       }
     },
     "production": {
@@ -24,7 +25,8 @@
       "channel": "production",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api-production-5ee0.up.railway.app",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_LEGAL_BASE_URL": "https://coazon.app/legal/"
       }
     }
   },
