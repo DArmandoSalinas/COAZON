@@ -223,7 +223,7 @@ export const es = {
   },
   auth: {
     welcomeTitle: 'Bienvenido a COAZON',
-    welcomeBody: 'Acompañamos el cuidado de tu corazón, todos los días.',
+    welcomeBody: 'Tu diario para registrar, recordar y llevar un resumen a tu médico.',
     email: 'Correo electrónico',
     password: 'Contraseña',
     passwordHint: 'Mínimo 8 caracteres',
@@ -780,7 +780,7 @@ export const en: typeof es = {
   },
   auth: {
     welcomeTitle: 'Welcome to COAZON',
-    welcomeBody: 'We support your heart care, every single day.',
+    welcomeBody: 'Your diary for records, reminders, and a summary for your doctor.',
     email: 'Email',
     password: 'Password',
     passwordHint: 'At least 8 characters',
