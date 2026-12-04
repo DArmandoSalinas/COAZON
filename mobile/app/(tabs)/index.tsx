@@ -238,7 +238,7 @@ export default function Today() {
         </View>
 
         {loadError ? (
-          <Pressable onPress={() => { setLoading(true); load(); }} style={styles.errorBanner} accessibilityRole="button">
+          <Pressable onPress={() => { setLoading(true); load(); }} style={styles.errorBanner} accessibilityRole="button" accessibilityLabel={t('common.loadError')}>
             <Ionicons name="cloud-offline-outline" size={20} color={Colors.warning} />
             <Text style={styles.errorBannerText}>{t('common.loadError')}</Text>
             <Ionicons name="refresh" size={18} color={Colors.warning} />
@@ -246,7 +246,7 @@ export default function Today() {
         ) : null}
 
         {nextAppointment ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/studies')} style={({ pressed }) => [styles.apptChip, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${appointmentLabel}${nextAppointment.a.title ? ` · ${nextAppointment.a.title}` : ''}`} onPress={() => router.push('/studies')} style={({ pressed }) => [styles.apptChip, pressed && styles.pressed]}>
             <Ionicons name="calendar-outline" size={18} color={Colors.info} />
             <Text style={styles.apptText} numberOfLines={1}>
               {appointmentLabel}
@@ -294,7 +294,7 @@ export default function Today() {
               message={loading ? t('common.loading') : meds.length > 0 ? t('today.noDoses') : t('today.emptyStateSetup')}
             />
             {!loading && meds.length === 0 ? (
-              <Pressable onPress={() => router.push('/medication-form')} style={styles.emptyCta} accessibilityRole="button">
+              <Pressable onPress={() => router.push('/medication-form')} style={styles.emptyCta} accessibilityRole="button" accessibilityLabel={t('today.addFirstMed')}>
                 <Ionicons name="add-circle" size={20} color={Colors.primary} />
                 <Text style={styles.emptyCtaText}>{t('today.addFirstMed')}</Text>
               </Pressable>
@@ -343,6 +343,7 @@ export default function Today() {
             })}
             style={({ pressed }) => [pressed && styles.pressed]}
             accessibilityRole="button"
+            accessibilityLabel={t('today.logLastNightBp')}
           >
             <Card style={styles.lastNightCard}>
               <Ionicons name="moon" size={22} color={Colors.info} />
@@ -365,6 +366,7 @@ export default function Today() {
               <Pressable accessibilityRole="button"
                 style={styles.measureWrap}
                 onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'blood_pressure', context: 'am' } })}
+                accessibilityLabel={t('today.logMorningBp')}
               >
                 <Card style={styles.measureCard}>
                   <Ionicons name="sunny-outline" size={22} color={Colors.warning} />
@@ -377,6 +379,7 @@ export default function Today() {
               <Pressable accessibilityRole="button"
                 style={styles.measureWrap}
                 onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'blood_pressure', context: 'pm' } })}
+                accessibilityLabel={t('today.logEveningBp')}
               >
                 <Card style={styles.measureCard}>
                   <Ionicons name="moon-outline" size={22} color={Colors.info} />
@@ -404,14 +407,14 @@ export default function Today() {
 
         <SectionHeader title={t('today.quickGlance')} />
         <View style={styles.glanceRow}>
-          <Pressable accessibilityRole="button" style={styles.glanceWrap} onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'blood_pressure' } })}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${t('metrics.bloodPressure')}: ${lastBP ? `${Math.round(lastBP.value)}/${Math.round(lastBP.value_secondary ?? 0)} mmHg` : '--'}`} style={styles.glanceWrap} onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'blood_pressure' } })}>
             <Card style={styles.glanceCard}>
               <Ionicons name="heart-outline" size={22} color={Colors.primary} />
               <Text style={styles.glanceValue}>{lastBP ? `${Math.round(lastBP.value)}/${Math.round(lastBP.value_secondary ?? 0)}` : '--/--'}</Text>
               <Text style={styles.glanceLabel}>{t('metrics.bloodPressure')}</Text>
             </Card>
           </Pressable>
-          <Pressable accessibilityRole="button" style={styles.glanceWrap} onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'weight' } })}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${t('metrics.weight')}: ${lastWeight ? `${lastWeight.value.toFixed(1)} kg` : '--'}`} style={styles.glanceWrap} onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'weight' } })}>
             <Card style={styles.glanceCard}>
               <Ionicons name="scale-outline" size={22} color={Colors.accent} />
               <Text style={styles.glanceValue}>{lastWeight ? `${lastWeight.value.toFixed(1)} kg` : '-- kg'}</Text>
@@ -420,7 +423,7 @@ export default function Today() {
           </Pressable>
         </View>
 
-        <Pressable accessibilityRole="button" onPress={() => { tapMedium(); router.push('/emergency'); }} style={({ pressed }) => [styles.emergencyBtn, pressed && styles.pressed]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('more.emergency')} onPress={() => { tapMedium(); router.push('/emergency'); }} style={({ pressed }) => [styles.emergencyBtn, pressed && styles.pressed]}>
           <Ionicons name="alert-circle" size={22} color={Colors.danger} />
           <Text style={styles.emergencyText}>{t('more.emergency')}</Text>
           <Ionicons name="chevron-forward" size={18} color={Colors.danger} />

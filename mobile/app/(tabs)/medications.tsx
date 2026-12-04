@@ -149,6 +149,8 @@ export default function Medications() {
             onPress={() => { tapLight(); setShowArchived((v) => !v); }}
             style={styles.archiveToggle}
             accessibilityRole="button"
+            accessibilityLabel={showArchived ? t('meds.hideArchived') : t('meds.showArchived', { n: archived.length })}
+            accessibilityState={{ expanded: showArchived }}
           >
             <Ionicons name={showArchived ? 'chevron-down' : 'chevron-forward'} size={16} color={Colors.textSecondary} />
             <Text style={styles.archiveToggleText}>

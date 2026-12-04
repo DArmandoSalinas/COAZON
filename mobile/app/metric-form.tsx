@@ -232,7 +232,7 @@ export default function MetricForm() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {lateNight ? (
-          <Pressable onPress={useLastNight} style={styles.lateBanner} accessibilityRole="button">
+          <Pressable onPress={useLastNight} style={styles.lateBanner} accessibilityRole="button" accessibilityLabel={`${t('metricForm.lateNightTitle')}. ${t('metricForm.lateNightCta')}`}>
             <Ionicons name="moon" size={20} color={Colors.info} />
             <View style={styles.lateBody}>
               <Text style={styles.lateTitle}>{t('metricForm.lateNightTitle')}</Text>
@@ -276,6 +276,7 @@ export default function MetricForm() {
                 style={[styles.metricChip, active && styles.metricChipActive]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
+                accessibilityLabel={o.label}
               >
                 <Ionicons name={o.icon} size={22} color={active ? Colors.textOnPrimary : Colors.primary} />
                 <Text style={[styles.metricChipText, active && styles.metricChipTextActive]} numberOfLines={2}>{o.label}</Text>
@@ -323,6 +324,7 @@ export default function MetricForm() {
                   style={[styles.partChip, active && styles.partChipActive, disabled && styles.partChipDisabled]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active, disabled }}
+                  accessibilityLabel={p.label}
                 >
                   <Ionicons name={p.icon} size={18} color={active ? Colors.textOnPrimary : disabled ? Colors.textTertiary : Colors.primary} />
                   <Text style={[styles.partChipText, active && styles.partChipTextActive, disabled && styles.partChipTextDisabled]}>

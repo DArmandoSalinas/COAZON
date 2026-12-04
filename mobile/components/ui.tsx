@@ -204,6 +204,7 @@ export function LoadErrorBanner({ onRetry }: { onRetry: () => void }) {
       onPress={() => { tapLight(); onRetry(); }}
       style={styles.loadError}
       accessibilityRole="button"
+      accessibilityLabel={t('common.loadError')}
       accessibilityHint={t('common.retry')}
     >
       <Ionicons name="cloud-offline-outline" size={20} color={Colors.warning} />

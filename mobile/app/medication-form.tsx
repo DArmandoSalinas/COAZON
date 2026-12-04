@@ -326,7 +326,7 @@ export default function MedicationForm() {
                 )}
               </View>
             ))}
-            <Pressable onPress={() => { tapLight(); addTime(); }} style={styles.addRow} accessibilityRole="button">
+            <Pressable onPress={() => { tapLight(); addTime(); }} style={styles.addRow} accessibilityRole="button" accessibilityLabel={t('medForm.addTime')}>
               <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
               <Text style={styles.addText}>{t('medForm.addTime')}</Text>
             </Pressable>
@@ -513,7 +513,7 @@ export default function MedicationForm() {
                 <DateField value={dcDate} onChange={setDcDate} placeholder={t('medForm.effectiveDate')} />
               </View>
             </View>
-            <Pressable onPress={doAddDoseChange} style={styles.addRow} accessibilityRole="button">
+            <Pressable onPress={doAddDoseChange} style={styles.addRow} accessibilityRole="button" accessibilityLabel={t('medForm.addDoseChange')}>
               <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
               <Text style={styles.addText}>{t('medForm.addDoseChange')}</Text>
             </Pressable>
