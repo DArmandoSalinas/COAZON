@@ -15,7 +15,7 @@ Use this to go from “code ready” to a TestFlight build, then App Store revie
 - `https://api-production-5ee0.up.railway.app/legal/privacy.html`
 - `https://api-production-5ee0.up.railway.app/legal/support.html`
 
-Use those same URLs in App Store Connect and keep `mobile/constants/legal.ts` resolving from `EXPO_PUBLIC_API_URL` (default). After editing HTML: `cp legal/*.html backend/legal/` and redeploy.
+Use those URLs in App Store Connect until a custom domain is live (`EXPO_PUBLIC_LEGAL_BASE_URL`, for example `https://coazon.app/legal/`). Also link the consumer health data policy in the description. After editing HTML, bump `backend/legal_versions.py`, copy `legal/*.html` to `backend/legal/`, and redeploy. People who accepted an older version get the re-consent screen. This release changes permission strings, so ship a new EAS build, not an OTA update. Run `alembic upgrade head` (`c4e8a1b2d3f0`) before the new build talks to production.
 ---
 
 ## 1. One-time Expo / EAS
@@ -36,7 +36,7 @@ Confirm `eas.json` production/preview both use:
 
 1. Create App ID / app: bundle `com.coazon.app`, name **COAZON**.
 2. Encryption: app declares `usesNonExemptEncryption: false` (already in `app.json`).
-3. Categories: Health & Fitness (or Medical — answer ASC medical questions carefully; COAZON is a **wellness / logging** companion, **not** a regulated medical device).
+3. Category: **Health & Fitness**, not Medical. COAZON logs, reminds, and shows limits the person set. It does not diagnose. See `docs/REGULATORY_POSITION.md`.
 4. Age rating / content: health info, no user-generated public content.
 5. Required URLs in ASC:
    - Privacy Policy → `https://api-production-5ee0.up.railway.app/legal/privacy.html`

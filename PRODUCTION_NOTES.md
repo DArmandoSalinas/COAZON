@@ -20,21 +20,25 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    | `LOG_LEVEL` | `INFO` |
    | `OPENAI_API_KEY` | optional — leave unset to run without AI (app fully works manually) |
    | `TRUSTED_PROXY_COUNT` | `1` (Railway's proxy) |
+   | `EU_REPRESENTATIVE` | unset until counsel appoints one; EU registration stays closed |
+   | `UK_REPRESENTATIVE` | unset until counsel appoints one; UK registration stays closed |
 
 4. Verify: `GET /health` → 200 and `GET /ready` → 200 (`database: true`).
-5. **Legal pages:** Privacy and Support are static HTML under `/legal/`
-   (mounted in `main.py`). Keep `legal/` and `backend/legal/` in sync:
+5. **Legal pages:** static HTML under `/legal/`. Version `2026-12-04` lives in
+   `backend/legal_versions.py`. Bump procedure: edit `legal/*.html`, set
+   `DOC_VERSION`, copy into `backend/legal/`, deploy. People who accepted an
+   older version get HTTP 428 and the re-consent screen. Do not describe the
+   pages as fully compliant.
 
    ```bash
    cp legal/*.html backend/legal/
-   # then redeploy
    curl -sI https://api-production-5ee0.up.railway.app/legal/privacy.html
-   curl -sI https://api-production-5ee0.up.railway.app/legal/support.html
+   curl -s https://api-production-5ee0.up.railway.app/legal/versions.json
    ```
 
 6. **Schema / Alembic:** boot still calls `create_all` for brand-new databases.
-   Alembic is initialized (`backend/alembic/`) with revision
-   `a762584f3328` matching the current models. On the **existing** Railway
+   Alembic revisions: `a762584f3328`, then `c4e8a1b2d3f0` (country, consents,
+   user-set limits). On the **existing** Railway
    Postgres (already created by `create_all`), stamp once so future migrations
    apply cleanly:
 
@@ -48,7 +52,7 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
 
    ```bash
    alembic revision --autogenerate -m "describe change"
-   alembic upgrade head   # run against prod before/at deploy
+   alembic upgrade head   # run against prod before this release; do not rely on create_all
    ```
 
    Do **not** rely on `create_all` to alter existing tables — it never will.
