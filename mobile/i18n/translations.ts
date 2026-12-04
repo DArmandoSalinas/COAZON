@@ -472,7 +472,7 @@ export const es = {
   },
   launch: {
     country: 'País',
-    shortNotice: 'COAZON, de [[LEGAL_NAME]], registra los datos de salud que tú escribes para darte recordatorios y un resumen. No vendemos datos ni los usamos para anuncios. La IA es opcional.',
+    shortNotice: 'COAZON, operado por {operator}, {operatorType}, registra los datos de salud que tú escribes para darte recordatorios y un resumen. No vendemos datos ni los usamos para anuncios. La IA es opcional.',
     terms: 'Acepto los Términos y he leído la Política de Privacidad.',
     health: 'Doy mi consentimiento explícito para que COAZON recopile y procese mis datos de salud (presión, frecuencia cardíaca, glucosa, peso, medicamentos, padecimientos, alergias, estudios y fotos de recetas) para brindarme el servicio.',
     age: 'Confirmo que tengo 18 años o más.',
@@ -1017,7 +1017,7 @@ export const en: typeof es = {
   },
   launch: {
     country: 'Country',
-    shortNotice: 'COAZON, from [[LEGAL_NAME]], logs the health data you enter so it can remind you and build a summary. We do not sell data or use it for ads. AI is optional.',
+    shortNotice: 'COAZON is operated by {operator}, {operatorType}. It logs the health data you enter so it can remind you and build a summary. We do not sell data or use it for ads. AI is optional.',
     terms: 'I accept the Terms and I have read the Privacy Policy.',
     health: 'I explicitly consent to COAZON collecting and processing my health data (blood pressure, heart rate, glucose, weight, medications, conditions, allergies, studies, and prescription photos) to provide the service.',
     age: 'I confirm that I am 18 or older.',

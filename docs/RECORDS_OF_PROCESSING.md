@@ -2,7 +2,7 @@
 
 Draft in the style of GDPR Article 30. Pending professional review. Not a statement that every regime is met.
 
-Controller: [[LEGAL_NAME]], [[ADDRESS]]. Contact: [[PRIVACY_EMAIL]]. Officer: [[DPO_OR_PRIVACY_OFFICER]].
+Controller: DIEGO ARMANDO SALINAS LUGO, persona física con actividad empresarial (an individual), RFC SALD030630KS5, [[ADDRESS]]. Source of these values: `legal/operator.json`. Contact: [[PRIVACY_EMAIL]]. Officer: [[DPO_OR_PRIVACY_OFFICER]].
 
 | Activity | People | Data | Purpose | Basis | Recipients | Transfer | Retention |
 |---|---|---|---|---|---|---|---|

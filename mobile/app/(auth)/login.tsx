@@ -16,6 +16,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
 import { friendlyError, signUpFieldError } from '@/services/errors';
 import { LegalUrls, PRIVACY_EMAIL } from '@/constants/legal';
+import { OPERATOR } from '@/constants/operator';
 import { COUNTRIES } from '@/constants/countries';
 import { ConsentBox } from '@/components/ConsentBox';
 import { Button } from '@/components/ui';
@@ -227,7 +228,7 @@ export default function Login() {
                 </View>
               ) : (
                 <View>
-                  <Text style={styles.notice}>{t('launch.shortNotice')}</Text>
+                  <Text style={styles.notice}>{t('launch.shortNotice', { operator: OPERATOR.legalName, operatorType: lang === 'en' ? OPERATOR.operatorTypeEn : OPERATOR.operatorTypeEs })}</Text>
                   <ConsentBox checked={terms} onToggle={() => setTerms((v) => !v)} label={t('launch.terms')} />
                   <Text style={styles.link} accessibilityRole="link" onPress={() => { Linking.openURL(LegalUrls.terms).catch(() => {}); }}>{t('more.terms')}</Text>
                   <Text style={styles.link} accessibilityRole="link" onPress={() => { Linking.openURL(LegalUrls.privacyPolicy).catch(() => {}); }}>{t('more.privacy')}</Text>

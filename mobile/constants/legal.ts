@@ -14,7 +14,10 @@ function legalBase(): string {
 
 const base = legalBase();
 
-export const PRIVACY_EMAIL = '[[PRIVACY_EMAIL]]';
+import { OPERATOR } from './operator';
+
+/** From legal/operator.json via backend/legal_render.py. */
+export const PRIVACY_EMAIL: string = OPERATOR.privacyEmail;
 
 export const LegalUrls = {
   /** Required by App Store Connect */

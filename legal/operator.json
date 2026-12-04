@@ -1,0 +1,14 @@
+{
+  "_readme": "Single source for operator details. legal/*.html are templates; run `python backend/legal_render.py` to publish backend/legal/*.html and mobile/constants/operator.ts. A null value keeps its [[TOKEN]] placeholder visible. Never put the App Review demo password in this file.",
+  "LEGAL_NAME": "DIEGO ARMANDO SALINAS LUGO",
+  "OPERATOR_TYPE_ES": "persona física con actividad empresarial",
+  "OPERATOR_TYPE_EN": "an individual",
+  "RFC": "SALD030630KS5",
+  "GOVERNING_CITY": "Monterrey, Nuevo León",
+  "ADDRESS": null,
+  "PRIVACY_EMAIL": null,
+  "EU_REPRESENTATIVE": null,
+  "UK_REPRESENTATIVE": null,
+  "DPO_OR_PRIVACY_OFFICER": null,
+  "DEMO_ACCOUNT_EMAIL": null
+}
