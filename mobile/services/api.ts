@@ -59,6 +59,14 @@ export class ApiError extends Error {
   }
 }
 
+/** The request never reached the API (offline, DNS, timeout). */
+export class NetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NetworkError';
+  }
+}
+
 // --- Centralized 401 handling -----------------------------------------------
 type UnauthorizedHandler = () => void;
 type ConsentHandler = (payload: { missing?: string[]; revoked?: string[] }) => void;
@@ -150,8 +158,8 @@ export async function fetchWithTimeout(
     return await fetch(url, { ...init, signal: ctrl.signal });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
-    if (e instanceof Error && e.name === 'AbortError') throw new Error(_reachabilityHint(origin));
-    if (_isUnreachableNetworkMessage(msg)) throw new Error(_reachabilityHint(origin));
+    if (e instanceof Error && e.name === 'AbortError') throw new NetworkError(_reachabilityHint(origin));
+    if (_isUnreachableNetworkMessage(msg)) throw new NetworkError(_reachabilityHint(origin));
     throw e;
   } finally {
     clearTimeout(id);

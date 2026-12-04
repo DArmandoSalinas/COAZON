@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
-import { ApiError } from '@/services/api';
+import { friendlyError, signUpFieldError } from '@/services/errors';
 import { LegalUrls, PRIVACY_EMAIL } from '@/constants/legal';
 import { COUNTRIES } from '@/constants/countries';
 import { ConsentBox } from '@/components/ConsentBox';
@@ -79,6 +79,13 @@ export default function Login() {
 
   const submit = async () => {
     setError(null);
+    if (mode === 'signup') {
+      const fieldError = signUpFieldError(email, password);
+      if (fieldError) {
+        setError(t(fieldError));
+        return;
+      }
+    }
     setLoading(true);
     try {
       if (mode === 'signin') await signIn(email.trim(), password);
@@ -102,9 +109,7 @@ export default function Login() {
         }));
       }
     } catch (e) {
-      if (e instanceof ApiError) setError(e.message);
-      else if (e instanceof Error && e.message) setError(e.message);
-      else setError(t('auth.errorGeneric'));
+      setError(friendlyError(e, t, 'auth.errorGeneric', 'auth'));
     } finally {
       setLoading(false);
     }
@@ -198,7 +203,7 @@ export default function Login() {
               </ScrollView>
               {!regionEnabled ? (
                 <View style={styles.signupBlock}>
-                  <Text style={styles.error}>{t('launch.notAvailable')}</Text>
+                  <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{t('launch.notAvailable')}</Text>
                   <TextInput
                     style={styles.input}
                     placeholder={t('launch.notifyEmail')}
@@ -214,7 +219,7 @@ export default function Login() {
                     variant="secondary"
                     onPress={() => {
                       void joinWaitlist(notifyEmail.trim(), country, lang).then(() => setNotified(true)).catch((e) => {
-                        setError(e instanceof Error ? e.message : t('auth.errorGeneric'));
+                        setError(friendlyError(e, t, 'auth.errorGeneric'));
                       });
                     }}
                   />
@@ -237,7 +242,7 @@ export default function Login() {
             </View>
           ) : null}
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
 
           <Button
             label={mode === 'signin' ? t('auth.signIn') : t('auth.createAccount')}

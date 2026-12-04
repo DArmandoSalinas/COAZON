@@ -8,6 +8,7 @@ import { HeartLogo } from '@/components/HeartLogo';
 import { useProfile } from '@/context/ProfileContext';
 import { useLang } from '@/i18n';
 import { ApiError, upsertProfile } from '@/services/api';
+import { friendlyError } from '@/services/errors';
 import { syncMeasurementReminders } from '@/services/notifications';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
@@ -147,7 +148,7 @@ export default function Onboarding() {
 
       router.replace('/(tabs)');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.saveError'));
+      setError(friendlyError(e, t, 'common.saveError'));
     } finally {
       setSaving(false);
     }
@@ -318,7 +319,7 @@ export default function Onboarding() {
         </>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
 
       <View style={styles.navRow}>
         {step > 0 ? (

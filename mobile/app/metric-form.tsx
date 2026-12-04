@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { ApiError, createMetricEntry, getAiStatus, nlLog } from '@/services/api';
+import { friendlyError } from '@/services/errors';
 import { parseMetricText, type NlMetricKey } from '@/services/nlMetric';
 import {
   defaultWhenState,
@@ -214,7 +215,7 @@ export default function MetricForm() {
         router.back();
       }
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.saveError'));
+      setError(friendlyError(e, t, 'common.saveError'));
     } finally {
       setSaving(false);
     }
@@ -389,7 +390,7 @@ export default function MetricForm() {
           </View>
         )}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
 
         {alarms.length === 0 && (
           <Button label={t('metricForm.save')} onPress={save} loading={saving} disabled={!canSave()} style={styles.save} />

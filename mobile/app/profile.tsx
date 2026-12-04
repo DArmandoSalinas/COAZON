@@ -5,6 +5,7 @@ import { Button, Screen } from '@/components/ui';
 import { DateField } from '@/components/DateField';
 import { useLang } from '@/i18n';
 import { ApiError, getProfile, upsertProfile, type Profile } from '@/services/api';
+import { friendlyError } from '@/services/errors';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { notifySuccess, tapLight } from '@/services/haptics';
 
@@ -84,7 +85,7 @@ export default function ProfileScreen() {
       notifySuccess();
       router.back();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.saveError'));
+      setError(friendlyError(e, t, 'common.saveError'));
     } finally {
       setSaving(false);
     }
@@ -216,7 +217,7 @@ export default function ProfileScreen() {
             })}
           </View>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
           <Button label={t('common.save')} onPress={save} loading={saving} style={styles.save} />
         </>
       )}

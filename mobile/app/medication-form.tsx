@@ -25,6 +25,7 @@ import {
   type MedicationInput,
   type ScheduleType,
 } from '@/services/api';
+import { friendlyError } from '@/services/errors';
 import {
   syncMedicationReminders,
   syncTreatmentEndReminders,
@@ -230,7 +231,7 @@ export default function MedicationForm() {
       notifySuccess();
       router.back();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.saveError'));
+      setError(friendlyError(e, t, 'common.saveError'));
     } finally {
       setSaving(false);
     }
@@ -247,7 +248,7 @@ export default function MedicationForm() {
       notifySuccess();
       router.back();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.saveError'));
+      setError(friendlyError(e, t, 'common.saveError'));
     }
   };
 
@@ -517,7 +518,7 @@ export default function MedicationForm() {
           </View>
         ) : null}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
 
         <Button label={t('medForm.save')} onPress={save} loading={saving} disabled={!name.trim() || loading} style={styles.save} />
         {editId ? (
