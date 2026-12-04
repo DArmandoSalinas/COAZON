@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { Button, Card, Screen } from '@/components/ui';
@@ -14,6 +14,7 @@ import {
   updatePreferences,
 } from '@/services/api';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { formatDateTime } from '@/services/datetime';
 
 const HIDE_KEY = 'coazon.notif.hideMedNames';
 
@@ -24,13 +25,15 @@ export default function PrivacyCenter() {
   const [aiOn, setAiOn] = useState(false);
   const [hideNames, setHideNames] = useState(true);
   const [history, setHistory] = useState<Array<{ doc_type: string; action: string; created_at: string | null; doc_version: string }>>([]);
+  const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [password, setPassword] = useState('');
 
   const load = useCallback(() => {
     getConsents().then((res) => {
       setAiOn(res.ai_processing);
       setHistory(res.history);
-    }).catch(() => {});
+      setHistoryState('ready');
+    }).catch(() => setHistoryState((prev) => (prev === 'ready' ? 'ready' : 'error')));
     SecureStore.getItemAsync(HIDE_KEY).then((raw) => {
       setHideNames(raw == null ? true : raw !== '0');
     }).catch(() => {});
@@ -131,11 +134,29 @@ export default function PrivacyCenter() {
       </Card>
 
       <Text style={styles.section}>{t('launch.history')}</Text>
-      {history.map((row, i) => (
-        <Text key={`${row.doc_type}-${i}`} style={styles.history}>
-          {row.created_at?.slice(0, 10) ?? ''} · {row.doc_type} · {row.action} · v{row.doc_version}
-        </Text>
-      ))}
+      {historyState === 'loading' ? (
+        <ActivityIndicator accessibilityLabel={t('common.loading')} style={styles.historyLoading} />
+      ) : historyState === 'error' && history.length === 0 ? (
+        <Text style={styles.history}>{t('consentLog.loadError')}</Text>
+      ) : history.length === 0 ? (
+        <Text style={styles.history}>{t('consentLog.empty')}</Text>
+      ) : (
+        [...history].reverse().map((row, i) => {
+          const docKey = `consentLog.doc_${row.doc_type}`;
+          const doc = t(docKey) === docKey ? t('consentLog.doc_unknown') : t(docKey);
+          const action = row.action === 'granted' ? t('consentLog.action_granted')
+            : row.action === 'revoked' ? t('consentLog.action_revoked') : row.action;
+          const when = row.created_at ? formatDateTime(row.created_at, lang) : '';
+          return (
+            <View key={`${row.doc_type}-${i}`} style={styles.historyRow} accessible>
+              <Text style={styles.historyDoc}>{doc}</Text>
+              <Text style={styles.history}>
+                {action} · {when} · {t('consentLog.version', { version: row.doc_version })}
+              </Text>
+            </View>
+          );
+        })
+      )}
 
       <Button label={t('launch.export')} variant="secondary" onPress={() => { void exportJson(); }} />
       <Button label={t('launch.revoke')} variant="secondary" onPress={revoke} />
@@ -161,6 +182,9 @@ const styles = StyleSheet.create({
   label: { ...Typography.footnote, color: Colors.text, flex: 1 },
   section: { ...Typography.subhead, fontWeight: '700', marginBottom: Spacing.sm },
   history: { ...Typography.caption, color: Colors.textSecondary, marginBottom: 4 },
+  historyRow: { marginBottom: Spacing.sm },
+  historyDoc: { ...Typography.body, color: Colors.text },
+  historyLoading: { marginVertical: Spacing.sm },
   input: {
     ...Typography.body,
     minHeight: 48,

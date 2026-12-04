@@ -527,6 +527,21 @@ export const es = {
     wrongPassword: 'Contraseña incorrecta.',
     sessionExpired: 'Tu sesión terminó. Inicia sesión de nuevo.',
   },
+  consentLog: {
+    doc_privacy_policy: 'Aviso de privacidad',
+    doc_terms: 'Términos y condiciones',
+    doc_health_data_consent: 'Consentimiento de datos de salud',
+    doc_ai_processing: 'Funciones con IA',
+    doc_consumer_health_policy: 'Política de datos de salud del consumidor (EE. UU.)',
+    doc_share_consent: 'Compartir con contactos',
+    doc_medical_disclaimer: 'Aviso médico',
+    doc_unknown: 'Documento',
+    action_granted: 'Aceptado',
+    action_revoked: 'Retirado',
+    version: 'versión {version}',
+    empty: 'Aún no hay registros.',
+    loadError: 'No se pudo cargar el historial. Inténtalo más tarde.',
+  },
 };
 
 export const en: typeof es = {
@@ -1048,6 +1063,21 @@ export const en: typeof es = {
     regionUnavailable: 'COAZON isn’t available in your country yet.',
     wrongPassword: 'Incorrect password.',
     sessionExpired: 'Your session ended. Please sign in again.',
+  },
+  consentLog: {
+    doc_privacy_policy: 'Privacy policy',
+    doc_terms: 'Terms of use',
+    doc_health_data_consent: 'Health data consent',
+    doc_ai_processing: 'AI features',
+    doc_consumer_health_policy: 'Consumer health data policy (US)',
+    doc_share_consent: 'Sharing with contacts',
+    doc_medical_disclaimer: 'Medical disclaimer',
+    doc_unknown: 'Document',
+    action_granted: 'Accepted',
+    action_revoked: 'Withdrawn',
+    version: 'version {version}',
+    empty: 'No records yet.',
+    loadError: 'Could not load the history. Try again later.',
   },
 };
 
