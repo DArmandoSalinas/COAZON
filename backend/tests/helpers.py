@@ -5,7 +5,7 @@ from __future__ import annotations
 import legal_versions
 
 
-def register_payload(email: str, password: str = "password123", country: str = "MX", **extra) -> dict:
+def register_payload(email: str, password: str = "latido-seguro-7", country: str = "MX", **extra) -> dict:
     consents = [
         {"doc_type": doc, "doc_version": legal_versions.CURRENT[doc], "accepted": True}
         for doc in legal_versions.REQUIRED_AT_SIGNUP

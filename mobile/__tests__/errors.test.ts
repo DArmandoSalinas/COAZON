@@ -16,6 +16,9 @@ describe('errorKey', () => {
     expect(errorKey(new ApiError('x', 422, { detail: [{ loc: ['body', 'password'], type: 'string_too_short' }] }))).toBe('errors.passwordShort');
     expect(errorKey(new ApiError('x', 422, { detail: [{ loc: ['body', 'password'], type: 'string_too_long' }] }))).toBe('errors.passwordLong');
   });
+  it('maps common passwords', () => {
+    expect(errorKey(new ApiError('x', 422, { detail: [{ loc: ['body', 'password'], type: 'value_error', msg: 'Value error, password_too_common' }] }))).toBe('errors.passwordCommon');
+  });
   it('maps coded and status errors', () => {
     expect(errorKey(new ApiError('x', 422, { detail: { code: 'consent_missing' } }))).toBe('errors.consentMissing');
     expect(errorKey(new ApiError('x', 403, { detail: { code: 'region_unavailable' } }))).toBe('errors.regionUnavailable');
@@ -36,6 +39,7 @@ describe('signUpFieldError', () => {
   it('validates before calling the server', () => {
     expect(signUpFieldError('foo', 'corazon123')).toBe('errors.emailInvalid');
     expect(signUpFieldError('a@b.co', 'short')).toBe('errors.passwordShort');
+    expect(signUpFieldError('a@b.co', 'ñ'.repeat(40))).toBe('errors.passwordLong');
     expect(signUpFieldError(' a@b.co ', 'corazon123')).toBeNull();
   });
 });

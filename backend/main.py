@@ -121,7 +121,13 @@ async def lifespan(app: FastAPI):
     yield
 
 
+_PROD_AT_IMPORT = (os.getenv("COAZON_ENV") or "").strip().lower() == "production"
+
 app = FastAPI(
+    # No interactive API docs in production: they list every route and schema.
+    docs_url=None if _PROD_AT_IMPORT else "/docs",
+    redoc_url=None if _PROD_AT_IMPORT else "/redoc",
+    openapi_url=None if _PROD_AT_IMPORT else "/openapi.json",
     title="COAZON API",
     version="1.0.0",
     description="COAZON — heart-health companion: medications, metrics, alarms, and doctor-ready reports.",
@@ -137,10 +143,24 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
     allow_origin_regex=_cors_origin_regex,
-    allow_credentials=True,
+    # The app authenticates with a Bearer header, never cookies.
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if _IS_PROD:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    if not request.url.path.startswith("/legal"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
 
 @app.middleware("http")
 async def request_id_middleware(request: Request, call_next):

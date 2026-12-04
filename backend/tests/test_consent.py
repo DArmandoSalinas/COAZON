@@ -19,7 +19,7 @@ def test_register_rejects_stale_version(client):
     res = client.post("/auth/register", json=body)
     assert res.status_code == 422
     assert res.json()["detail"]["code"] == "stale_consent"
-    assert client.post("/auth/login", json={"email": "stale@coazon.app", "password": "password123"}).status_code == 401
+    assert client.post("/auth/login", json={"email": "stale@coazon.app", "password": "latido-seguro-7"}).status_code == 401
 
 
 def test_register_under_age(client):

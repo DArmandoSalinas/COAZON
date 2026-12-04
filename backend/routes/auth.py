@@ -11,7 +11,7 @@ import legal_versions
 from consent import export_user, missing_required, record_consent, write_deletion_receipt
 from database import get_db
 from models import ConsentRecord, LimitConfirmation, User
-from rate_limit import enforce_ip
+from rate_limit import check_failures, clear_failures, enforce_ip, note_failure
 from regions import normalize_country, public_profile, unavailable_message
 from schemas import DeleteAccountRequest, LoginRequest, PreferencesIn, RegisterRequest, TokenResponse
 from security import (
@@ -107,9 +107,13 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
     enforce_ip(request, "login", limit=40)
     email = body.email.lower().strip()
+    # Per-account cap on failed attempts, whatever IP they come from.
+    check_failures("login", email, limit=10)
     user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(body.password, user.password_hash):
+        note_failure("login", email)
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos.")
+    clear_failures("login", email)
     return TokenResponse(access_token=create_access_token(user.id))
 
 
@@ -150,7 +154,9 @@ def delete_account(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> None:
+    check_failures("confirm-password", str(user.id), limit=5)
     if not verify_password(body.password, user.password_hash):
+        note_failure("confirm-password", str(user.id))
         # 403, not 401: the session is valid, only the confirmation failed.
         # A 401 makes the app sign the person out instead of showing the error.
         raise HTTPException(status_code=403, detail="Contraseña incorrecta.")

@@ -60,3 +60,38 @@ def _check(key: str, limit: int, window_seconds: float) -> None:
 
 def enforce_ip(request: Request, scope: str, limit: int, window_seconds: float = 900) -> None:
     _check(f"{scope}:{client_ip(request)}", limit, window_seconds)
+
+
+# --- Failed-attempt counters (per account, not per IP) ---------------------
+# Login and password confirmations count only failures, so a person who types
+# the right password is never slowed down, while guessing one account's
+# password from many IPs is capped.
+
+def _fail_key(scope: str, key: str) -> str:
+    return f"fail:{scope}:{key}"
+
+
+def check_failures(scope: str, key: str, limit: int, window_seconds: float = 900) -> None:
+    """Raise 429 if ``key`` already has ``limit`` failures in the window."""
+    now = time.monotonic()
+    with _lock:
+        dq = _hits.get(_fail_key(scope, key))
+        if not dq:
+            return
+        while dq and now - dq[0] > window_seconds:
+            dq.popleft()
+        if len(dq) >= limit:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Demasiados intentos. Intenta de nuevo en unos minutos.",
+            )
+
+
+def note_failure(scope: str, key: str) -> None:
+    with _lock:
+        _hits[_fail_key(scope, key)].append(time.monotonic())
+
+
+def clear_failures(scope: str, key: str) -> None:
+    with _lock:
+        _hits.pop(_fail_key(scope, key), None)

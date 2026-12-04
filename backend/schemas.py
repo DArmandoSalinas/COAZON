@@ -19,6 +19,18 @@ def _assume_utc(v: Optional[datetime]) -> Optional[datetime]:
 UTCDateTime = Annotated[datetime, AfterValidator(_assume_utc)]
 
 
+# Passwords seen most often in breach lists (8+ characters). Rejected at sign-up.
+COMMON_PASSWORDS = frozenset({
+    "12345678", "123456789", "1234567890", "12345678910", "87654321", "11111111",
+    "00000000", "88888888", "password", "password1", "password123", "passw0rd",
+    "qwertyui", "qwerty123", "qwertyuiop", "1q2w3e4r", "1qaz2wsx", "abcd1234",
+    "abc12345", "iloveyou", "sunshine", "princess", "football", "baseball",
+    "welcome1", "admin123", "letmein1", "trustno1", "superman", "asdfghjk",
+    "contraseña", "contrasena", "contrasena1", "contraseña1", "teamo123",
+    "mexico123", "12341234", "123123123",
+})
+
+
 # --- Auth --------------------------------------------------------------------
 
 class ConsentChoice(BaseModel):
@@ -44,6 +56,15 @@ class RegisterRequest(BaseModel):
         if len(cc) != 2 or not cc.isalpha():
             raise ValueError("country must be an ISO-2 code")
         return cc
+
+    @field_validator("password")
+    @classmethod
+    def _password(cls, v: str) -> str:
+        if len(v.encode("utf-8")) > 72:
+            raise ValueError("password_too_long")
+        if v.strip().lower() in COMMON_PASSWORDS or len(set(v)) < 3:
+            raise ValueError("password_too_common")
+        return v
 
 
 class LoginRequest(BaseModel):

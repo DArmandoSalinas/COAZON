@@ -16,7 +16,12 @@ function validationKey(detail: unknown): string | null {
     const loc = Array.isArray(raw?.loc) ? raw.loc.map(String) : [];
     const field = loc.filter((x) => x !== 'body')[0];
     if (field === 'email') return 'errors.emailInvalid';
-    if (field === 'password') return raw?.type === 'string_too_long' ? 'errors.passwordLong' : 'errors.passwordShort';
+    if (field === 'password') {
+      const msg = String(raw?.msg ?? '');
+      if (msg.includes('password_too_common')) return 'errors.passwordCommon';
+      if (raw?.type === 'string_too_long' || msg.includes('password_too_long')) return 'errors.passwordLong';
+      return 'errors.passwordShort';
+    }
     if (field === 'country') return 'errors.countryInvalid';
   }
   return 'errors.checkFields';
@@ -57,12 +62,22 @@ export function friendlyError(e: unknown, t: T, fallbackKey = 'auth.errorGeneric
   return t(errorKey(e, context) ?? fallbackKey);
 }
 
+function utf8Length(s: string): number {
+  let n = 0;
+  for (const ch of s) {
+    const c = ch.codePointAt(0) ?? 0;
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  }
+  return n;
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Checks that need no server round trip. Returns a translation key or null. */
 export function signUpFieldError(email: string, password: string): string | null {
   if (!EMAIL_RE.test(email.trim())) return 'errors.emailInvalid';
   if (password.length < 8) return 'errors.passwordShort';
-  if (password.length > 128) return 'errors.passwordLong';
+  // bcrypt uses at most 72 bytes; the server rejects longer passwords.
+  if (utf8Length(password) > 72) return 'errors.passwordLong';
   return null;
 }

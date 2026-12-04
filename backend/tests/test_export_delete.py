@@ -33,7 +33,7 @@ def test_export_is_complete_and_isolated(client):
 
 
 def test_delete_removes_health_data_and_keeps_receipt(client):
-    res = client.post("/auth/register", json=register_payload("gone@coazon.app", "password123"))
+    res = client.post("/auth/register", json=register_payload("gone@coazon.app", "latido-seguro-7"))
     token = res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     client.post("/profile", json={"full_name": "Gone", "language": "es"}, headers=headers)
@@ -42,7 +42,7 @@ def test_delete_removes_health_data_and_keeps_receipt(client):
     assert denied.status_code == 403
     # A wrong confirmation password must not end the session or delete data.
     assert client.get("/auth/me", headers=headers).status_code == 200
-    deleted = client.request("DELETE", "/auth/account", headers=headers, json={"password": "password123"})
+    deleted = client.request("DELETE", "/auth/account", headers=headers, json={"password": "latido-seguro-7"})
     assert deleted.status_code == 204
 
     db = SessionLocal()

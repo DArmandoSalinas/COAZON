@@ -519,7 +519,7 @@ export const es = {
     checkFields: 'Revisa los datos marcados e inténtalo de nuevo.',
     emailInvalid: 'Escribe un correo válido, por ejemplo nombre@correo.com.',
     passwordShort: 'La contraseña debe tener al menos 8 caracteres.',
-    passwordLong: 'La contraseña es demasiado larga (máximo 128 caracteres).',
+    passwordLong: 'La contraseña es demasiado larga. Usa una más corta.',
     countryInvalid: 'Elige tu país.',
     emailTaken: 'Ya existe una cuenta con este correo. Inicia sesión o usa otro correo.',
     badCredentials: 'Correo o contraseña incorrectos.',
@@ -529,6 +529,7 @@ export const es = {
     regionUnavailable: 'COAZON todavía no está disponible en tu país.',
     wrongPassword: 'Contraseña incorrecta.',
     sessionExpired: 'Tu sesión terminó. Inicia sesión de nuevo.',
+    passwordCommon: 'Esa contraseña es muy común. Elige otra más difícil de adivinar.',
   },
   consentLog: {
     doc_privacy_policy: 'Aviso de privacidad',
@@ -1059,7 +1060,7 @@ export const en: typeof es = {
     checkFields: 'Check the highlighted details and try again.',
     emailInvalid: 'Enter a valid email, for example name@email.com.',
     passwordShort: 'Your password must be at least 8 characters.',
-    passwordLong: 'Your password is too long (128 characters max).',
+    passwordLong: 'Your password is too long. Use a shorter one.',
     countryInvalid: 'Choose your country.',
     emailTaken: 'An account with this email already exists. Sign in or use another email.',
     badCredentials: 'Incorrect email or password.',
@@ -1069,6 +1070,7 @@ export const en: typeof es = {
     regionUnavailable: 'COAZON isn’t available in your country yet.',
     wrongPassword: 'Incorrect password.',
     sessionExpired: 'Your session ended. Please sign in again.',
+    passwordCommon: 'That password is too common. Choose one that is harder to guess.',
   },
   consentLog: {
     doc_privacy_policy: 'Privacy policy',

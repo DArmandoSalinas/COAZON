@@ -11,6 +11,7 @@ from database import get_db
 from models import ConsentRecord, User
 from regions import normalize_country, public_profile
 from schemas import ConsentActionIn
+from rate_limit import check_failures, note_failure
 from security import get_current_user, verify_password
 
 router = APIRouter(prefix="/consents", tags=["consents"])
@@ -61,7 +62,9 @@ def act_on_consent(
     if body.doc_type not in legal_versions.CURRENT:
         raise HTTPException(status_code=422, detail="Tipo de documento desconocido.")
     if body.action == "granted" and body.doc_type == "health_data_consent":
+        check_failures("confirm-password", str(user.id), limit=5)
         if not body.password or not verify_password(body.password, user.password_hash):
+            note_failure("confirm-password", str(user.id))
             # 403 keeps the session: a 401 would make the app sign the person out.
             raise HTTPException(status_code=403, detail="Confirma tu contraseña para este consentimiento.")
     if body.action == "granted" and body.doc_type in legal_versions.REQUIRED_AT_SIGNUP and body.age_confirmed is False:

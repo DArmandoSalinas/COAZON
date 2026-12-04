@@ -33,12 +33,25 @@ def _unauthorized(detail: str) -> HTTPException:
     )
 
 
+# bcrypt only uses the first 72 bytes. bcrypt>=5 raises instead of truncating,
+# so new passwords are capped at 72 bytes (schemas.RegisterRequest) and checks
+# truncate the same way bcrypt 4 did, which keeps older hashes valid.
+BCRYPT_MAX_BYTES = 72
+
+
+def _pw_bytes(password: str) -> bytes:
+    return password.encode("utf-8")[:BCRYPT_MAX_BYTES]
+
+
 def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    return bcrypt.hashpw(_pw_bytes(password), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return bcrypt.checkpw(plain.encode(), hashed.encode())
+    try:
+        return bcrypt.checkpw(_pw_bytes(plain), hashed.encode())
+    except ValueError:
+        return False
 
 
 def create_access_token(user_id: int) -> str:

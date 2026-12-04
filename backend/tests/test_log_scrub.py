@@ -21,3 +21,14 @@ def test_filter_rewrites_log_records(caplog):
         logger.info("reading 120/80 before save")
     assert "120/80" not in caplog.text
     assert "redacted" in caplog.text
+
+
+def test_scrub_redacts_emails_and_exception_args():
+    import logging
+
+    from log_scrub import HealthScrubFilter, scrub
+
+    assert "[redacted-email]" in scrub("user papa@coazon.app failed")
+    rec = logging.LogRecord("coazon", logging.WARNING, __file__, 1, "failed: %s", (ValueError("presión: 180/110"),), None)
+    HealthScrubFilter().filter(rec)
+    assert "180/110" not in rec.getMessage()
