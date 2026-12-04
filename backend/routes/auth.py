@@ -174,9 +174,11 @@ def update_preferences(
 ) -> dict:
     if body.hide_med_names is not None:
         user.hide_med_names = body.hide_med_names
+    if body.language is not None:
+        user.language = body.language
     db.add(user)
     db.commit()
-    return {"hide_med_names": user.hide_med_names}
+    return {"hide_med_names": user.hide_med_names, "language": user.language}
 
 
 @router.post("/disclaimer", status_code=status.HTTP_204_NO_CONTENT)

@@ -18,7 +18,7 @@ import { ReconsentModal } from '@/components/ReconsentModal';
 import { ProfileProvider, useProfile } from '@/context/ProfileContext';
 import { LanguageProvider, useLang } from '@/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { ApiError, getMedications, getProfile } from '@/services/api';
+import { ApiError, getMedications, getProfile, updatePreferences } from '@/services/api';
 import { initObservability, captureException } from '@/services/observability';
 import { flushDoseEventQueue } from '@/services/offlineQueue';
 import { refreshReminderWindow, startNotificationListeners } from '@/services/notifications';
@@ -52,9 +52,19 @@ function ConnectionErrorGate({ onRetry }: { onRetry: () => void }) {
 function RouteGuard() {
   const { state, gate } = useAuth();
   const { hasProfile, setHasProfile } = useProfile();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const segments = useSegments();
+  const syncedLang = useRef<string | null>(null);
+
+  // Keep the server's copy of the app language current, so alarm messages,
+  // the report and AI answers come back in the language shown in the app.
+  useEffect(() => {
+    if (state !== 'authenticated' || syncedLang.current === lang) return;
+    updatePreferences({ language: lang })
+      .then(() => { syncedLang.current = lang; })
+      .catch(() => { /* retried on the next change or launch */ });
+  }, [state, lang]);
   const navState = useRootNavigationState();
   const navReady = !!navState?.key;
   const [checkPhase, setCheckPhase] = useState<'idle' | 'checking' | 'error'>('idle');

@@ -82,3 +82,12 @@ def test_timestamps_are_serialized_as_utc(patient):
     first = (consents.get("records") or consents.get("history") or [])
     for row in first:
         assert row["created_at"].endswith("+00:00"), row
+
+
+def test_alarm_follows_app_language_preference(patient):
+    _confirm(patient)
+    assert patient.put("/auth/preferences", json={"language": "en"}).status_code == 200
+    res = patient.post("/metrics/entries", json={"metric_key": "blood_pressure", "value": 190, "value_secondary": 115})
+    blob = " ".join(a["message"] for a in res.json()["alarms"])
+    assert "configuraste" not in blob.lower()
+    assert "911" in blob

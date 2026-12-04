@@ -114,6 +114,8 @@ class PrivacyRequestIn(BaseModel):
 
 class PreferencesIn(BaseModel):
     hide_med_names: Optional[bool] = None
+    # App language, used for alarm text, reports and AI answers.
+    language: Optional[Literal["es", "en"]] = None
 
 
 class WaitlistIn(BaseModel):

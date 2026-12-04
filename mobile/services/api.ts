@@ -305,8 +305,8 @@ export async function acknowledgeDisclaimer(): Promise<void> {
   return request<void>('POST', '/auth/disclaimer');
 }
 
-export async function updatePreferences(body: { hide_med_names?: boolean }): Promise<{ hide_med_names: boolean }> {
-  return request<{ hide_med_names: boolean }>('PUT', '/auth/preferences', body);
+export async function updatePreferences(body: { hide_med_names?: boolean; language?: 'es' | 'en' }): Promise<{ hide_med_names: boolean; language?: string }> {
+  return request<{ hide_med_names: boolean; language?: string }>('PUT', '/auth/preferences', body);
 }
 
 export interface RegionProfile {
