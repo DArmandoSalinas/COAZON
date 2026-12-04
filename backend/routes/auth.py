@@ -151,7 +151,9 @@ def delete_account(
     db: Session = Depends(get_db),
 ) -> None:
     if not verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Contraseña incorrecta.")
+        # 403, not 401: the session is valid, only the confirmation failed.
+        # A 401 makes the app sign the person out instead of showing the error.
+        raise HTTPException(status_code=403, detail="Contraseña incorrecta.")
     # Receipt has a hash and a timestamp only — no health data, no email.
     write_deletion_receipt(db, user.id)
     db.delete(user)

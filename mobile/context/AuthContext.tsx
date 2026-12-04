@@ -19,6 +19,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   ApiError,
+  deleteAccount as apiDeleteAccount,
   deleteToken,
   getMe,
   getToken,
@@ -49,6 +50,8 @@ interface AuthCtx {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (body: Record<string, unknown>) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Delete the server account, then wipe token, cache, queue, reminders, and local prefs. Throws ApiError on a wrong password and stays signed in. */
+  deleteAccountAndWipe: (password: string) => Promise<void>;
   refreshGate: () => Promise<void>;
   noteConsentRequired: (missing: string[], revoked: string[]) => void;
 }
@@ -173,6 +176,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await refreshGate().catch(() => {});
     },
     signOut,
+    deleteAccountAndWipe: async (password) => {
+      await apiDeleteAccount(password);
+      try {
+        const { clearLocalReminderPrefs } = await import('@/services/notifications');
+        await clearLocalReminderPrefs();
+      } catch { /* ignore */ }
+      await signOut();
+    },
     refreshGate,
     noteConsentRequired,
   }), [state, gate, signOut, refreshGate, noteConsentRequired]);

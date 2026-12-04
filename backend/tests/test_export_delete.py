@@ -39,7 +39,9 @@ def test_delete_removes_health_data_and_keeps_receipt(client):
     client.post("/profile", json={"full_name": "Gone", "language": "es"}, headers=headers)
     client.post("/medications", json={"name": "Bisoprolol", "dose": "2.5 mg"}, headers=headers)
     denied = client.request("DELETE", "/auth/account", headers=headers, json={"password": "nope"})
-    assert denied.status_code == 401
+    assert denied.status_code == 403
+    # A wrong confirmation password must not end the session or delete data.
+    assert client.get("/auth/me", headers=headers).status_code == 200
     deleted = client.request("DELETE", "/auth/account", headers=headers, json={"password": "password123"})
     assert deleted.status_code == 204
 

@@ -62,7 +62,8 @@ def act_on_consent(
         raise HTTPException(status_code=422, detail="Tipo de documento desconocido.")
     if body.action == "granted" and body.doc_type == "health_data_consent":
         if not body.password or not verify_password(body.password, user.password_hash):
-            raise HTTPException(status_code=401, detail="Confirma tu contraseña para este consentimiento.")
+            # 403 keeps the session: a 401 would make the app sign the person out.
+            raise HTTPException(status_code=403, detail="Confirma tu contraseña para este consentimiento.")
     if body.country:
         cc = normalize_country(body.country)
         profile = public_profile(cc)

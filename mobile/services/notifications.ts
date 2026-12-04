@@ -405,6 +405,13 @@ export async function syncTreatmentEndReminders(meds: TreatmentMed[], t?: Transl
   return refreshReminderWindow(undefined, t);
 }
 
+/** Device-only reminder settings. Cleared when the account is deleted. */
+export async function clearLocalReminderPrefs(): Promise<void> {
+  for (const key of [MEASURE_PREF_KEY, END_PREFS_KEY, 'coazon.notif.hideMedNames']) {
+    try { await SecureStore.deleteItemAsync(key); } catch { /* ignore */ }
+  }
+}
+
 export async function cancelAllReminders(): Promise<void> {
   try {
     await cancelAllCoazon();

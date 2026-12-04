@@ -4,7 +4,7 @@ import { ConsentBox } from '@/components/ConsentBox';
 import { COUNTRIES } from '@/constants/countries';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
-import { deleteAccount, exportAccount, postConsent } from '@/services/api';
+import { ApiError, exportAccount, postConsent } from '@/services/api';
 import { Share } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { Button } from '@/components/ui';
@@ -17,27 +17,47 @@ const DOC_LABEL: Record<string, 'launch.terms' | 'launch.health' | 'launch.consu
   ai_processing: 'launch.aiOptional',
 };
 
+/** Privacy Policy and Terms share one checkbox, as on sign-up. */
+const BUNDLE: Record<string, string> = { privacy_policy: 'terms', terms: 'terms' };
+
 export function ReconsentModal() {
+  const { gate } = useAuth();
+  const visible = !!gate && !gate.consentOk;
+  // Mount the form only while it is needed, so checkboxes and the typed
+  // password never carry over to the next account on this device.
+  if (!visible) return null;
+  return <ReconsentForm />;
+}
+
+function ReconsentForm() {
   const { t, lang } = useLang();
-  const { gate, refreshGate, signOut } = useAuth();
+  const { gate, refreshGate, deleteAccountAndWipe, signOut } = useAuth();
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [password, setPassword] = useState('');
   const [country, setCountry] = useState(gate?.country ?? '');
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const missing = (gate?.missing ?? []).filter((item) => item !== 'country');
   const revoked = gate?.revoked ?? [];
-  const visible = !!gate && !gate.consentOk;
   const healthRevoked = revoked.includes('health_data_consent');
+  const boxKey = (doc: string) => BUNDLE[doc] ?? doc;
+  const boxes = Array.from(new Set(missing.map(boxKey)));
 
-  if (!visible) return null;
+  const needsCountry = (gate?.missing ?? []).includes('country');
+  const needsPassword = missing.includes('health_data_consent');
+  const canSave =
+    missing.every((doc) => doc === 'ai_processing' || !!checked[boxKey(doc)])
+    && (!needsPassword || password.length > 0)
+    && (!needsCountry || !!country);
 
   const accept = async () => {
     setBusy(true);
+    setSaveError(null);
     try {
       for (const doc of missing) {
-        if (!checked[doc]) continue;
+        if (!checked[boxKey(doc)]) continue;
         await postConsent({
           doc_type: doc,
           action: 'granted',
@@ -49,6 +69,10 @@ export function ReconsentModal() {
         await postConsent({ doc_type: 'privacy_policy', action: 'granted', country });
       }
       await refreshGate();
+    } catch (e) {
+      const wrong = e instanceof ApiError && (e.status === 401 || e.status === 403);
+      if (wrong) setPassword('');
+      setSaveError(wrong ? t('launch.deleteWrongPassword') : t('common.saveError'));
     } finally {
       setBusy(false);
     }
@@ -68,13 +92,13 @@ export function ReconsentModal() {
             ))}
           </View>
         ) : null}
-        {missing.map((doc) => (
+        {boxes.map((key) => (
           <ConsentBox
-            key={doc}
-            checked={!!checked[doc]}
-            highlighted={doc === 'health_data_consent'}
-            label={t(DOC_LABEL[doc] ?? 'launch.terms')}
-            onToggle={() => setChecked((prev) => ({ ...prev, [doc]: !prev[doc] }))}
+            key={key}
+            checked={!!checked[key]}
+            highlighted={key === 'health_data_consent'}
+            label={t(DOC_LABEL[key] ?? 'launch.terms')}
+            onToggle={() => setChecked((prev) => ({ ...prev, [key]: !prev[key] }))}
           />
         ))}
         {missing.includes('health_data_consent') ? (
@@ -88,9 +112,10 @@ export function ReconsentModal() {
             onChangeText={setPassword}
           />
         ) : null}
-        <Button label={t('common.save')} onPress={accept} loading={busy} />
-        <Button label={t('launch.declineExport')} variant="secondary" onPress={() => { void exportAccount().then((data) => Share.share({ message: JSON.stringify(data) })); }} />
-        {deleteError ? <Text style={styles.body}>{deleteError}</Text> : null}
+        {saveError ? <Text style={styles.error} accessibilityRole="alert">{saveError}</Text> : null}
+        <Button label={t('common.save')} onPress={accept} loading={busy} disabled={!canSave} />
+        <Button label={t('launch.declineExport')} variant="secondary" onPress={() => { void exportAccount().then((data) => Share.share({ message: JSON.stringify(data) })).catch(() => {}); }} />
+        {deleteError ? <Text style={styles.error} accessibilityRole="alert">{deleteError}</Text> : null}
         <Button
           label={t('launch.declineDelete')}
           variant="secondary"
@@ -102,14 +127,16 @@ export function ReconsentModal() {
                 return;
               }
               try {
-                await deleteAccount(password);
-                await signOut();
-              } catch {
-                setDeleteError(t('more.deleteAccountError'));
+                await deleteAccountAndWipe(password);
+              } catch (e) {
+                const wrong = e instanceof ApiError && (e.status === 401 || e.status === 403);
+                if (wrong) setPassword('');
+                setDeleteError(wrong ? t('launch.deleteWrongPassword') : t('more.deleteAccountError'));
               }
             })();
           }}
         />
+        <Button label={t('more.signOut')} variant="ghost" onPress={() => { void signOut(); }} />
       </ScrollView>
     </Modal>
   );
@@ -119,6 +146,7 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.lg, paddingTop: 64, backgroundColor: Colors.background, gap: Spacing.sm },
   title: { ...Typography.title2, marginBottom: Spacing.sm },
   body: { ...Typography.body, color: Colors.textSecondary, marginBottom: Spacing.md },
+  error: { ...Typography.footnote, color: Colors.danger },
   countries: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
   chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: Radius.full, backgroundColor: Colors.surface, overflow: 'hidden' },
   chipOn: { backgroundColor: Colors.primary, color: Colors.textOnPrimary },

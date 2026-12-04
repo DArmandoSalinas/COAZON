@@ -7,7 +7,7 @@ import { LegalUrls, PRIVACY_EMAIL } from '@/constants/legal';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
 import {
-  deleteAccount,
+  ApiError,
   exportAccount,
   getConsents,
   postConsent,
@@ -19,7 +19,7 @@ const HIDE_KEY = 'coazon.notif.hideMedNames';
 
 export default function PrivacyCenter() {
   const { t, lang } = useLang();
-  const { signOut, refreshGate, gate } = useAuth();
+  const { deleteAccountAndWipe, refreshGate, gate } = useAuth();
   const router = useRouter();
   const [aiOn, setAiOn] = useState(false);
   const [hideNames, setHideNames] = useState(true);
@@ -93,10 +93,14 @@ export default function PrivacyCenter() {
       return;
     }
     try {
-      await deleteAccount(password);
-      await signOut();
-    } catch {
-      Alert.alert(t('more.deleteAccount'), t('more.deleteAccountError'));
+      // Server delete, then SecureStore token, cache, offline queue,
+      // scheduled reminders, and local reminder prefs.
+      await deleteAccountAndWipe(password);
+    } catch (e) {
+      // Stay signed in. A wrong password is not a dead session.
+      const wrong = e instanceof ApiError && (e.status === 401 || e.status === 403);
+      if (wrong) setPassword('');
+      Alert.alert(t('more.deleteAccount'), wrong ? t('launch.deleteWrongPassword') : t('more.deleteAccountError'));
     }
   };
 
@@ -109,7 +113,7 @@ export default function PrivacyCenter() {
     <Screen title={t('launch.privacyTitle')} onBack={() => router.back()}>
       <Card style={styles.card}>
         {links.map((link) => (
-          <Text key={link.url} style={styles.link} onPress={() => Linking.openURL(link.url)} accessibilityRole="link">
+          <Text key={link.url} style={styles.link} onPress={() => { Linking.openURL(link.url).catch(() => {}); }} accessibilityRole="link">
             {link.label}
           </Text>
         ))}

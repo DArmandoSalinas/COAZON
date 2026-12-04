@@ -89,16 +89,9 @@ const TOKEN_KEY = 'coazon_jwt';
 /**
  * Session lifetime is tied to the running app process.
  *
- * The JWT is kept in memory only — it is intentionally NOT persisted to
- * SecureStore. This gives the exact behavior we want:
- *   - Backgrounding (home button / app switch) keeps the JS process alive, so
- *     the in-memory token survives and the user stays signed in on reopen.
- *   - Killing the app from the app switcher ("second plane") destroys the
- *     process; the next launch is a cold start with no token, so the user
- *     lands on the login screen (and can switch accounts).
- *
- * Any leftover token written to SecureStore by earlier builds is proactively
- * wiped so it can never silently restore a previous session.
+ * The JWT is cached in memory and persisted in expo-secure-store (Keychain /
+ * Android Keystore), so a cold start restores the session. Sign-out and
+ * account deletion call deleteToken(), which clears both.
  */
 let _memoryToken: string | null = null;
 
@@ -165,7 +158,12 @@ export async function fetchWithTimeout(
   }
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts?: { signOutOn401?: boolean },
+): Promise<T> {
   const isGet = method === 'GET';
   try {
     const token = await getToken();
@@ -188,7 +186,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
       }
       const rawDetail = (err as { detail?: unknown }).detail;
       const detail = formatFastApiDetail(rawDetail);
-      if (res.status === 401 && token) _notifyUnauthorized();
+      if (res.status === 401 && token && opts?.signOutOn401 !== false) _notifyUnauthorized();
       throw new ApiError(detail || `Request failed: ${res.status}`, res.status, { detail: rawDetail });
     }
 
@@ -282,8 +280,13 @@ export async function getMe(): Promise<Me> {
   return request<Me>('GET', '/auth/me');
 }
 
+/**
+ * A wrong confirmation password must keep the person signed in. Current servers
+ * answer 403; older ones answered 401, so never treat this call's 401 as a
+ * dead session.
+ */
 export async function deleteAccount(password: string): Promise<void> {
-  return request<void>('DELETE', '/auth/account', { password });
+  return request<void>('DELETE', '/auth/account', { password }, { signOutOn401: false });
 }
 
 export async function exportAccount(): Promise<Record<string, unknown>> {
@@ -338,7 +341,8 @@ export async function postConsent(body: {
   password?: string;
   country?: string;
 }): Promise<{ missing: string[]; revoked: string[] }> {
-  return request('POST', '/consents', body);
+  // A wrong confirmation password must not end the session.
+  return request('POST', '/consents', body, { signOutOn401: !body.password });
 }
 
 export interface MetricLimitRow {

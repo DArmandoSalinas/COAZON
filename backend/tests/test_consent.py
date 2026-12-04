@@ -109,7 +109,8 @@ def test_regrant_requires_password(auth_client):
     denied = auth_client.post("/consents", json={
         "doc_type": "health_data_consent", "action": "granted", "password": "wrong",
     })
-    assert denied.status_code == 401
+    assert denied.status_code == 403
+    assert auth_client.get("/auth/me").status_code == 200
     ok = auth_client.post("/consents", json={
         "doc_type": "health_data_consent", "action": "granted", "password": "corazon123",
     })
