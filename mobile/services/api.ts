@@ -6,7 +6,7 @@
  * carries the HTTP status so callers can branch (401 -> sign out, 404 -> absent).
  */
 import Constants from 'expo-constants';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secureStore';
 import { cacheGet, cacheSet } from './cache';
 import { localISODate } from './dates';
 

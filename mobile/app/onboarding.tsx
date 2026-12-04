@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/services/secureStore';
 import { Button, Screen } from '@/components/ui';
 import { DateField } from '@/components/DateField';
 import { HeartLogo } from '@/components/HeartLogo';

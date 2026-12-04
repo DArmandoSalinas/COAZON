@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Linking, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/services/secureStore';
 import { Button, Card, Screen } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { syncMeasurementReminders } from '@/services/notifications';

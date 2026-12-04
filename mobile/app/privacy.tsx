@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/services/secureStore';
 import { Button, Card, Screen } from '@/components/ui';
 import { LegalUrls, PRIVACY_EMAIL } from '@/constants/legal';
 import { useAuth } from '@/context/AuthContext';

@@ -12,7 +12,7 @@
  */
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { getLocales } from 'expo-localization';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/services/secureStore';
 import { en, es, type TranslationKeys } from './translations';
 
 const STORE_KEY = 'coazon_lang';

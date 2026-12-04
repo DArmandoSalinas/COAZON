@@ -10,7 +10,7 @@
  * opening the app (offline-safe via the dose queue).
  */
 import * as Notifications from 'expo-notifications';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secureStore';
 import { DEFAULT_HIDE_MED_NAMES, doseNotificationCopy } from '@/services/consentFlow';
 import { AppState, Platform } from 'react-native';
 import { captureException } from './observability';

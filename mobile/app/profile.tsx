@@ -110,7 +110,7 @@ export default function ProfileScreen() {
       ) : (
         <>
           <Field label={t('onboarding.fullName')}>
-            <TextInput
+            <TextInput accessibilityLabel={t('onboarding.fullName')}
               style={styles.input}
               value={name}
               onChangeText={setName}
@@ -148,7 +148,7 @@ export default function ProfileScreen() {
 
           <View style={styles.row2}>
             <Field label={t('onboarding.height')} style={styles.half}>
-              <TextInput
+              <TextInput accessibilityLabel={t('onboarding.height')}
                 style={styles.input}
                 value={height}
                 onChangeText={setHeight}
@@ -158,7 +158,7 @@ export default function ProfileScreen() {
               />
             </Field>
             <Field label={t('onboarding.weight')} style={styles.half}>
-              <TextInput
+              <TextInput accessibilityLabel={t('onboarding.weight')}
                 style={styles.input}
                 value={weight}
                 onChangeText={setWeight}
@@ -170,7 +170,7 @@ export default function ProfileScreen() {
           </View>
 
           <Field label={t('profile.conditions')}>
-            <TextInput
+            <TextInput accessibilityLabel={t('profile.conditions')}
               style={[styles.input, styles.multiline]}
               value={conditionsText}
               onChangeText={setConditionsText}
@@ -181,7 +181,7 @@ export default function ProfileScreen() {
           </Field>
 
           <Field label={t('onboarding.allergies')}>
-            <TextInput
+            <TextInput accessibilityLabel={t('onboarding.allergies')}
               style={[styles.input, styles.multiline]}
               value={allergies}
               onChangeText={setAllergies}
@@ -192,7 +192,7 @@ export default function ProfileScreen() {
           </Field>
 
           <Field label={t('onboarding.cardiologist')}>
-            <TextInput
+            <TextInput accessibilityLabel={t('onboarding.cardiologist')}
               style={styles.input}
               value={cardiologist}
               onChangeText={setCardiologist}
