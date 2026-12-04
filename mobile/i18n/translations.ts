@@ -32,6 +32,9 @@ export const es = {
     pickDate: 'Elegir fecha',
     clear: 'Borrar',
     disclaimer: 'COAZON no diagnostica, no prescribe y no es un dispositivo médico. Es una herramienta de registro y recordatorios. Consulta a tu médico.',
+    close: 'Cerrar',
+    removeItem: 'Quitar {item}',
+    selected: 'seleccionado',
   },
   tabs: {
     today: 'Hoy',
@@ -570,6 +573,9 @@ export const en: typeof es = {
     pickDate: 'Pick a date',
     clear: 'Clear',
     disclaimer: 'COAZON does not diagnose, prescribe, or act as a medical device. It is a logging and reminder tool. Consult your doctor.',
+    close: 'Close',
+    removeItem: 'Remove {item}',
+    selected: 'selected',
   },
   tabs: {
     today: 'Today',

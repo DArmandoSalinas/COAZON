@@ -276,20 +276,20 @@ export default function MedicationForm() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
         <Text style={styles.topTitle}>{editId ? t('medForm.editTitle') : t('medForm.newTitle')}</Text>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.close')}>
           <Ionicons name="close" size={26} color={Colors.textSecondary} />
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Field label={t('medForm.name')}>
-          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder={t('medForm.namePlaceholder')} placeholderTextColor={Colors.textTertiary} />
+          <TextInput accessibilityLabel={t('medForm.name')} style={styles.input} value={name} onChangeText={setName} placeholder={t('medForm.namePlaceholder')} placeholderTextColor={Colors.textTertiary} />
         </Field>
         <Field label={t('medForm.brand')}>
-          <TextInput style={styles.input} value={brand} onChangeText={setBrand} placeholder={t('medForm.brand')} placeholderTextColor={Colors.textTertiary} />
+          <TextInput accessibilityLabel={t('medForm.brand')} style={styles.input} value={brand} onChangeText={setBrand} placeholder={t('medForm.brand')} placeholderTextColor={Colors.textTertiary} />
         </Field>
         <Field label={t('medForm.dose')}>
-          <TextInput style={styles.input} value={dose} onChangeText={setDose} placeholder={t('medForm.dosePlaceholder')} placeholderTextColor={Colors.textTertiary} />
+          <TextInput accessibilityLabel={t('medForm.dose')} style={styles.input} value={dose} onChangeText={setDose} placeholder={t('medForm.dosePlaceholder')} placeholderTextColor={Colors.textTertiary} />
         </Field>
 
         <Field label={t('medForm.form')}>
@@ -318,15 +318,15 @@ export default function MedicationForm() {
           <Field label={t('medForm.times')}>
             {times.map((time, i) => (
               <View key={i} style={styles.timeRow}>
-                <TextInput style={[styles.input, styles.timeInput]} value={time} onChangeText={(v) => updateTime(i, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
+                <TextInput accessibilityLabel={t('medForm.times')} style={[styles.input, styles.timeInput]} value={time} onChangeText={(v) => updateTime(i, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
                 {times.length > 1 && (
-                  <Pressable onPress={() => removeTime(i)} hitSlop={8} style={styles.removeBtn}>
+                  <Pressable onPress={() => removeTime(i)} hitSlop={8} style={styles.removeBtn} accessibilityRole="button" accessibilityLabel={t('common.removeItem', { item: time || t('medForm.times') })}>
                     <Ionicons name="remove-circle-outline" size={24} color={Colors.danger} />
                   </Pressable>
                 )}
               </View>
             ))}
-            <Pressable onPress={() => { tapLight(); addTime(); }} style={styles.addRow}>
+            <Pressable onPress={() => { tapLight(); addTime(); }} style={styles.addRow} accessibilityRole="button">
               <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
               <Text style={styles.addText}>{t('medForm.addTime')}</Text>
             </Pressable>
@@ -335,17 +335,17 @@ export default function MedicationForm() {
 
         {scheduleType === 'daily' && (
           <Field label={t('medForm.times')}>
-            <TextInput style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
+            <TextInput accessibilityLabel={t('medForm.times')} style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
           </Field>
         )}
 
         {scheduleType === 'every_x_hours' && (
           <>
             <Field label={t('medForm.everyHours')}>
-              <TextInput style={styles.input} value={intervalHours} onChangeText={setIntervalHours} keyboardType="number-pad" placeholder="12" placeholderTextColor={Colors.textTertiary} />
+              <TextInput accessibilityLabel={t('medForm.everyHours')} style={styles.input} value={intervalHours} onChangeText={setIntervalHours} keyboardType="number-pad" placeholder="12" placeholderTextColor={Colors.textTertiary} />
             </Field>
             <Field label={t('medForm.times')}>
-              <TextInput style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
+              <TextInput accessibilityLabel={t('medForm.times')} style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
             </Field>
           </>
         )}
@@ -356,7 +356,7 @@ export default function MedicationForm() {
               <ChipRow options={weekdayLabels.map((l, i) => ({ key: String(i), label: l }))} value={String(weekday)} onChange={(v) => setWeekday(Number(v))} wrap />
             </Field>
             <Field label={t('medForm.times')}>
-              <TextInput style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, v)} placeholder="09:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
+              <TextInput accessibilityLabel={t('medForm.times')} style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, v)} placeholder="09:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
             </Field>
           </>
         )}
@@ -390,7 +390,7 @@ export default function MedicationForm() {
               />
               <View style={styles.customRow}>
                 <Text style={styles.customLabel}>{t('medForm.customDays')}</Text>
-                <TextInput
+                <TextInput accessibilityLabel={t('medForm.durationDays')}
                   style={[styles.input, styles.customInput]}
                   value={durationDays}
                   onChangeText={(v) => setDurationDays(v.replace(/[^0-9]/g, ''))}
@@ -414,7 +414,7 @@ export default function MedicationForm() {
                 <Text style={styles.switchLabel}>{t('medForm.remindBeforeEnd')}</Text>
                 <Text style={styles.treatmentHint}>{t('medForm.remindBeforeEndDesc')}</Text>
               </View>
-              <Switch value={endRemind} onValueChange={setEndRemind} trackColor={{ true: Colors.primary }} />
+              <Switch accessibilityLabel={t('medForm.remindBeforeEnd')} value={endRemind} onValueChange={setEndRemind} trackColor={{ true: Colors.primary }} />
             </View>
 
             {endRemind ? (
@@ -433,7 +433,7 @@ export default function MedicationForm() {
                 <Text style={styles.treatmentHint}>{t('medForm.extendHint')}</Text>
                 <View style={styles.chipRow}>
                   {EXTEND_PRESETS.map((d) => (
-                    <Pressable key={d} onPress={() => extendBy(d)} style={[styles.chip, styles.extendChip]}>
+                    <Pressable key={d} onPress={() => extendBy(d)} style={[styles.chip, styles.extendChip]} accessibilityRole="button">
                       <Text style={styles.extendChipText}>{t('medForm.extendBy', { n: d })}</Text>
                     </Pressable>
                   ))}
@@ -444,22 +444,22 @@ export default function MedicationForm() {
         ) : null}
 
         <Field label={t('medForm.quantity')}>
-          <TextInput style={styles.input} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" placeholder="60" placeholderTextColor={Colors.textTertiary} />
+          <TextInput accessibilityLabel={t('medForm.quantity')} style={styles.input} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" placeholder="60" placeholderTextColor={Colors.textTertiary} />
         </Field>
 
         {quantity ? (
           <Field label={t('medForm.refillThreshold')}>
-            <TextInput style={styles.input} value={refillThreshold} onChangeText={setRefillThreshold} keyboardType="number-pad" placeholder="7" placeholderTextColor={Colors.textTertiary} />
+            <TextInput accessibilityLabel={t('medForm.refillThreshold')} style={styles.input} value={refillThreshold} onChangeText={setRefillThreshold} keyboardType="number-pad" placeholder="7" placeholderTextColor={Colors.textTertiary} />
           </Field>
         ) : null}
 
         <View style={styles.switchRow}>
           <Text style={styles.switchLabel}>{t('medForm.withFood')}</Text>
-          <Switch value={withFood} onValueChange={setWithFood} trackColor={{ true: Colors.primary }} />
+          <Switch accessibilityLabel={t('medForm.withFood')} value={withFood} onValueChange={setWithFood} trackColor={{ true: Colors.primary }} />
         </View>
 
         <Field label={t('medForm.notes')}>
-          <TextInput style={[styles.input, styles.multiline]} value={notes} onChangeText={setNotes} placeholder={t('medForm.notesPlaceholder')} placeholderTextColor={Colors.textTertiary} multiline />
+          <TextInput accessibilityLabel={t('medForm.notes')} style={[styles.input, styles.multiline]} value={notes} onChangeText={setNotes} placeholder={t('medForm.notesPlaceholder')} placeholderTextColor={Colors.textTertiary} multiline />
         </Field>
 
         {editId && form === 'injection' ? (
@@ -474,6 +474,8 @@ export default function MedicationForm() {
                   key={s}
                   onPress={() => doLogInjection(s)}
                   style={[styles.chip, s === nextSite && styles.chipSuggested]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: s === nextSite }}
                 >
                   <Text style={[styles.chipText, s === nextSite && styles.chipTextActive]}>{t(`medForm.site_${s}`)}</Text>
                 </Pressable>
@@ -506,12 +508,12 @@ export default function MedicationForm() {
               </View>
             )}
             <View style={styles.timeRow}>
-              <TextInput style={[styles.input, styles.timeInput]} value={dcDose} onChangeText={setDcDose} placeholder={t('medForm.newDose')} placeholderTextColor={Colors.textTertiary} />
+              <TextInput accessibilityLabel={t('medForm.newDose')} style={[styles.input, styles.timeInput]} value={dcDose} onChangeText={setDcDose} placeholder={t('medForm.newDose')} placeholderTextColor={Colors.textTertiary} />
               <View style={styles.timeInput}>
                 <DateField value={dcDate} onChange={setDcDate} placeholder={t('medForm.effectiveDate')} />
               </View>
             </View>
-            <Pressable onPress={doAddDoseChange} style={styles.addRow}>
+            <Pressable onPress={doAddDoseChange} style={styles.addRow} accessibilityRole="button">
               <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
               <Text style={styles.addText}>{t('medForm.addDoseChange')}</Text>
             </Pressable>
@@ -561,7 +563,13 @@ function ChipRow({
       {options.map((o) => {
         const active = value === o.key;
         return (
-          <Pressable key={o.key} onPress={() => { tapLight(); onChange(o.key); }} style={[styles.chip, active && styles.chipActive]}>
+          <Pressable
+            key={o.key}
+            onPress={() => { tapLight(); onChange(o.key); }}
+            style={[styles.chip, active && styles.chipActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+          >
             <Text style={[styles.chipText, active && styles.chipTextActive]}>{o.label}</Text>
           </Pressable>
         );
