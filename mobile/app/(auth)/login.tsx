@@ -123,6 +123,11 @@ export default function Login() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flex}
       >
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
         <View style={styles.hero}>
           <View style={styles.logoWrap}>
             <View style={styles.glowOuter} />
@@ -192,7 +197,7 @@ export default function Login() {
                 ))}
               </ScrollView>
               {!regionEnabled ? (
-                <View>
+                <View style={styles.signupBlock}>
                   <Text style={styles.error}>{t('launch.notAvailable')}</Text>
                   <TextInput
                     style={styles.input}
@@ -213,14 +218,14 @@ export default function Login() {
                       });
                     }}
                   />
-                  {notified ? <Text style={styles.hint}>{t('launch.notifyThanks')}</Text> : null}
+                  {notified ? <Text style={styles.notice} accessibilityLiveRegion="polite">{t('launch.notifyThanks')}</Text> : null}
                 </View>
               ) : (
                 <View>
                   <Text style={styles.notice}>{t('launch.shortNotice')}</Text>
                   <ConsentBox checked={terms} onToggle={() => setTerms((v) => !v)} label={t('launch.terms')} />
-                  <Text style={styles.link} onPress={() => Linking.openURL(LegalUrls.terms)}>{t('more.terms')}</Text>
-                  <Text style={styles.link} onPress={() => Linking.openURL(LegalUrls.privacyPolicy)}>{t('more.privacy')}</Text>
+                  <Text style={styles.link} accessibilityRole="link" onPress={() => { Linking.openURL(LegalUrls.terms).catch(() => {}); }}>{t('more.terms')}</Text>
+                  <Text style={styles.link} accessibilityRole="link" onPress={() => { Linking.openURL(LegalUrls.privacyPolicy).catch(() => {}); }}>{t('more.privacy')}</Text>
                   <ConsentBox checked={health} highlighted onToggle={() => setHealth((v) => !v)} label={t('launch.health')} />
                   <ConsentBox checked={age} onToggle={() => setAge((v) => !v)} label={t('launch.age')} />
                   {showsConsumerHealthBox(country) ? (
@@ -263,6 +268,7 @@ export default function Login() {
           <Pressable
             onPress={() => { setError(null); setMode(mode === 'signin' ? 'signup' : 'signin'); }}
             style={styles.switch}
+            accessibilityRole="button"
           >
             <Text style={styles.switchText}>
               {mode === 'signin' ? t('auth.noAccount') : t('auth.haveAccount')}{' '}
@@ -274,6 +280,7 @@ export default function Login() {
         </View>
 
         <Text style={styles.disclaimer}>{t('common.disclaimer')}</Text>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -281,7 +288,8 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  flex: { flex: 1, paddingHorizontal: Spacing.lg, justifyContent: 'center' },
+  flex: { flex: 1 },
+  scroll: { flexGrow: 1, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.lg, justifyContent: 'center' },
   hero: { alignItems: 'center', marginBottom: Spacing.xl },
   logoWrap: {
     width: 184,

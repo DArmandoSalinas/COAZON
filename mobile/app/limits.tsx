@@ -14,19 +14,27 @@ function num(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+const METRIC_LABEL: Record<string, string> = {
+  blood_pressure: 'launch.limitSystolic',
+  blood_pressure_diastolic: 'launch.limitDiastolic',
+  heart_rate: 'metrics.heartRate',
+  weight: 'metrics.weight',
+  glucose: 'metrics.glucose',
+};
+
 export default function Limits() {
   const { t } = useLang();
   const { refreshGate } = useAuth();
   const router = useRouter();
   const [rows, setRows] = useState<MetricLimitRow[]>([]);
   const [draft, setDraft] = useState<Record<string, { lower: string; upper: string }>>({});
-  const [label, setLabel] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const labelFor = (key: string) => (METRIC_LABEL[key] ? t(METRIC_LABEL[key]) : key);
 
   useEffect(() => {
     getLimits().then((res) => {
       setRows(res.limits);
-      setLabel(res.reference_label);
       const next: Record<string, { lower: string; upper: string }> = {};
       for (const row of res.limits) {
         next[row.metric_key] = {
@@ -40,6 +48,7 @@ export default function Limits() {
 
   const save = async () => {
     setSaving(true);
+    setError(null);
     try {
       const limits = rows.map((row) => ({
         ...row,
@@ -49,6 +58,8 @@ export default function Limits() {
       await confirmLimits(limits);
       await refreshGate();
       router.replace('/' as Href);
+    } catch {
+      setError(t('common.saveError'));
     } finally {
       setSaving(false);
     }
@@ -57,15 +68,14 @@ export default function Limits() {
   return (
     <Screen title={t('launch.limitsTitle')}>
       <Text style={styles.hint}>{t('launch.limitsHint')}</Text>
-      {label ? <Text style={styles.ref}>{label}</Text> : null}
       {rows.map((row) => (
         <Card key={row.metric_key} style={styles.card}>
-          <Text style={styles.key}>{row.metric_key} {row.unit ? `(${row.unit})` : ''}</Text>
+          <Text style={styles.key}>{labelFor(row.metric_key)} {row.unit ? `(${row.unit})` : ''}</Text>
           <View style={styles.pair}>
             <TextInput
               style={styles.input}
               keyboardType="decimal-pad"
-              accessibilityLabel={`${row.metric_key} ${t('launch.lower')}`}
+              accessibilityLabel={`${labelFor(row.metric_key)}, ${t('launch.lower')}`}
               placeholder={t('launch.lower')}
               placeholderTextColor={Colors.textTertiary}
               value={draft[row.metric_key]?.lower ?? ''}
@@ -74,7 +84,7 @@ export default function Limits() {
             <TextInput
               style={styles.input}
               keyboardType="decimal-pad"
-              accessibilityLabel={`${row.metric_key} ${t('launch.upper')}`}
+              accessibilityLabel={`${labelFor(row.metric_key)}, ${t('launch.upper')}`}
               placeholder={t('launch.upper')}
               placeholderTextColor={Colors.textTertiary}
               value={draft[row.metric_key]?.upper ?? ''}
@@ -83,6 +93,7 @@ export default function Limits() {
           </View>
         </Card>
       ))}
+      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
       <Button label={t('launch.limitsConfirm')} onPress={save} loading={saving} />
     </Screen>
   );
@@ -90,7 +101,7 @@ export default function Limits() {
 
 const styles = StyleSheet.create({
   hint: { ...Typography.body, color: Colors.textSecondary, marginBottom: Spacing.sm },
-  ref: { ...Typography.caption, color: Colors.textTertiary, marginBottom: Spacing.md },
+  error: { ...Typography.footnote, color: Colors.danger, marginBottom: Spacing.sm },
   card: { marginBottom: Spacing.sm, gap: Spacing.sm },
   key: { ...Typography.subhead, fontWeight: '700' },
   pair: { flexDirection: 'row', gap: Spacing.sm },

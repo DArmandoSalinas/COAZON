@@ -6,7 +6,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Screen } from '@/components/ui';
 import { useLang } from '@/i18n';
-import { createMedication, getConsents, parsePrescription, postConsent, type MedicationInput, type ParsedMedication } from '@/services/api';
+import { createMedication, getConsents, parsePrescription, postConsent, type CourseType, type MedForm, type MedicationInput, type ParsedMedication, type ScheduleType } from '@/services/api';
 import { shouldGatePrescriptionScan } from '@/services/consentFlow';
 import { syncMedicationReminders } from '@/services/notifications';
 import { getMedications } from '@/services/api';
@@ -116,7 +116,7 @@ export default function ScanPrescription() {
     const allowed = !!consents?.ai_processing;
     if (shouldGatePrescriptionScan(allowed) === 'explain') {
       Alert.alert(t('scan.title'), t('launch.scanExplain'), [
-        { text: t('launch.manual'), style: 'cancel', onPress: () => router.back() },
+        { text: t('launch.manual'), style: 'cancel', onPress: () => router.replace('/medication-form') },
         {
           text: t('launch.allowAi'),
           onPress: () => {
@@ -260,6 +260,7 @@ export default function ScanPrescription() {
                         <TextInput
                           style={styles.input}
                           value={m.name}
+                          accessibilityLabel={t('medForm.name')}
                           onChangeText={(v) => updateMed(i, 'name', v)}
                           placeholder={t('medForm.namePlaceholder')}
                           placeholderTextColor={Colors.textTertiary}
@@ -271,6 +272,7 @@ export default function ScanPrescription() {
                         <TextInput
                           style={[styles.input, styles.doseInput]}
                           value={m.dose}
+                          accessibilityLabel={t('medForm.dose')}
                           onChangeText={(v) => updateMed(i, 'dose', v)}
                           placeholder={t('medForm.dosePlaceholder')}
                           placeholderTextColor={Colors.textTertiary}
@@ -282,6 +284,7 @@ export default function ScanPrescription() {
                         <TextInput
                           style={styles.input}
                           value={m.brand || ''}
+                          accessibilityLabel={t('medForm.brand')}
                           onChangeText={(v) => updateMed(i, 'brand', v)}
                           placeholder={t('medForm.brand')}
                           placeholderTextColor={Colors.textTertiary}
@@ -293,6 +296,7 @@ export default function ScanPrescription() {
                         <TextInput
                           style={styles.input}
                           value={(m.times || []).join(', ')}
+                          accessibilityLabel={t('scan.timesHint')}
                           onChangeText={(v) => updateMed(i, 'times', parseTimesInput(v))}
                           placeholder="08:00, 20:00"
                           placeholderTextColor={Colors.textTertiary}
@@ -306,6 +310,7 @@ export default function ScanPrescription() {
                           <TextInput
                             style={styles.input}
                             value={m.interval_hours != null ? String(m.interval_hours) : ''}
+                            accessibilityLabel={t('medForm.everyHours')}
                             onChangeText={(v) => {
                               const n = parseInt(v.replace(/\D/g, ''), 10);
                               updateMed(i, 'interval_hours', Number.isFinite(n) && n > 0 ? n : null);
@@ -322,6 +327,7 @@ export default function ScanPrescription() {
                         <TextInput
                           style={[styles.input, styles.notesInput]}
                           value={m.notes || ''}
+                          accessibilityLabel={t('medForm.notes')}
                           onChangeText={(v) => updateMed(i, 'notes', v)}
                           placeholder={t('medForm.notesPlaceholder')}
                           placeholderTextColor={Colors.textTertiary}
@@ -330,9 +336,67 @@ export default function ScanPrescription() {
                         />
                       </Field>
 
-                      <Text style={styles.scheduleHint}>
-                        {[m.form, scheduleLabel(m, t)].filter(Boolean).join(' · ')}
-                      </Text>
+                      <Field label={t('medForm.form')}>
+                        <Choices
+                          options={FORMS.map((f) => ({ key: f, label: t(`medForm.form${f.charAt(0).toUpperCase()}${f.slice(1)}`) }))}
+                          value={m.form}
+                          disabled={phase !== 'review'}
+                          onChange={(v) => {
+                            updateMed(i, 'form', v as MedForm);
+                            updateMed(i, 'is_injection', v === 'injection');
+                          }}
+                        />
+                      </Field>
+
+                      <Field label={t('medForm.schedule')}>
+                        <Choices
+                          options={SCHEDULES.map((k) => ({ key: k, label: t(SCHEDULE_LABEL[k]) }))}
+                          value={m.schedule_type}
+                          disabled={phase !== 'review'}
+                          onChange={(v) => updateMed(i, 'schedule_type', v as ScheduleType)}
+                        />
+                      </Field>
+
+                      {m.schedule_type === 'weekly' ? (
+                        <Field label={t('medForm.weekday')}>
+                          <Choices
+                            options={WEEKDAY_KEYS.map((k, idx) => ({ key: String(idx), label: t(`weekdays.${k}`) }))}
+                            value={String(m.weekday ?? 0)}
+                            disabled={phase !== 'review'}
+                            onChange={(v) => updateMed(i, 'weekday', Number(v))}
+                          />
+                        </Field>
+                      ) : null}
+
+                      <Field label={t('medForm.course')}>
+                        <Choices
+                          options={[
+                            { key: 'continuous', label: t('medForm.courseContinuous') },
+                            { key: 'short', label: t('medForm.courseShort') },
+                          ]}
+                          value={m.course_type || 'continuous'}
+                          disabled={phase !== 'review'}
+                          onChange={(v) => updateMed(i, 'course_type', v as CourseType)}
+                        />
+                      </Field>
+
+                      <Field label={t('medForm.quantity')}>
+                        <TextInput
+                          style={styles.input}
+                          value={m.quantity != null ? String(m.quantity) : ''}
+                          accessibilityLabel={t('medForm.quantity')}
+                          onChangeText={(v) => {
+                            const n = parseInt(v.replace(/\D/g, ''), 10);
+                            updateMed(i, 'quantity', Number.isFinite(n) && n > 0 ? n : null);
+                          }}
+                          placeholder="30"
+                          placeholderTextColor={Colors.textTertiary}
+                          keyboardType="number-pad"
+                          editable={phase === 'review'}
+                        />
+                      </Field>
+
+                      <Text style={styles.scheduleHint}>{scheduleLabel(m, t)}</Text>
                     </Card>
                   );
                 })}
@@ -353,6 +417,49 @@ export default function ScanPrescription() {
   );
 }
 
+const FORMS: MedForm[] = ['tablet', 'capsule', 'injection', 'drops', 'other'];
+const SCHEDULES: ScheduleType[] = ['fixed_times', 'every_x_hours', 'daily', 'weekly'];
+const SCHEDULE_LABEL: Record<string, string> = {
+  fixed_times: 'medForm.schedFixed',
+  every_x_hours: 'medForm.schedEveryX',
+  daily: 'medForm.schedDaily',
+  weekly: 'medForm.schedWeekly',
+};
+const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/** Editable choice chips for AI-read fields. Nothing here saves; only "confirm" does. */
+function Choices({
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  options: { key: string; label: string }[];
+  value: string;
+  onChange: (key: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <View style={styles.choices} accessibilityRole="radiogroup">
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            onPress={() => { if (!disabled) { tapLight(); onChange(o.key); } }}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on, disabled: !!disabled }}
+            accessibilityLabel={o.label}
+            style={[styles.choice, on && styles.choiceOn]}
+          >
+            <Text style={[styles.choiceText, on && styles.choiceTextOn]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View style={styles.field}>
@@ -370,6 +477,19 @@ function scheduleLabel(m: ParsedMedication, t: (k: string, vars?: Record<string,
 }
 
 const styles = StyleSheet.create({
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
+  choice: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  choiceOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  choiceText: { ...Typography.footnote, color: Colors.text },
+  choiceTextOn: { color: Colors.textOnPrimary, fontWeight: '700' },
   introCard: { alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.lg },
   intro: { ...Typography.callout, color: Colors.textSecondary, textAlign: 'center' },
   btn: { marginTop: Spacing.sm },
