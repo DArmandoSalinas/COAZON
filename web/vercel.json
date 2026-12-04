@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/legal/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/legal",
+      "destination": "https://api-production-5ee0.up.railway.app/legal/index.html"
+    },
+    {
+      "source": "/legal/",
+      "destination": "https://api-production-5ee0.up.railway.app/legal/index.html"
+    },
+    {
+      "source": "/legal/:path+",
+      "destination": "https://api-production-5ee0.up.railway.app/legal/:path+"
+    }
+  ]
+}
