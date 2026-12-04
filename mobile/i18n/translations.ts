@@ -550,6 +550,17 @@ export const es = {
     empty: 'Aún no hay registros.',
     loadError: 'No se pudo cargar el historial. Inténtalo más tarde.',
   },
+  password: {
+    title: 'Cambiar contraseña',
+    subtitle: 'Al cambiarla se cerrará la sesión en tus otros dispositivos.',
+    current: 'Contraseña actual',
+    new: 'Contraseña nueva',
+    confirm: 'Repite la contraseña nueva',
+    mismatch: 'Las contraseñas nuevas no coinciden.',
+    same: 'La contraseña nueva debe ser distinta de la actual.',
+    save: 'Cambiar contraseña',
+    done: 'Listo. Cambiaste tu contraseña y cerramos la sesión en tus otros dispositivos.',
+  },
 };
 
 export const en: typeof es = {
@@ -1094,6 +1105,17 @@ export const en: typeof es = {
     version: 'version {version}',
     empty: 'No records yet.',
     loadError: 'Could not load the history. Try again later.',
+  },
+  password: {
+    title: 'Change password',
+    subtitle: 'Changing it signs you out on your other devices.',
+    current: 'Current password',
+    new: 'New password',
+    confirm: 'Repeat the new password',
+    mismatch: 'The new passwords do not match.',
+    same: 'The new password must be different from the current one.',
+    save: 'Change password',
+    done: 'Done. Your password changed and your other devices were signed out.',
   },
 };
 

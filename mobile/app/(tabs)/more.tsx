@@ -44,6 +44,7 @@ export default function More() {
     { icon: 'notifications-outline', label: t('more.notifications'), onPress: () => router.push('/notifications-settings') },
     { icon: 'shield-checkmark-outline', label: t('more.privacyCenter'), onPress: () => router.push('/privacy' as Href) },
     { icon: 'options-outline', label: t('more.limits'), onPress: () => router.push('/limits' as Href) },
+    { icon: 'key-outline', label: t('password.title'), onPress: () => router.push('/change-password' as Href) },
   ];
 
   const langOptions: LangChoice[] = ['system', 'es', 'en'];

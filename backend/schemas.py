@@ -60,11 +60,16 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def _password(cls, v: str) -> str:
-        if len(v.encode("utf-8")) > 72:
-            raise ValueError("password_too_long")
-        if v.strip().lower() in COMMON_PASSWORDS or len(set(v)) < 3:
-            raise ValueError("password_too_common")
-        return v
+        return check_new_password(v)
+
+
+def check_new_password(v: str) -> str:
+    """Rules for any new password (sign-up and change)."""
+    if len(v.encode("utf-8")) > 72:
+        raise ValueError("password_too_long")
+    if v.strip().lower() in COMMON_PASSWORDS or len(set(v)) < 3:
+        raise ValueError("password_too_common")
+    return v
 
 
 class LoginRequest(BaseModel):
@@ -75,6 +80,23 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    # Older app builds ignore these and sign in again when the access token ends.
+    refresh_token: str = ""
+    expires_in: int = 0
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=20, max_length=200)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def _new_password(cls, v: str) -> str:
+        return check_new_password(v)
 
 
 class DeleteAccountRequest(BaseModel):

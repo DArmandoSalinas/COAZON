@@ -16,7 +16,7 @@ function validationKey(detail: unknown): string | null {
     const loc = Array.isArray(raw?.loc) ? raw.loc.map(String) : [];
     const field = loc.filter((x) => x !== 'body')[0];
     if (field === 'email') return 'errors.emailInvalid';
-    if (field === 'password') {
+    if (field === 'password' || field === 'new_password') {
       const msg = String(raw?.msg ?? '');
       if (msg.includes('password_too_common')) return 'errors.passwordCommon';
       if (raw?.type === 'string_too_long' || msg.includes('password_too_long')) return 'errors.passwordLong';

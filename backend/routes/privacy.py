@@ -10,7 +10,7 @@ from database import get_db
 from models import PrivacyRequest, User
 from rate_limit import enforce_ip
 from schemas import PrivacyRequestIn
-from security import bearer_scheme, decode_token
+from security import bearer_scheme, get_current_session
 
 router = APIRouter(prefix="/privacy", tags=["privacy"])
 
@@ -23,8 +23,8 @@ def _optional_user(
 ) -> User | None:
     if credentials is None or not credentials.credentials:
         return None
-    user_id = decode_token(credentials.credentials)
-    return db.get(User, user_id)
+    session = get_current_session(credentials, db)
+    return db.get(User, session.user_id)
 
 
 @router.post("/requests", status_code=201)

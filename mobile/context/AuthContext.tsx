@@ -10,7 +10,7 @@
  *
  * When a token is present it is validated with GET /auth/me:
  *   - 200 → authenticated
- *   - 401 → clear token, unauthenticated
+ *   - 401 → (after one refresh attempt in api.ts) clear tokens, unauthenticated
  *   - network error → keep token, stay authenticated (offline)
  *
  * Registers a 401 handler with the API client so an expired/invalid token
@@ -24,6 +24,7 @@ import {
   getMe,
   getToken,
   login as apiLogin,
+  logoutRemote,
   register as apiRegister,
   saveToken,
   setConsentRequiredHandler,
@@ -94,7 +95,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (opts?: { remote?: boolean }) => {
+    // Revoke the server session first (needs the token), then forget it.
+    if (opts?.remote !== false) await logoutRemote();
     await deleteToken();
     identifyUser(null);
     // Lazy-load so a native/module glitch cannot crash cold start.
@@ -150,7 +153,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => { void signOut(); });
+    // The server already ended the session; no remote logout call.
+    setUnauthorizedHandler(() => { void signOut({ remote: false }); });
     setConsentRequiredHandler((payload) => {
       noteConsentRequired(payload.missing ?? [], payload.revoked ?? []);
     });
@@ -165,24 +169,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     gate,
     signIn: async (email, password) => {
       const res = await apiLogin(email, password);
-      await saveToken(res.access_token);
+      await saveToken(res.access_token, res.refresh_token ?? '');
       setState('authenticated');
       await refreshGate().catch(() => {});
     },
     signUp: async (body) => {
       const res = await apiRegister(body);
-      await saveToken(res.access_token);
+      await saveToken(res.access_token, res.refresh_token ?? '');
       setState('authenticated');
       await refreshGate().catch(() => {});
     },
-    signOut,
+    signOut: () => signOut(),
     deleteAccountAndWipe: async (password) => {
       await apiDeleteAccount(password);
       try {
         const { clearLocalReminderPrefs } = await import('@/services/notifications');
         await clearLocalReminderPrefs();
       } catch { /* ignore */ }
-      await signOut();
+      // The account and its sessions are gone on the server.
+      await signOut({ remote: false });
     },
     refreshGate,
     noteConsentRequired,

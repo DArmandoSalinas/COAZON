@@ -93,21 +93,70 @@ function _notifyUnauthorized(): void {
 }
 
 const TOKEN_KEY = 'coazon_jwt';
+const REFRESH_KEY = 'coazon_refresh';
 
 /**
- * Session lifetime is tied to the running app process.
+ * Session tokens.
  *
- * The JWT is cached in memory and persisted in expo-secure-store (Keychain /
- * Android Keystore), so a cold start restores the session. Sign-out and
- * account deletion call deleteToken(), which clears both.
+ * The access token (a short-lived JWT naming a server session) and the
+ * refresh token are cached in memory and persisted in expo-secure-store
+ * (Keychain / Android Keystore, device-only), so a cold start restores the
+ * session. A 401 triggers one refresh (rotating the refresh token) and a
+ * retry; if the refresh is refused the app signs out. Sign-out revokes the
+ * session on the server, then deleteToken() clears both tokens.
  */
 let _memoryToken: string | null = null;
+let _memoryRefresh: string | null = null;
 
-export async function saveToken(token: string): Promise<void> {
+export async function saveToken(token: string, refreshToken?: string): Promise<void> {
   _memoryToken = token;
   try {
     await SecureStore.setItemAsync(TOKEN_KEY, token);
   } catch { /* memory token still works for this process */ }
+  if (refreshToken !== undefined) {
+    _memoryRefresh = refreshToken || null;
+    try {
+      if (refreshToken) await SecureStore.setItemAsync(REFRESH_KEY, refreshToken);
+      else await SecureStore.deleteItemAsync(REFRESH_KEY);
+    } catch { /* ignore */ }
+  }
+}
+
+async function getRefreshToken(): Promise<string | null> {
+  if (_memoryRefresh) return _memoryRefresh;
+  try {
+    _memoryRefresh = await SecureStore.getItemAsync(REFRESH_KEY);
+  } catch {
+    return null;
+  }
+  return _memoryRefresh;
+}
+
+let _refreshing: Promise<boolean> | null = null;
+
+/**
+ * Exchange the refresh token for a new pair. Single-flight: concurrent 401s
+ * share one call, because a rotated refresh token cannot be used twice.
+ * Resolves false only when the server refused (session ended); a network
+ * failure throws so the caller keeps the session for offline use.
+ */
+export function refreshSession(): Promise<boolean> {
+  if (_refreshing) return _refreshing;
+  _refreshing = (async () => {
+    const refresh = await getRefreshToken();
+    if (!refresh) return false;
+    const res = await fetchWithTimeout(`${BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refresh }),
+    }, 15_000);
+    if (res.status === 401) return false;
+    if (!res.ok) throw new ApiError(`Refresh failed: ${res.status}`, res.status);
+    const data = (await res.json()) as TokenResponse;
+    await saveToken(data.access_token, data.refresh_token || '');
+    return true;
+  })().finally(() => { _refreshing = null; });
+  return _refreshing;
 }
 
 export async function getToken(): Promise<string | null> {
@@ -122,8 +171,12 @@ export async function getToken(): Promise<string | null> {
 
 export async function deleteToken(): Promise<void> {
   _memoryToken = null;
+  _memoryRefresh = null;
   try {
     await SecureStore.deleteItemAsync(TOKEN_KEY);
+  } catch { /* ignore */ }
+  try {
+    await SecureStore.deleteItemAsync(REFRESH_KEY);
   } catch { /* ignore */ }
 }
 
@@ -166,6 +219,8 @@ export async function fetchWithTimeout(
   }
 }
 
+const _NO_REFRESH_PATHS = new Set(['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout']);
+
 export async function request<T>(
   method: string,
   path: string,
@@ -174,15 +229,33 @@ export async function request<T>(
 ): Promise<T> {
   const isGet = method === 'GET';
   try {
-    const token = await getToken();
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    let token = await getToken();
+    const send = (tok: string | null) => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (tok) headers['Authorization'] = `Bearer ${tok}`;
+      return fetchWithTimeout(`${BASE_URL}${path}`, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+    };
 
-    const res = await fetchWithTimeout(`${BASE_URL}${path}`, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+    let res = await send(token);
+    // Access tokens are short-lived: refresh once and retry.
+    if (res.status === 401 && token && !_NO_REFRESH_PATHS.has(path)) {
+      let refreshed = false;
+      try {
+        refreshed = await refreshSession();
+      } catch (e) {
+        // Offline during refresh: keep the session (cached reads still work).
+        if (e instanceof NetworkError) throw e;
+        refreshed = false;
+      }
+      if (refreshed) {
+        token = await getToken();
+        res = await send(token);
+      }
+    }
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
@@ -261,6 +334,8 @@ function formatFastApiDetail(detail: unknown): string {
 export interface TokenResponse {
   access_token: string;
   token_type: string;
+  refresh_token?: string;
+  expires_in?: number;
 }
 
 export async function register(body: Record<string, unknown>): Promise<TokenResponse> {
@@ -269,6 +344,26 @@ export async function register(body: Record<string, unknown>): Promise<TokenResp
 
 export async function login(email: string, password: string): Promise<TokenResponse> {
   return request<TokenResponse>('POST', '/auth/login', { email, password });
+}
+
+/** Revoke this device's session on the server. Best effort; never throws. */
+export async function logoutRemote(): Promise<void> {
+  const token = await getToken();
+  if (!token) return;
+  try {
+    await fetchWithTimeout(`${BASE_URL}/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }, 8_000);
+  } catch { /* offline: the session still ends when it expires */ }
+}
+
+/** Change the password; the server signs out every other device. 403 = wrong current password. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return request<void>('POST', '/auth/password', {
+    current_password: currentPassword,
+    new_password: newPassword,
+  }, { signOutOn401: false });
 }
 
 export interface Me {

@@ -10,14 +10,26 @@ from sqlalchemy.orm import Session
 import legal_versions
 from consent import export_user, missing_required, record_consent, write_deletion_receipt
 from database import get_db
-from models import ConsentRecord, LimitConfirmation, User
+from models import AuthSession, ConsentRecord, LimitConfirmation, User
 from rate_limit import check_failures, clear_failures, enforce_ip, note_failure
 from regions import normalize_country, public_profile, unavailable_message
-from schemas import DeleteAccountRequest, LoginRequest, PreferencesIn, RegisterRequest, TokenResponse
+from schemas import (
+    ChangePasswordRequest,
+    DeleteAccountRequest,
+    LoginRequest,
+    PreferencesIn,
+    RefreshRequest,
+    RegisterRequest,
+    TokenResponse,
+)
 from security import (
-    create_access_token,
+    get_current_session,
     get_current_user,
     hash_password,
+    refresh_session,
+    revoke,
+    revoke_all,
+    start_session,
     verify_password,
 )
 from seed import seed_defaults
@@ -98,9 +110,9 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
             locale=body.locale,
         )
     seed_defaults(db, user.id, commit=False)
+    tokens = start_session(db, user)
     db.commit()
-    db.refresh(user)
-    return TokenResponse(access_token=create_access_token(user.id))
+    return TokenResponse(**tokens)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -114,7 +126,43 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -
         note_failure("login", email)
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos.")
     clear_failures("login", email)
-    return TokenResponse(access_token=create_access_token(user.id))
+    tokens = start_session(db, user)
+    db.commit()
+    return TokenResponse(**tokens)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh(body: RefreshRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+    enforce_ip(request, "refresh", limit=120)
+    tokens = refresh_session(db, body.refresh_token)
+    db.commit()
+    return TokenResponse(**tokens)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(session: AuthSession = Depends(get_current_session), db: Session = Depends(get_db)) -> None:
+    """End this device's session. Its access and refresh tokens stop working now."""
+    revoke(db, session, "logout")
+    db.commit()
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    body: ChangePasswordRequest,
+    session: AuthSession = Depends(get_current_session),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Change the password and sign out every other device."""
+    check_failures("confirm-password", str(user.id), limit=5)
+    if not verify_password(body.current_password, user.password_hash):
+        note_failure("confirm-password", str(user.id))
+        raise HTTPException(status_code=403, detail="Contraseña incorrecta.")
+    clear_failures("confirm-password", str(user.id))
+    user.password_hash = hash_password(body.new_password)
+    db.add(user)
+    revoke_all(db, user.id, "password_change", keep=session.id)
+    db.commit()
 
 
 @router.get("/me")

@@ -65,6 +65,7 @@ class User(Base):
     metric_limits: Mapped[list["MetricLimit"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     limit_confirmations: Mapped[list["LimitConfirmation"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     privacy_requests: Mapped[list["PrivacyRequest"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    sessions: Mapped[list["AuthSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class Medication(Base):
@@ -323,6 +324,28 @@ class PrivacyRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     user: Mapped["User"] = relationship(back_populates="privacy_requests")
+
+
+class AuthSession(Base):
+    """One signed-in device. Access tokens carry its id; revoking it ends them.
+
+    Only a SHA-256 of the refresh token is stored. ``prev_refresh_hash`` keeps
+    the previous one so a replayed (stolen) refresh token revokes the session.
+    """
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    refresh_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    prev_refresh_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    rotated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoke_reason: Mapped[str] = mapped_column(String(24), default="")
+
+    user: Mapped["User"] = relationship(back_populates="sessions")
 
 
 class DeletionReceipt(Base):
