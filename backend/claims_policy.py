@@ -50,6 +50,9 @@ SCAN_PATHS = [
     _REPO / "legal",
     _REPO / "docs" / "store",
     _REPO / "backend" / "ai_service.py",
+    _REPO / "web" / "index.html",
+    _REPO / "web" / "main.js",
+    _REPO / "marketing",
 ]
 
 

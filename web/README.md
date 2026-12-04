@@ -1,5 +1,23 @@
 # coazon-web
 
-Vercel project (MasdasAI team) for https://coazon.app. It holds no pages: `/legal/*` is rewritten to the Railway API, which serves `backend/legal/*.html` (rendered from `legal/` by `backend/legal_render.py`). `/` redirects to `/legal/`. www.coazon.app redirects to the apex.
+Marketing site for https://coazon.app. Vercel project `coazon-web`, team MasdasAI. Root directory is this folder.
 
-Change legal text in `legal/`, render, redeploy Railway. Redeploy this project only if `vercel.json` changes: `cd web && vercel deploy --prod --scope masdasai`.
+## Legal pages
+
+`/legal/*` is rewritten to the Railway API. The files there are the output of `python backend/legal_render.py` (`legal/*.html` templates plus `legal/operator.json` → `backend/legal/*.html`). The site does not keep a second copy. Change the templates, render, and redeploy the API. Redeploy this project when `web/` changes.
+
+Do not run `vercel deploy --prod` unless Diego asks. Preview:
+
+```bash
+cd web && vercel deploy --scope masdasai
+```
+
+The App Store link and `apple-itunes-app` use app id `000000000` until the real id exists.
+
+## Local
+
+```bash
+cd web && python3 -m http.server 8899
+```
+
+`/legal/*` only resolves on Vercel, because the rewrite is not in the local static server.
