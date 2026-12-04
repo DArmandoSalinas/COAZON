@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Pill, Screen, SectionHeader } from '@/components/ui';
@@ -44,6 +44,19 @@ export default function Studies() {
   const [apptLoc, setApptLoc] = useState('');
   const [apptDate, setApptDate] = useState(localISODate());
   const [saving, setSaving] = useState(false);
+
+  const confirmRemove = (name: string, remove: () => Promise<unknown>) => {
+    Alert.alert(t('studies.deleteTitle', { name }), t('studies.deleteBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => {
+          remove().then(load).catch(() => Alert.alert(t('studies.deleteError')));
+        },
+      },
+    ]);
+  };
 
   const load = useCallback(() => {
     getStudies().then(setStudies).catch(() => {});
@@ -107,7 +120,7 @@ export default function Studies() {
     <Screen title={t('studies.title')} onBack={() => router.back()}>
       <SectionHeader title={t('studies.studiesSection')} />
       <Card style={styles.addCard}>
-        <TextInput style={styles.input} value={studyName} onChangeText={setStudyName} placeholder={t('studies.studyName')} placeholderTextColor={Colors.textTertiary} />
+        <TextInput accessibilityLabel={t('studies.studyName')} style={styles.input} value={studyName} onChangeText={setStudyName} placeholder={t('studies.studyName')} placeholderTextColor={Colors.textTertiary} />
         <Button label={t('studies.addStudy')} icon="add" variant="secondary" onPress={addStudy} />
       </Card>
       {studies.length === 0 ? (
@@ -118,11 +131,11 @@ export default function Studies() {
             <Card key={s.id} style={styles.row}>
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle}>{s.name}</Text>
-                <Pressable onPress={() => cycleStatus(s)} style={styles.statusPress}>
+                <Pressable accessibilityRole="button" onPress={() => cycleStatus(s)} style={styles.statusPress}>
                   <Pill label={statusLabel(s.status)} tone={statusTone(s.status)} />
                 </Pressable>
               </View>
-              <Pressable onPress={() => { deleteStudy(s.id).then(load); }} hitSlop={8}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${t('common.delete')}: ${s.name}`} onPress={() => confirmRemove(s.name, () => deleteStudy(s.id))} hitSlop={12} style={styles.trash}>
                 <Ionicons name="trash-outline" size={20} color={Colors.textTertiary} />
               </Pressable>
             </Card>
@@ -132,8 +145,8 @@ export default function Studies() {
 
       <SectionHeader title={t('studies.appointmentsSection')} />
       <Card style={styles.addCard}>
-        <TextInput style={styles.input} value={apptTitle} onChangeText={setApptTitle} placeholder={t('studies.apptTitle')} placeholderTextColor={Colors.textTertiary} />
-        <TextInput style={styles.input} value={apptLoc} onChangeText={setApptLoc} placeholder={t('studies.apptLocation')} placeholderTextColor={Colors.textTertiary} />
+        <TextInput accessibilityLabel={t('studies.apptTitle')} style={styles.input} value={apptTitle} onChangeText={setApptTitle} placeholder={t('studies.apptTitle')} placeholderTextColor={Colors.textTertiary} />
+        <TextInput accessibilityLabel={t('studies.apptLocation')} style={styles.input} value={apptLoc} onChangeText={setApptLoc} placeholder={t('studies.apptLocation')} placeholderTextColor={Colors.textTertiary} />
         <DateField value={apptDate} onChange={setApptDate} />
         <View style={styles.apptActions}>
           <Button
@@ -160,7 +173,7 @@ export default function Studies() {
                 <Text style={styles.rowSub}>{formatDate(a.scheduled_at, lang, { day: 'numeric', month: 'short', year: 'numeric' })}{a.location ? ` · ${a.location}` : ''}</Text>
                 <Text style={styles.editHint}>{t('common.edit')}</Text>
               </Pressable>
-              <Pressable onPress={() => { deleteAppointment(a.id).then(load); }} hitSlop={8}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${t('common.delete')}: ${a.title || t('studies.apptTitle')}`} onPress={() => confirmRemove(a.title || t('studies.apptTitle'), () => deleteAppointment(a.id))} hitSlop={12} style={styles.trash}>
                 <Ionicons name="trash-outline" size={20} color={Colors.textTertiary} />
               </Pressable>
             </Card>
@@ -172,6 +185,7 @@ export default function Studies() {
 }
 
 const styles = StyleSheet.create({
+  trash: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   addCard: { gap: Spacing.sm, marginBottom: Spacing.md },
   input: {
     ...Typography.body, backgroundColor: Colors.surfaceSunken, borderRadius: Radius.md,

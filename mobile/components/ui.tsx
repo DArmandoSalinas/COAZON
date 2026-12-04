@@ -196,7 +196,30 @@ export function Pill({ label, tone = 'neutral' }: { label: string; tone?: 'neutr
   );
 }
 
+/** Shown when a list could not load, so an empty list never looks like "no data". */
+export function LoadErrorBanner({ onRetry }: { onRetry: () => void }) {
+  const { t } = useLang();
+  return (
+    <Pressable
+      onPress={() => { tapLight(); onRetry(); }}
+      style={styles.loadError}
+      accessibilityRole="button"
+      accessibilityHint={t('common.retry')}
+    >
+      <Ionicons name="cloud-offline-outline" size={20} color={Colors.warning} />
+      <Text style={styles.loadErrorText}>{t('common.loadError')}</Text>
+      <Ionicons name="refresh" size={18} color={Colors.warning} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  loadError: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
+    backgroundColor: Colors.warningSoft, borderRadius: Radius.md,
+    padding: Spacing.md, marginBottom: Spacing.md,
+  },
+  loadErrorText: { ...Typography.footnote, color: Colors.text, flex: 1 },
   screen: { flex: 1, backgroundColor: Colors.background },
   scrollContent: { padding: Spacing.lg, paddingBottom: Spacing.xxl },
   flexContent: { flex: 1, padding: Spacing.lg },

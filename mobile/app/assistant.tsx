@@ -64,7 +64,7 @@ export default function Assistant() {
         </ScrollView>
 
         <View style={styles.inputRow}>
-          <TextInput
+          <TextInput accessibilityLabel={t('assistant.placeholder')}
             style={styles.input}
             value={question}
             onChangeText={setQuestion}

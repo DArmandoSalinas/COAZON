@@ -125,7 +125,7 @@ export default function ProfileScreen() {
             {sexes.map((s) => {
               const active = sex === s.key;
               return (
-                <Pressable
+                <Pressable accessibilityState={{ selected: !!(active) }} accessibilityRole="button"
                   key={s.key}
                   onPress={() => { tapLight(); setSex(s.key); }}
                   style={[styles.chip, active && styles.chipActive]}
@@ -206,7 +206,7 @@ export default function ProfileScreen() {
             {smokeOptions.map((s) => {
               const active = smoking === s.key;
               return (
-                <Pressable
+                <Pressable accessibilityState={{ selected: !!(active) }} accessibilityRole="button"
                   key={s.key || 'skip'}
                   onPress={() => { tapLight(); setSmoking(s.key); }}
                   style={[styles.chip, active && styles.chipActive]}

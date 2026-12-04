@@ -248,7 +248,7 @@ export default function MetricForm() {
             <Text style={styles.nlHint}>{t('metricForm.nlHint')}</Text>
           </View>
           <View style={styles.nlRow}>
-            <TextInput
+            <TextInput accessibilityLabel={t('metricForm.nlPlaceholder')}
               style={styles.nlInput}
               value={nlText}
               onChangeText={setNlText}

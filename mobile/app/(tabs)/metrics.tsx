@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, EmptyState, Pill, Screen, SectionHeader } from '@/components/ui';
+import { Button, Card, EmptyState, LoadErrorBanner, Pill, Screen, SectionHeader } from '@/components/ui';
 import { DisclaimerFooter } from '@/components/DisclaimerFooter';
 import { LineChart, type LineSeries } from '@/components/charts';
 import { useLang } from '@/i18n';
@@ -38,6 +38,7 @@ export default function Metrics() {
   const [limits, setLimits] = useState<MetricLimitRow[]>([]);
   const [limitsConfirmed, setLimitsConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
 
   const load = useCallback((key: MetricKey, d: number) => {
@@ -50,8 +51,8 @@ export default function Metrics() {
       })
       .catch(() => {});
     getMetricEntries(key, d)
-      .then((fresh) => { landed = true; setEntries(fresh); })
-      .catch(() => { if (!landed && !primed) setEntries([]); })
+      .then((fresh) => { landed = true; setEntries(fresh); setLoadError(false); })
+      .catch(() => { setLoadError(true); if (!landed && !primed) setEntries([]); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -209,8 +210,9 @@ export default function Metrics() {
           </View>
         }
       />
+      {loadError ? <LoadErrorBanner onRetry={() => load(metric, days)} /> : null}
       <Card>
-        {entries.length === 0 && !loading ? (
+        {entries.length === 0 && !loading && !loadError ? (
           <View style={styles.emptyWrap}>
             <EmptyState icon="pulse-outline" message={t('metrics.empty')} />
             <Button

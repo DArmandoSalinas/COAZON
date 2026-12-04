@@ -39,7 +39,7 @@ export default function Emergency() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel={t('common.done')}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} accessibilityLabel={t('common.done')}>
           <Ionicons name="close" size={26} color={Colors.textSecondary} />
         </Pressable>
       </View>
@@ -53,7 +53,7 @@ export default function Emergency() {
           <Text style={styles.subtitle}>{t('emergency.subtitle')}</Text>
         </View>
 
-        <Pressable onPress={call} style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}>
+        <Pressable accessibilityRole="button" onPress={call} style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}>
           <Ionicons name="call" size={22} color={Colors.textOnPrimary} />
           <Text style={styles.callText}>
             {emergencyNumber ? t('launch.emergencyCall', { number: emergencyNumber }) : t('emergency.callButton')}
@@ -63,7 +63,7 @@ export default function Emergency() {
         {contacts.length > 0 ? (
           <View style={styles.contacts}>
             {contacts.map((c) => (
-              <Pressable key={c.id} onPress={() => callContact(c.phone)} style={({ pressed }) => [styles.contactBtn, pressed && styles.pressed]}>
+              <Pressable accessibilityRole="button" key={c.id} onPress={() => callContact(c.phone)} style={({ pressed }) => [styles.contactBtn, pressed && styles.pressed]}>
                 <Ionicons name="call-outline" size={18} color={Colors.primary} />
                 <Text style={styles.contactText}>{c.name}{c.relationship_label ? ` · ${c.relationship_label}` : ''}</Text>
               </Pressable>

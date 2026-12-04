@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, EmptyState, Pill, Screen } from '@/components/ui';
+import { Button, Card, EmptyState, LoadErrorBanner, Pill, Screen } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { apiPaths, getMedications, readCachedGet, type Medication } from '@/services/api';
 import { localISODate } from '@/services/dates';
@@ -53,13 +53,14 @@ export default function Medications() {
   const [meds, setMeds] = useState<Medication[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const networkLanded = useRef(false);
 
   const load = useCallback(() => {
     getMedications(true)
-      .then((m) => { networkLanded.current = true; setMeds(m); })
-      .catch(() => {})
+      .then((m) => { networkLanded.current = true; setMeds(m); setLoadError(false); })
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
 
@@ -132,8 +133,10 @@ export default function Medications() {
         <Button label={t('meds.addMedication')} icon="add" variant="secondary" onPress={() => router.push('/medication-form')} />
       </View>
 
+      {loadError ? <LoadErrorBanner onRetry={load} /> : null}
+
       <View style={styles.list}>
-        {active.length === 0 && !loading ? (
+        {active.length === 0 && !loading && !loadError ? (
           <Card><EmptyState icon="medical-outline" message={t('meds.empty')} /></Card>
         ) : (
           active.map(renderMed)

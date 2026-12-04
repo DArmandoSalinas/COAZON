@@ -112,7 +112,7 @@ export default function More() {
           {langOptions.map((opt) => {
             const active = choice === opt;
             return (
-              <Pressable
+              <Pressable accessibilityState={{ selected: !!(active) }}
                 key={opt}
                 onPress={() => { tapLight(); void setChoice(opt); }}
                 style={[styles.langChip, active && styles.langChipActive]}

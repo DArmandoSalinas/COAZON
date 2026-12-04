@@ -58,7 +58,7 @@ export default function NotificationsSettings() {
             <Text style={styles.label}>{t('notif.measureReminders')}</Text>
             <Text style={styles.desc}>{t('notif.measureDesc')}</Text>
           </View>
-          <Switch
+          <Switch accessibilityLabel={t('notif.measureReminders')}
             value={prefs.enabled}
             onValueChange={(v) => setPrefs((p) => ({ ...p, enabled: v }))}
             trackColor={{ true: Colors.primary, false: Colors.borderStrong }}
@@ -69,7 +69,7 @@ export default function NotificationsSettings() {
           <View style={styles.times}>
             <View style={styles.timeField}>
               <Text style={styles.timeLabel}>{t('notif.morningTime')}</Text>
-              <TextInput
+              <TextInput accessibilityLabel={t('notif.morningTime')}
                 style={styles.timeInput}
                 value={prefs.morning}
                 onChangeText={(v) => setPrefs((p) => ({ ...p, morning: v }))}
@@ -81,7 +81,7 @@ export default function NotificationsSettings() {
             </View>
             <View style={styles.timeField}>
               <Text style={styles.timeLabel}>{t('notif.eveningTime')}</Text>
-              <TextInput
+              <TextInput accessibilityLabel={t('notif.eveningTime')}
                 style={styles.timeInput}
                 value={prefs.evening}
                 onChangeText={(v) => setPrefs((p) => ({ ...p, evening: v }))}

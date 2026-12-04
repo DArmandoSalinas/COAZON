@@ -129,7 +129,7 @@ export default function Report() {
     <Screen title={t('report.title')}>
       <View style={styles.periods}>
         {PERIODS.map((d) => (
-          <Pressable key={d} onPress={() => changePeriod(d)} style={[styles.periodChip, days === d && styles.periodChipActive]}>
+          <Pressable accessibilityState={{ selected: !!(days === d) }} accessibilityRole="button" accessibilityLabel={t('report.periodLabel', { n: d })} key={d} onPress={() => changePeriod(d)} style={[styles.periodChip, days === d && styles.periodChipActive]}>
             <Text style={[styles.periodText, days === d && styles.periodTextActive]}>{d}d</Text>
           </Pressable>
         ))}
@@ -358,6 +358,23 @@ function buildDiaryText(d: ReportSummary, diary: MetricEntry[], lang: string): s
   return lines.join('\n');
 }
 
+/** Escape text placed into the printable HTML (names, notes, AI text). */
+function esc(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sexLabel(code: string, t: (key: string) => string): string {
+  if (code === 'M') return t('onboarding.male');
+  if (code === 'F') return t('onboarding.female');
+  if (code === 'O') return t('onboarding.other');
+  return code;
+}
+
 function buildHtml(
   d: ReportSummary,
   aiText: string,
@@ -368,15 +385,15 @@ function buildHtml(
   const es = lang === 'es';
   const rows = (title: string, body: string) => `<h2>${title}</h2>${body}`;
   const metricsHtml = d.metrics.map((m) =>
-    `<tr><td>${m.label}</td><td>${formatVal(m.latest, m.latest_secondary)} ${m.unit}</td><td>${formatVal(m.avg, m.avg_secondary)}</td><td>${m.min ?? '—'}–${m.max ?? '—'}</td><td>${m.count}</td></tr>`
+    `<tr><td>${esc(m.label)}</td><td>${formatVal(m.latest, m.latest_secondary)} ${esc(m.unit)}</td><td>${formatVal(m.avg, m.avg_secondary)}</td><td>${m.min ?? '—'}–${m.max ?? '—'}</td><td>${m.count}</td></tr>`
   ).join('');
   const medsHtml = d.medications.map((m) =>
-    `<li><strong>${m.name}</strong> — ${[m.dose, m.schedule].filter(Boolean).join(' · ')}</li>`
+    `<li><strong>${esc(m.name)}</strong> — ${esc([m.dose, m.schedule].filter(Boolean).join(' · '))}</li>`
   ).join('');
   const statusEs: Record<string, string> = { requested: 'solicitado', scheduled: 'agendado', done: 'realizado' };
-  const studiesHtml = d.studies.map((s) => `<li>${s.name} — ${es ? (statusEs[s.status] ?? s.status) : s.status}</li>`).join('');
+  const studiesHtml = d.studies.map((s) => `<li>${esc(s.name)} — ${esc(es ? (statusEs[s.status] ?? s.status) : s.status)}</li>`).join('');
   const apptsHtml = (d.appointments ?? []).map((a) =>
-    `<li>${formatDate(a.scheduled_at, appLang(lang), { day: 'numeric', month: 'short', year: 'numeric' })} — ${a.title || '—'}${a.location ? ` (${a.location})` : ''}</li>`
+    `<li>${formatDate(a.scheduled_at, appLang(lang), { day: 'numeric', month: 'short', year: 'numeric' })} — ${esc(a.title || '—')}${a.location ? ` (${esc(a.location)})` : ''}</li>`
   ).join('');
   const adherenceDetail = [
     d.adherence.unrecorded ? `${d.adherence.unrecorded} ${es ? 'sin registrar' : 'not logged'}` : '',
@@ -405,12 +422,12 @@ function buildHtml(
   const age = ageFromBirth(p?.birth_date);
   const patientBits = [
     age != null ? `<li><strong>${es ? 'Edad' : 'Age'}:</strong> ${age}</li>` : '',
-    p?.sex ? `<li><strong>${es ? 'Sexo' : 'Sex'}:</strong> ${p.sex}</li>` : '',
+    p?.sex ? `<li><strong>${es ? 'Sexo' : 'Sex'}:</strong> ${esc(sexLabel(p.sex, t))}</li>` : '',
     p?.height_cm != null ? `<li><strong>${es ? 'Talla' : 'Height'}:</strong> ${p.height_cm} cm</li>` : '',
     p?.weight_kg != null ? `<li><strong>${es ? 'Peso' : 'Weight'}:</strong> ${p.weight_kg} kg</li>` : '',
-    p?.cardiologist_name ? `<li><strong>${es ? 'Cardiólogo' : 'Cardiologist'}:</strong> ${p.cardiologist_name}</li>` : '',
-    p?.conditions?.length ? `<li><strong>${es ? 'Condiciones' : 'Conditions'}:</strong> ${p.conditions.join(', ')}</li>` : '',
-    p?.allergies ? `<li><strong>${es ? 'Alergias' : 'Allergies'}:</strong> ${p.allergies}</li>` : '',
+    p?.cardiologist_name ? `<li><strong>${es ? 'Cardiólogo' : 'Cardiologist'}:</strong> ${esc(p.cardiologist_name)}</li>` : '',
+    p?.conditions?.length ? `<li><strong>${es ? 'Condiciones' : 'Conditions'}:</strong> ${esc(p.conditions.join(', '))}</li>` : '',
+    p?.allergies ? `<li><strong>${es ? 'Alergias' : 'Allergies'}:</strong> ${esc(p.allergies)}</li>` : '',
   ].filter(Boolean).join('');
 
   const diaryHtml = diary.map((e) => {
@@ -432,16 +449,16 @@ function buildHtml(
     .ai { background: #EEF1F4; border-radius: 8px; padding: 12px; font-size: 13px; }
   </style></head><body>
     <h1>COAZON</h1>
-    <div class="muted">${d.patient_name} · ${es ? 'Últimos' : 'Last'} ${d.period_days} ${es ? 'días' : 'days'} · ${formatDateTime(d.generated_at, appLang(lang))}</div>
+    <div class="muted">${esc(d.patient_name)} · ${es ? 'Últimos' : 'Last'} ${d.period_days} ${es ? 'días' : 'days'} · ${formatDateTime(d.generated_at, appLang(lang))}</div>
     ${adherence}
     ${patientBits ? rows(es ? 'Datos del paciente' : 'Patient details', `<ul>${patientBits}</ul>`) : ''}
-    ${aiText ? rows(es ? 'Resumen' : 'Summary', `<div class="ai">${aiText.replace(/\n/g, '<br/>')}</div>`) : ''}
+    ${aiText ? rows(es ? 'Resumen' : 'Summary', `<div class="ai">${esc(aiText).replace(/\n/g, '<br/>')}</div>`) : ''}
     ${d.metrics.length ? rows(es ? 'Mediciones' : 'Measurements', `<table><tr><th>${es ? 'Métrica' : 'Metric'}</th><th>${es ? 'Última' : 'Latest'}</th><th>${es ? 'Prom.' : 'Avg'}</th><th>${es ? 'Rango' : 'Range'}</th><th>n</th></tr>${metricsHtml}</table>`) : ''}
     ${diaryHtml ? rows(es ? 'Diario de presión' : 'Blood pressure diary', `<table><tr><th>${es ? 'Fecha' : 'Date'}</th><th>${es ? 'Momento' : 'When'}</th><th>SYS/DIA</th><th>${es ? 'Pulso' : 'Pulse'}</th></tr>${diaryHtml}</table>`) : ''}
     ${d.medications.length ? rows(es ? 'Medicamentos' : 'Medications', `<ul>${medsHtml}</ul>`) : ''}
     ${d.studies.length ? rows(es ? 'Estudios' : 'Studies', `<ul>${studiesHtml}</ul>`) : ''}
     ${apptsHtml ? rows(es ? 'Próximas citas' : 'Upcoming appointments', `<ul>${apptsHtml}</ul>`) : ''}
-    <div class="disclaimer">${d.disclaimer}</div>
+    <div class="disclaimer">${esc(d.disclaimer)}</div>
   </body></html>`;
 }
 

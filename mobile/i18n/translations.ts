@@ -159,6 +159,7 @@ export const es = {
     cardiologist: 'Cardiólogo',
     conditions: 'Condiciones',
     allergies: 'Alergias',
+    periodLabel: 'Últimos {n} días',
   },
   more: {
     title: 'Más',
@@ -406,6 +407,9 @@ export const es = {
     statusDone: 'Realizado',
     emptyStudies: 'No hay estudios registrados.',
     emptyAppointments: 'No hay citas próximas.',
+    deleteTitle: '¿Eliminar «{name}»?',
+    deleteBody: 'Esta acción no se puede deshacer.',
+    deleteError: 'No se pudo eliminar. Intenta de nuevo.',
   },
   contacts: {
     title: 'Contactos de emergencia',
@@ -701,6 +705,7 @@ export const en: typeof es = {
     cardiologist: 'Cardiologist',
     conditions: 'Conditions',
     allergies: 'Allergies',
+    periodLabel: 'Last {n} days',
   },
   more: {
     title: 'More',
@@ -947,6 +952,9 @@ export const en: typeof es = {
     statusDone: 'Done',
     emptyStudies: 'No studies yet.',
     emptyAppointments: 'No upcoming appointments.',
+    deleteTitle: 'Delete “{name}”?',
+    deleteBody: 'This cannot be undone.',
+    deleteError: 'Could not delete. Please try again.',
   },
   contacts: {
     title: 'Emergency contacts',

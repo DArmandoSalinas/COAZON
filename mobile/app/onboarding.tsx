@@ -191,7 +191,7 @@ export default function Onboarding() {
       {step === 0 ? (
         <>
           <Text style={styles.label}>{t('onboarding.fullName')}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t('onboarding.fullName')}
             style={styles.input}
             placeholder={t('onboarding.fullNamePlaceholder')}
             placeholderTextColor={Colors.textTertiary}
@@ -205,7 +205,7 @@ export default function Onboarding() {
             {sexes.map((s) => {
               const active = sex === s.key;
               return (
-                <Pressable
+                <Pressable accessibilityState={{ selected: !!(active) }} accessibilityRole="button"
                   key={s.key}
                   onPress={() => { tapLight(); setSex(s.key); }}
                   style={[styles.chip, active && styles.chipActive]}
@@ -232,7 +232,7 @@ export default function Onboarding() {
           <Text style={styles.hint}>{t('onboarding.bodyHint')}</Text>
 
           <Text style={styles.label}>{t('onboarding.height')}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t('onboarding.height')}
             style={styles.input}
             placeholder={t('onboarding.heightPlaceholder')}
             placeholderTextColor={Colors.textTertiary}
@@ -242,7 +242,7 @@ export default function Onboarding() {
           />
 
           <Text style={styles.label}>{t('onboarding.weight')}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t('onboarding.weight')}
             style={styles.input}
             placeholder={t('onboarding.weightPlaceholder')}
             placeholderTextColor={Colors.textTertiary}
@@ -261,7 +261,7 @@ export default function Onboarding() {
             {CONDITION_KEYS.map((key) => {
               const active = conditions.has(key);
               return (
-                <Pressable
+                <Pressable accessibilityState={{ selected: !!(active) }} accessibilityRole="button"
                   key={key}
                   onPress={() => toggleCondition(key)}
                   style={[styles.condChip, active && styles.condChipActive]}
@@ -275,7 +275,7 @@ export default function Onboarding() {
           </View>
 
           <Text style={styles.label}>{t('onboarding.otherCondition')}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t('onboarding.otherCondition')}
             style={styles.input}
             placeholder={t('onboarding.otherConditionPlaceholder')}
             placeholderTextColor={Colors.textTertiary}
@@ -284,7 +284,7 @@ export default function Onboarding() {
           />
 
           <Text style={styles.label}>{t('onboarding.allergies')}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t('onboarding.allergies')}
             style={styles.input}
             placeholder={t('onboarding.allergiesPlaceholder')}
             placeholderTextColor={Colors.textTertiary}
@@ -293,7 +293,7 @@ export default function Onboarding() {
           />
 
           <Text style={styles.label}>{t('onboarding.cardiologist')}</Text>
-          <TextInput
+          <TextInput accessibilityLabel={t('onboarding.cardiologist')}
             style={styles.input}
             placeholder={t('onboarding.cardiologistPlaceholder')}
             placeholderTextColor={Colors.textTertiary}
@@ -306,7 +306,7 @@ export default function Onboarding() {
             {smokeOptions.map((s) => {
               const active = smoking === s.key;
               return (
-                <Pressable
+                <Pressable accessibilityState={{ selected: !!(active) }} accessibilityRole="button"
                   key={s.label}
                   onPress={() => { tapLight(); setSmoking(s.key); }}
                   style={[styles.condChip, active && styles.condChipActive]}
@@ -340,7 +340,7 @@ export default function Onboarding() {
       </View>
 
       {step === 1 ? (
-        <Pressable onPress={() => { tapLight(); setStep(2); }} style={styles.skip}>
+        <Pressable accessibilityRole="button" onPress={() => { tapLight(); setStep(2); }} style={styles.skip}>
           <Text style={styles.skipText}>{t('onboarding.skipOptional')}</Text>
         </Pressable>
       ) : null}
