@@ -23,8 +23,8 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "COAZON uses the camera to scan prescriptions and register medications. / COAZON usa la cámara para escanear tu receta médica y registrar tus medicamentos.",
-        "NSPhotoLibraryUsageDescription": "COAZON accesses your photos to import a prescription. / COAZON accede a tus fotos para importar una receta médica.",
+        "NSCameraUsageDescription": "COAZON uses the camera to photograph a prescription. You review every field before saving. / COAZON usa la cámara para fotografiar una receta. Tú revisas cada dato antes de guardarlo.",
+        "NSPhotoLibraryUsageDescription": "COAZON only receives the photo you choose, to import a prescription. It does not see the rest of your library. / COAZON solo recibe la foto que tú eliges para importar una receta. No ve el resto de tus fotos.",
         "NSUserNotificationsUsageDescription": "COAZON sends reminders for medication doses and blood-pressure readings. / COAZON envía recordatorios de tomas y mediciones de presión."
       },
       "runtimeVersion": "1.0.0"
@@ -39,7 +39,16 @@
       "versionCode": 1,
       "runtimeVersion": {
         "policy": "appVersion"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -54,8 +63,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "COAZON accesses your photos to import a prescription. / COAZON accede a tus fotos para importar una receta médica.",
-          "cameraPermission": "COAZON uses the camera to scan prescriptions. / COAZON usa la cámara para escanear tu receta médica.",
+          "photosPermission": "COAZON only receives the photo you choose, to import a prescription. It does not see the rest of your library. / COAZON solo recibe la foto que tú eliges para importar una receta. No ve el resto de tus fotos.",
+          "cameraPermission": "COAZON uses the camera to photograph a prescription. You review every field before saving. / COAZON usa la cámara para fotografiar una receta. Tú revisas cada dato antes de guardarlo.",
           "microphonePermission": false
         }
       ],

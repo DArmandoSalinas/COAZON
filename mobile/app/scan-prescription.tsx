@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -134,7 +134,10 @@ export default function ScanPrescription() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
       setNotice(t('scan.cameraDenied'));
-      Alert.alert(t('common.permissionDeniedTitle'), t('common.cameraPermissionDenied'));
+      Alert.alert(t('common.permissionDeniedTitle'), t('common.cameraPermissionDenied'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.openSettings'), onPress: () => { Linking.openSettings().catch(() => {}); } },
+      ]);
       return;
     }
     const r = await ImagePicker.launchCameraAsync({ quality: 0.7 });
@@ -144,13 +147,15 @@ export default function ScanPrescription() {
 
   const pickImage = async () => {
     await gateThen(async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setNotice(t('common.photosPermissionDenied'));
-      Alert.alert(t('common.permissionDeniedTitle'), t('common.photosPermissionDenied'));
-      return;
-    }
-    const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] });
+    // The system photo picker (PHPicker on iOS, Photo Picker on Android) runs
+    // out of process and hands back only the photo the person picks, so no
+    // photo-library permission is requested.
+    const r = await ImagePicker.launchImageLibraryAsync({
+      quality: 0.7,
+      mediaTypes: ['images'],
+      allowsMultipleSelection: false,
+      exif: false,
+    });
     if (!r.canceled && r.assets[0]) handleImage(r.assets[0].uri);
     });
   };

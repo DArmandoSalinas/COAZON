@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "COAZON usa la cámara para fotografiar una receta y transcribir el texto. Tú revisas cada dato antes de guardarlo.",
-    "NSPhotoLibraryUsageDescription": "COAZON accede a tus fotos para importar una receta. La imagen no se guarda salvo que tú guardes los datos revisados.",
+    "NSPhotoLibraryUsageDescription": "COAZON solo recibe la foto que tú eliges para importar una receta. No ve el resto de tus fotos.",
     "NSUserNotificationsUsageDescription": "COAZON envía recordatorios de tomas y mediciones. El nombre del medicamento puede ocultarse en la pantalla de bloqueo."
   }
 }
