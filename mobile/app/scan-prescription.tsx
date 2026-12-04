@@ -90,6 +90,8 @@ export default function ScanPrescription() {
     setPhase('analyzing');
     setNotice('');
     try {
+      // Re-encoding to JPEG here drops the photo's EXIF (including GPS); the
+      // server strips metadata again before the image goes to the AI provider.
       const manipulated = await ImageManipulator.manipulateAsync(
         uri,
         [{ resize: { width: 1200 } }],

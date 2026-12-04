@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 import ai_service
+from image_meta import UnsupportedImage, strip_metadata
 from consent import has_current_grant, require_processing
 from database import get_db
 from models import User
@@ -25,6 +27,21 @@ from schemas import (
     SummaryResponse,
 )
 from security import get_current_user
+
+def strip_image_metadata_b64(image_base64: str) -> str:
+    """Drop EXIF/GPS/XMP from a base64 (or data-URL) image before it leaves for the AI provider."""
+    prefix = ""
+    payload = image_base64
+    if payload.startswith("data:"):
+        head, _, payload = payload.partition(",")
+        prefix = head + ","
+    raw = base64.b64decode(payload, validate=False)
+    clean, kind = strip_metadata(raw)
+    mime = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heif": "image/heic"}[kind]
+    if not prefix:
+        prefix = f"data:{mime};base64,"
+    return prefix + base64.b64encode(clean).decode("ascii")
+
 
 router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(require_processing)])
 log = logging.getLogger("coazon.ai")
@@ -60,7 +77,11 @@ def parse_prescription(
         return ParsePrescriptionResponse(medications=[], ai_available=False, notice=_NO_AI_NOTICE)
     enforce_ip(request, "ai-ocr", limit=30, window_seconds=3600)
     try:
-        raw = ai_service.parse_prescription(body.image_base64)
+        clean_image = strip_image_metadata_b64(body.image_base64)
+    except (UnsupportedImage, ValueError):
+        return ParsePrescriptionResponse(medications=[], ai_available=True, notice="No se pudo leer la imagen. Ingresa los datos manualmente.")
+    try:
+        raw = ai_service.parse_prescription(clean_image)
         meds = [ParsedMedication(**{k: v for k, v in m.items() if k in ParsedMedication.model_fields}) for m in raw]
         notice = (
             "Revisa y confirma cada medicamento antes de guardar. La lectura automática puede tener errores."
