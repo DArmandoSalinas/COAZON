@@ -22,8 +22,13 @@ const METRIC_LABEL: Record<string, string> = {
   glucose: 'metrics.glucose',
 };
 
+/** Server units are Spanish abbreviations; "lpm" is "bpm" in English. */
+function unitLabel(unit: string, lang: string): string {
+  return lang === 'en' && unit === 'lpm' ? 'bpm' : unit;
+}
+
 export default function Limits() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { refreshGate } = useAuth();
   const router = useRouter();
   const [rows, setRows] = useState<MetricLimitRow[]>([]);
@@ -70,7 +75,7 @@ export default function Limits() {
       <Text style={styles.hint}>{t('launch.limitsHint')}</Text>
       {rows.map((row) => (
         <Card key={row.metric_key} style={styles.card}>
-          <Text style={styles.key}>{labelFor(row.metric_key)} {row.unit ? `(${row.unit})` : ''}</Text>
+          <Text style={styles.key}>{labelFor(row.metric_key)} {row.unit ? `(${unitLabel(row.unit, lang)})` : ''}</Text>
           <View style={styles.pair}>
             <TextInput
               style={styles.input}

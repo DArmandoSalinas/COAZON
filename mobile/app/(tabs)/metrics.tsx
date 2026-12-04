@@ -203,6 +203,7 @@ export default function Metrics() {
                 style={[styles.rangeChip, days === d && styles.rangeChipActive]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: days === d }}
+                accessibilityLabel={t('report.periodLabel', { n: d })}
               >
                 <Text style={[styles.rangeText, days === d && styles.rangeTextActive]}>{d}d</Text>
               </Pressable>
