@@ -27,8 +27,8 @@ from tests.helpers import register_payload  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _fresh_db():
-    """Recreate all tables and reset rate-limit state before each test."""
-    rate_limit._hits.clear()
+    """Recreate all tables (including rate-limit tables) before each test."""
+    # Limit tables are dropped and recreated with every other table below.
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield

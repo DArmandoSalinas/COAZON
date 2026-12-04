@@ -11,7 +11,15 @@ import legal_versions
 from consent import export_user, missing_required, record_consent, write_deletion_receipt
 from database import get_db
 from models import AuthSession, ConsentRecord, LimitConfirmation, User
-from rate_limit import check_failures, clear_failures, enforce_ip, note_failure
+from rate_limit import (
+    check_failures,
+    check_login_backoff,
+    clear_failures,
+    clear_login_failures,
+    enforce_ip,
+    note_failure,
+    note_login_failure,
+)
 from regions import normalize_country, public_profile, unavailable_message
 from schemas import (
     ChangePasswordRequest,
@@ -119,13 +127,14 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
     enforce_ip(request, "login", limit=40)
     email = body.email.lower().strip()
-    # Per-account cap on failed attempts, whatever IP they come from.
-    check_failures("login", email, limit=10)
+    # Backoff on failed sign-ins for this account from this IP only, so a
+    # stranger cannot lock the owner out from another network.
+    check_login_backoff("login", email, request)
     user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(body.password, user.password_hash):
-        note_failure("login", email)
+        note_login_failure("login", email, request)
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos.")
-    clear_failures("login", email)
+    clear_login_failures("login", email, request)
     tokens = start_session(db, user)
     db.commit()
     return TokenResponse(**tokens)

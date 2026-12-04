@@ -68,12 +68,56 @@ def test_overlong_login_password_is_a_clean_401(client):
     assert res.status_code == 401
 
 
-def test_login_failures_are_capped_per_account(client):
+def test_login_backoff_is_per_account_and_ip(client):
     client.post("/auth/register", json=register_payload("lock@b.com", "latido-seguro-7"))
-    for _ in range(10):
-        assert client.post("/auth/login", json={"email": "lock@b.com", "password": "wrong-pass"}).status_code == 401
-    blocked = client.post("/auth/login", json={"email": "lock@b.com", "password": "latido-seguro-7"})
+    attacker = {"X-Forwarded-For": "203.0.113.9"}
+    for _ in range(5):
+        assert client.post("/auth/login", json={"email": "lock@b.com", "password": "wrong-pass"}, headers=attacker).status_code == 401
+    blocked = client.post("/auth/login", json={"email": "lock@b.com", "password": "latido-seguro-7"}, headers=attacker)
     assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) > 0
+    # The owner, on another network, can still sign in.
+    owner = client.post("/auth/login", json={"email": "lock@b.com", "password": "latido-seguro-7"},
+                        headers={"X-Forwarded-For": "198.51.100.4"})
+    assert owner.status_code == 200
+
+
+def test_login_backoff_grows_and_expires(client):
+    import time as _time
+
+    from database import SessionLocal
+    from rate_limit import LoginGuard
+
+    client.post("/auth/register", json=register_payload("grow@b.com", "latido-seguro-7"))
+    for _ in range(5):
+        client.post("/auth/login", json={"email": "grow@b.com", "password": "wrong-pass"})
+    waits = []
+    for _ in range(3):
+        # End the current backoff so the next wrong password is counted.
+        with SessionLocal() as db:
+            row = db.query(LoginGuard).one()
+            row.blocked_until = _time.time() - 1
+            db.commit()
+        r = client.post("/auth/login", json={"email": "grow@b.com", "password": "wrong-pass"})
+        assert r.status_code == 401
+        with SessionLocal() as db:
+            row = db.query(LoginGuard).one()
+            waits.append(round(row.blocked_until - _time.time()))
+    assert waits == sorted(waits) and waits[0] < waits[-1], waits
+
+
+def test_rate_limit_counters_are_shared_through_the_database(client):
+    """Counters live in tables, so separate API instances count together."""
+    from database import SessionLocal
+    from models import User  # noqa: F401
+    from rate_limit import RateLimitHit
+
+    for _ in range(3):
+        client.post("/auth/login", json={"email": "nobody@b.com", "password": "wrong-pass"})
+    with SessionLocal() as db:
+        assert db.query(RateLimitHit).filter(RateLimitHit.bucket.like("ip:login:%")).count() == 3
+        buckets = [b for (b,) in db.query(RateLimitHit.bucket).all()]
+    assert not any("nobody" in b for b in buckets)
 
 
 def test_password_confirmation_failures_are_capped(auth_client):

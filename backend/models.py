@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     event,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -346,6 +347,32 @@ class AuthSession(Base):
     revoke_reason: Mapped[str] = mapped_column(String(24), default="")
 
     user: Mapped["User"] = relationship(back_populates="sessions")
+
+
+class RateLimitHit(Base):
+    """One counted request or failed attempt. Keys are SHA-256 hashes (no raw email or IP stored)."""
+
+    __tablename__ = "rate_limit_hits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bucket: Mapped[str] = mapped_column(String(64), index=True)
+    at: Mapped[float] = mapped_column(Float, index=True)  # epoch seconds
+
+
+class LoginGuard(Base):
+    """Failed sign-ins for one account from one IP, with its backoff."""
+
+    __tablename__ = "login_guards"
+    __table_args__ = (UniqueConstraint("scope", "subject_hash", "ip_hash", name="uq_login_guard"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scope: Mapped[str] = mapped_column(String(32))
+    subject_hash: Mapped[str] = mapped_column(String(64))
+    ip_hash: Mapped[str] = mapped_column(String(64))
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    window_started_at: Mapped[float] = mapped_column(Float, default=0.0)
+    blocked_until: Mapped[float] = mapped_column(Float, default=0.0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class DeletionReceipt(Base):
