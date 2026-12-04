@@ -4,6 +4,7 @@ import {
   IOS_NOTIFICATION_BUDGET,
   parseTime,
   planDoseReminders,
+  reminderContent,
   selectWithinBudget,
   todaysSlots,
   treatmentStatus,
@@ -127,5 +128,23 @@ describe('reminder budget', () => {
     expect(planned.filter((p) => p.priority === 0)).toHaveLength(1);
     expect(planned[0].data?.medication_id).toBe(1);
     expect(planned[0].categoryId).toBe('coazon-dose');
+  });
+});
+
+describe('reminderContent', () => {
+  it('omits categoryIdentifier and data when absent (iOS rejects nil)', () => {
+    const c = reminderContent({ id: 'm', priority: 1, whenMs: 0, title: 'T', body: 'B' });
+    expect(c).toEqual({ title: 'T', body: 'B', sound: true });
+    expect('categoryIdentifier' in c).toBe(false);
+    expect('data' in c).toBe(false);
+  });
+
+  it('keeps categoryIdentifier and data when present', () => {
+    const c = reminderContent({
+      id: 'd', priority: 0, whenMs: 0, title: 'T', body: 'B',
+      categoryId: 'dose', data: { type: 'dose' },
+    });
+    expect(c.categoryIdentifier).toBe('dose');
+    expect(c.data).toEqual({ type: 'dose' });
   });
 });

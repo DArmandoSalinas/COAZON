@@ -154,6 +154,28 @@ export interface PlannedReminder {
 }
 
 /**
+ * Notification content for a planned reminder. Optional fields are omitted
+ * rather than sent as undefined: on iOS expo-notifications rejects a nil
+ * categoryIdentifier ("Cannot cast 'nil'"), which silently dropped every
+ * measurement and end-of-treatment reminder.
+ */
+export function reminderContent(item: PlannedReminder): {
+  title: string;
+  body: string;
+  sound: boolean;
+  categoryIdentifier?: string;
+  data?: Record<string, string | number>;
+} {
+  return {
+    title: item.title,
+    body: item.body,
+    sound: true,
+    ...(item.categoryId ? { categoryIdentifier: item.categoryId } : {}),
+    ...(item.data ? { data: item.data } : {}),
+  };
+}
+
+/**
  * Keep the highest-priority reminders that fit in the budget.
  * Stable within a band by soonest-first, then id.
  */

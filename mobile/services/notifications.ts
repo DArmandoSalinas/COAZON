@@ -18,6 +18,7 @@ import { parseISODateLocal } from './dates';
 import {
   IOS_NOTIFICATION_BUDGET,
   planDoseReminders,
+  reminderContent,
   selectWithinBudget,
   type PlannedReminder,
   type ScheduleMed,
@@ -116,13 +117,7 @@ async function cancelAllCoazon(): Promise<void> {
 async function schedulePlanned(item: PlannedReminder): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     identifier: item.id,
-    content: {
-      title: item.title,
-      body: item.body,
-      sound: true,
-      categoryIdentifier: item.categoryId,
-      data: item.data,
-    },
+    content: reminderContent(item),
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: new Date(item.whenMs),
