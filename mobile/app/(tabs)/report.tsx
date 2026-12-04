@@ -48,13 +48,14 @@ export default function Report() {
 
   const load = useCallback((d: number) => {
     setLoadError(false);
-    getReportSummary(d)
+    getReportSummary(d, lang)
       .then(setData)
       .catch(() => { setData(null); setLoadError(true); });
     getMetricEntries('blood_pressure', d)
       .then(setBpDiary)
       .catch(() => setBpDiary([]));
-  }, []);
+    // Re-load when the app language changes so server labels follow it.
+  }, [lang]);
 
   useFocusEffect(useCallback(() => {
     load(days);

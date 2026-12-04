@@ -201,3 +201,36 @@ def test_ai_endpoints_degrade_without_key(patient):
 
     ask = patient.post("/ai/ask", json={"question": "¿para qué sirve el bisoprolol?"})
     assert ask.status_code == 200 and ask.json()["ai_available"] is False
+
+
+def _add_metric(auth_client, key, value):
+    from datetime import datetime, timezone
+
+    r = auth_client.post("/metrics/entries", json={
+        "metric_key": key, "value": value, "measured_at": datetime.now(timezone.utc).isoformat(),
+    })
+    assert r.status_code in (200, 201), r.text
+
+
+def test_report_metric_labels_follow_language(auth_client):
+    _add_metric(auth_client, "heart_rate", 72)
+    es = auth_client.get("/report/summary?days=30&lang=es").json()["metrics"]
+    en = auth_client.get("/report/summary?days=30&lang=en").json()["metrics"]
+    assert [(m["label"], m["unit"]) for m in es] == [("Frecuencia cardíaca", "lpm")]
+    assert [(m["label"], m["unit"]) for m in en] == [("Heart rate", "bpm")]
+    # Default: the account language saved from the app.
+    auth_client.put("/auth/preferences", json={"language": "en"})
+    auto = auth_client.get("/report/summary?days=30").json()
+    assert auto["metrics"][0]["label"] == "Heart rate"
+    assert auto["disclaimer"].startswith("COAZON does not diagnose")
+
+
+def test_report_schedule_text_in_english(auth_client):
+    r = auth_client.post("/medications", json={
+        "name": "Concor", "dose": "1.25 mg", "schedule_type": "every_x_hours", "interval_hours": 12,
+    })
+    assert r.status_code in (200, 201), r.text
+    en = auth_client.get("/report/summary?days=30&lang=en").json()["medications"]
+    es = auth_client.get("/report/summary?days=30&lang=es").json()["medications"]
+    assert en[0]["schedule"] == "every 12 hours"
+    assert es[0]["schedule"] == "cada 12 horas"

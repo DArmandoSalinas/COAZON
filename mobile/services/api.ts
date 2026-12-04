@@ -815,8 +815,9 @@ function reportClockQuery(days: number): string {
   return `days=${days}&local_date=${localISODate(now)}&local_hour=${now.getHours()}`;
 }
 
-export async function getReportSummary(days = 30): Promise<ReportSummary> {
-  return request<ReportSummary>('GET', `/report/summary?${reportClockQuery(days)}`);
+export async function getReportSummary(days = 30, lang?: 'es' | 'en'): Promise<ReportSummary> {
+  const langQuery = lang ? `&lang=${lang}` : '';
+  return request<ReportSummary>('GET', `/report/summary?${reportClockQuery(days)}${langQuery}`);
 }
 
 // --- AI (bounded) ------------------------------------------------------------
