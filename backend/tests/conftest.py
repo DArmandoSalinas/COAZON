@@ -12,7 +12,10 @@ import pytest
 _TMP_DB = Path(tempfile.gettempdir()) / "coazon_test.db"
 os.environ["COAZON_ENV"] = "development"
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough-1234567890"
-os.environ["DATABASE_URL"] = f"sqlite:///{_TMP_DB}"
+# Default: throwaway SQLite. Set COAZON_TEST_DATABASE_URL to a disposable
+# Postgres (e.g. docker) to run the same suite with Postgres type checks,
+# such as VARCHAR lengths that SQLite does not enforce.
+os.environ["DATABASE_URL"] = os.environ.get("COAZON_TEST_DATABASE_URL") or f"sqlite:///{_TMP_DB}"
 # Tests must never call OpenAI, even if the developer has a real key in
 # backend/.env (load_dotenv does not override pre-set env vars).
 os.environ["OPENAI_API_KEY"] = ""

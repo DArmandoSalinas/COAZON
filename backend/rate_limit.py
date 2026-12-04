@@ -37,6 +37,22 @@ def _h(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+BUCKET_MAX = 64  # rate_limit_hits.bucket is VARCHAR(64); Postgres rejects longer values
+
+
+def _bucket(kind: str, scope: str, value: str) -> str:
+    """``kind:scope:<sha256 prefix>``, always within the 64-character column.
+
+    The readable prefix stays for debugging; the hash is cut to fit. Even the
+    shortest cut keeps 128+ bits of SHA-256, plenty to keep buckets apart.
+    """
+    prefix = f"{kind}:{scope}:"
+    room = BUCKET_MAX - len(prefix)
+    if room < 32:
+        raise ValueError(f"rate-limit scope too long: {scope!r}")
+    return prefix + _h(value)[:room]
+
+
 def client_ip(request: Request) -> str:
     """Resolve the client IP, trusting a fixed number of proxy hops."""
     xff = request.headers.get("x-forwarded-for", "")
@@ -86,7 +102,7 @@ def _too_many() -> HTTPException:
 def enforce_ip(request: Request, scope: str, limit: int, window_seconds: float = 900) -> None:
     now = time.time()
     _evict_old(now)
-    bucket = f"ip:{scope}:{_h(client_ip(request))}"
+    bucket = _bucket("ip", scope, client_ip(request))
     if _count(bucket, now - window_seconds) >= limit:
         raise _too_many()
     _add(bucket, now)
@@ -156,7 +172,7 @@ def clear_login_failures(scope: str, subject: str, request: Request) -> None:
 # The caller is already signed in, so this is keyed on the account only.
 
 def check_failures(scope: str, key: str, limit: int, window_seconds: float = 900) -> None:
-    bucket = f"fail:{scope}:{_h(key)}"
+    bucket = _bucket("fail", scope, key)
     if _count(bucket, time.time() - window_seconds) >= limit:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -165,12 +181,12 @@ def check_failures(scope: str, key: str, limit: int, window_seconds: float = 900
 
 
 def note_failure(scope: str, key: str) -> None:
-    _add(f"fail:{scope}:{_h(key)}", time.time())
+    _add(_bucket("fail", scope, key), time.time())
 
 
 def clear_failures(scope: str, key: str) -> None:
     with SessionLocal() as db:
-        db.execute(delete(RateLimitHit).where(RateLimitHit.bucket == f"fail:{scope}:{_h(key)}"))
+        db.execute(delete(RateLimitHit).where(RateLimitHit.bucket == _bucket("fail", scope, key)))
         db.commit()
 
 

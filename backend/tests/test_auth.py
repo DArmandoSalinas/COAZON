@@ -120,6 +120,20 @@ def test_rate_limit_counters_are_shared_through_the_database(client):
     assert not any("nobody" in b for b in buckets)
 
 
+def test_rate_limit_buckets_fit_the_column(client):
+    """rate_limit_hits.bucket is VARCHAR(64): Postgres refuses longer keys with a 500."""
+    from database import SessionLocal
+    from rate_limit import BUCKET_MAX, RateLimitHit, _bucket
+
+    client.post("/auth/register", json={"email": "x"})
+    client.post("/auth/login", json={"email": "long-address-for-bucket@example.com", "password": "wrong-pass"})
+    with SessionLocal() as db:
+        buckets = [b for (b,) in db.query(RateLimitHit.bucket).all()]
+    assert buckets and all(len(b) <= BUCKET_MAX for b in buckets), buckets
+    for scope in ("register", "login", "refresh", "export", "ai-ocr", "ai-summary", "confirm-password"):
+        assert len(_bucket("fail", scope, "203.0.113.7")) <= BUCKET_MAX
+
+
 def test_password_confirmation_failures_are_capped(auth_client):
     for _ in range(5):
         r = auth_client.request("DELETE", "/auth/account", json={"password": "nope-nope"})
