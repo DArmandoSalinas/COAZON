@@ -55,7 +55,10 @@ export default function Today() {
   const [loadError, setLoadError] = useState(false);
 
   const dateLabel = useMemo(
-    () => formatDate(new Date(), lang, { weekday: 'long', day: 'numeric', month: 'long' }),
+    () => {
+      const s = formatDate(new Date(), lang, { weekday: 'long', day: 'numeric', month: 'long' });
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    },
     [lang],
   );
   const greeting = useMemo(() => {
@@ -438,7 +441,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceSunken, alignItems: 'center', justifyContent: 'center',
   },
   greeting: { ...Typography.largeTitle },
-  date: { ...Typography.callout, color: Colors.textSecondary, marginTop: 2, textTransform: 'capitalize' },
+  date: { ...Typography.callout, color: Colors.textSecondary, marginTop: 2 },
 
   errorBanner: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
