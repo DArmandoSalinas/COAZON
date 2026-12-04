@@ -22,6 +22,9 @@ CURRENT: dict[str, str] = {
     "consumer_health_policy": DOC_VERSION,
     "share_consent": DOC_VERSION,
     "medical_disclaimer": DOC_VERSION,
+    # Not a legal document: the sign-up / re-consent checkbox "I am N or older".
+    # Stored as its own record so the age confirmation is provable.
+    "age_confirmation": DOC_VERSION,
 }
 
 # Required at registration for every country. US adds consumer_health_policy.

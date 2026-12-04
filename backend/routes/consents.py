@@ -91,6 +91,18 @@ def act_on_consent(
         platform=body.platform,
         locale=user.locale or "es",
     )
+    if body.action == "granted" and body.age_confirmed and body.doc_type != "age_confirmation":
+        record_consent(
+            db,
+            user=user,
+            doc_type="age_confirmation",
+            action="granted",
+            request=request,
+            method="checkbox",
+            app_version=body.app_version,
+            platform=body.platform,
+            locale=user.locale or "es",
+        )
     db.add(user)
     db.commit()
     missing, revoked = missing_required(db, user)

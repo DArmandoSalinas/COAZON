@@ -117,6 +117,17 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
             platform=body.platform,
             locale=body.locale,
         )
+    record_consent(
+        db,
+        user=user,
+        doc_type="age_confirmation",
+        action="granted",
+        request=request,
+        method="checkbox",
+        app_version=body.app_version,
+        platform=body.platform,
+        locale=body.locale,
+    )
     seed_defaults(db, user.id, commit=False)
     tokens = start_session(db, user)
     db.commit()

@@ -549,6 +549,7 @@ export const es = {
     version: 'versión {version}',
     empty: 'Aún no hay registros.',
     loadError: 'No se pudo cargar el historial. Inténtalo más tarde.',
+    doc_age_confirmation: 'Confirmación de edad',
   },
   password: {
     title: 'Cambiar contraseña',
@@ -1105,6 +1106,7 @@ export const en: typeof es = {
     version: 'version {version}',
     empty: 'No records yet.',
     loadError: 'Could not load the history. Try again later.',
+    doc_age_confirmation: 'Age confirmation',
   },
   password: {
     title: 'Change password',

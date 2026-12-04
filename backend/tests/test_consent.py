@@ -144,3 +144,24 @@ def test_reconsent_rejects_unconfirmed_age(auth_client):
     assert ok.status_code == 200, ok.text
     latest = auth_client.get("/consents").json()["latest"]["health_data_consent"]
     assert latest["method"] == "checkbox+password_auth+age_confirmed"
+
+
+def _doc_types(auth_client):
+    res = auth_client.get("/consents")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    rows = body["history"] if isinstance(body, dict) and "history" in body else body
+    return [r["doc_type"] for r in rows]
+
+
+def test_signup_age_confirmation_is_its_own_record(auth_client):
+    docs = _doc_types(auth_client)
+    assert docs.count("age_confirmation") == 1, docs
+
+
+def test_reconsent_age_confirmation_is_its_own_record(auth_client):
+    r = auth_client.post("/consents", json={
+        "doc_type": "health_data_consent", "action": "granted", "password": "corazon123", "age_confirmed": True,
+    })
+    assert r.status_code == 200, r.text
+    assert _doc_types(auth_client).count("age_confirmation") == 2
