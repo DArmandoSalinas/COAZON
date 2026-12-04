@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -39,6 +40,12 @@ class User(Base):
     birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     sex: Mapped[str] = mapped_column(String(16), default="")
     language: Mapped[str] = mapped_column(String(8), default="es")
+    # Explicit country from sign-up (ISO-2). Not inferred from IP.
+    country: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    locale: Mapped[str] = mapped_column(String(8), default="es")
+    disclaimer_acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Lock-screen privacy: omit medication names from notifications by default.
+    hide_med_names: Mapped[bool] = mapped_column(Boolean, default=True)
     # Baseline body + patient-reported history (never a diagnosis — what the
     # patient already knows / was told by their doctor).
     height_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -54,6 +61,10 @@ class User(Base):
     studies: Mapped[list["Study"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     appointments: Mapped[list["Appointment"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     emergency_contacts: Mapped[list["EmergencyContact"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    consents: Mapped[list["ConsentRecord"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    metric_limits: Mapped[list["MetricLimit"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    limit_confirmations: Mapped[list["LimitConfirmation"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    privacy_requests: Mapped[list["PrivacyRequest"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class Medication(Base):
@@ -236,3 +247,106 @@ class EmergencyContact(Base):
     relationship_label: Mapped[str] = mapped_column(String(60), default="")
 
     user: Mapped["User"] = relationship(back_populates="emergency_contacts")
+
+
+class MetricLimit(Base):
+    """Optional upper/lower limit the user sets for one metric.
+
+    Reference defaults are seeded and stay inactive for alarms until the user
+    confirms them in ``limit_confirmations``.
+    """
+
+    __tablename__ = "metric_limits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    metric_key: Mapped[str] = mapped_column(String(40))
+    unit: Mapped[str] = mapped_column(String(24), default="")
+    lower: Mapped[float | None] = mapped_column(Float, nullable=True)
+    upper: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Optional change-over-window (used for weight). Not a clinical interpretation.
+    delta_max: Mapped[float | None] = mapped_column(Float, nullable=True)
+    window_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    user: Mapped["User"] = relationship(back_populates="metric_limits")
+
+
+class LimitConfirmation(Base):
+    """Append-only record that the user reviewed their limits."""
+
+    __tablename__ = "limit_confirmations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    snapshot: Mapped[str] = mapped_column(Text, default="[]")
+
+    user: Mapped["User"] = relationship(back_populates="limit_confirmations")
+
+
+class ConsentRecord(Base):
+    """Append-only consent grant or revocation. Updates are rejected."""
+
+    __tablename__ = "consent_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    doc_type: Mapped[str] = mapped_column(String(40))
+    doc_version: Mapped[str] = mapped_column(String(32))
+    doc_sha256: Mapped[str] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(16))  # granted|revoked
+    method: Mapped[str] = mapped_column(String(64), default="checkbox+password_auth")
+    country: Mapped[str] = mapped_column(String(2), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    user_agent: Mapped[str] = mapped_column(String(300), default="")
+    app_version: Mapped[str] = mapped_column(String(32), default="")
+    platform: Mapped[str] = mapped_column(String(24), default="")
+    locale: Mapped[str] = mapped_column(String(8), default="es")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    user: Mapped["User"] = relationship(back_populates="consents")
+
+
+class PrivacyRequest(Base):
+    """Rights request logged from the app (access, delete, appeal, ...)."""
+
+    __tablename__ = "privacy_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    email: Mapped[str] = mapped_column(String(255), default="")
+    request_type: Mapped[str] = mapped_column(String(24))
+    message: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(24), default="received")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    user: Mapped["User"] = relationship(back_populates="privacy_requests")
+
+
+class DeletionReceipt(Base):
+    """Non-health proof that an account was deleted. No email, no health values."""
+
+    __tablename__ = "deletion_receipts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id_hash: Mapped[str] = mapped_column(String(64), index=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class RegionWaitlist(Base):
+    """Opt-in email for a country that is not open yet. Not health data."""
+
+    __tablename__ = "region_waitlist"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    country: Mapped[str] = mapped_column(String(2))
+    locale: Mapped[str] = mapped_column(String(8), default="es")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+@event.listens_for(ConsentRecord, "before_update")
+def _consent_records_are_append_only(mapper, connection, target) -> None:  # noqa: ARG001
+    raise ValueError("consent_records are append-only")

@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 import main  # noqa: E402
 import rate_limit  # noqa: E402
 from database import Base, engine  # noqa: E402
+from tests.helpers import register_payload  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -43,7 +44,7 @@ def client():
 @pytest.fixture
 def auth_client(client):
     """A client with a registered + authenticated user."""
-    res = client.post("/auth/register", json={"email": "papa@coazon.app", "password": "corazon123"})
+    res = client.post("/auth/register", json=register_payload("papa@coazon.app", "corazon123"))
     assert res.status_code == 201, res.text
     token = res.json()["access_token"]
     client.headers.update({"Authorization": f"Bearer {token}"})

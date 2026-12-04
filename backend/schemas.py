@@ -9,9 +9,29 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, mo
 
 # --- Auth --------------------------------------------------------------------
 
+class ConsentChoice(BaseModel):
+    doc_type: str = Field(min_length=1, max_length=40)
+    doc_version: str = Field(min_length=1, max_length=32)
+    accepted: bool
+
+
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    country: str = Field(min_length=2, max_length=2)
+    locale: Literal["es", "en"] = "es"
+    age_confirmed: bool
+    consents: list[ConsentChoice] = Field(default_factory=list)
+    app_version: str = Field(default="", max_length=32)
+    platform: str = Field(default="", max_length=24)
+
+    @field_validator("country")
+    @classmethod
+    def _country(cls, v: str) -> str:
+        cc = v.strip().upper()
+        if len(cc) != 2 or not cc.isalpha():
+            raise ValueError("country must be an ISO-2 code")
+        return cc
 
 
 class LoginRequest(BaseModel):
@@ -22,6 +42,49 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ConsentActionIn(BaseModel):
+    doc_type: str = Field(min_length=1, max_length=40)
+    action: Literal["granted", "revoked"]
+    password: str = Field(default="", max_length=128)
+    app_version: str = Field(default="", max_length=32)
+    platform: str = Field(default="", max_length=24)
+    country: str | None = Field(default=None, max_length=2)
+
+
+class LimitIn(BaseModel):
+    metric_key: str = Field(min_length=1, max_length=40)
+    lower: Optional[float] = None
+    upper: Optional[float] = None
+    delta_max: Optional[float] = None
+    window_days: Optional[int] = Field(default=None, ge=1, le=30)
+    enabled: bool = True
+
+
+class LimitsUpdate(BaseModel):
+    limits: list[LimitIn]
+
+
+class PrivacyRequestIn(BaseModel):
+    request_type: Literal["access", "rectify", "delete", "object", "restrict", "appeal", "revoke"]
+    message: str = Field(default="", max_length=2000)
+    email: Optional[EmailStr] = None
+
+
+class PreferencesIn(BaseModel):
+    hide_med_names: Optional[bool] = None
+
+
+class WaitlistIn(BaseModel):
+    email: EmailStr
+    country: str = Field(min_length=2, max_length=2)
+    locale: Literal["es", "en"] = "es"
+    notify_opt_in: bool
 
 
 # --- Profile (the single patient) -------------------------------------------
@@ -412,6 +475,7 @@ class ParsePrescriptionResponse(BaseModel):
     medications: list[ParsedMedication]
     ai_available: bool
     notice: str
+    reason: str = ""
 
 
 class NlLogRequest(BaseModel):
@@ -428,6 +492,7 @@ class NlLogResponse(BaseModel):
     understood: bool = False
     ai_available: bool = True
     notice: str = ""
+    reason: str = ""
 
 
 class AskRequest(BaseModel):
@@ -437,8 +502,10 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     ai_available: bool
+    reason: str = ""
 
 
 class SummaryResponse(BaseModel):
     summary: str
     ai_available: bool
+    reason: str = ""

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 import ai_service
+from consent import has_current_grant, require_processing
 from database import get_db
 from models import User
 from rate_limit import enforce_ip
@@ -25,15 +26,22 @@ from schemas import (
 )
 from security import get_current_user
 
-router = APIRouter(prefix="/ai", tags=["ai"])
+router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(require_processing)])
 log = logging.getLogger("coazon.ai")
 
 _NO_AI_NOTICE = "El asistente de IA no está configurado. Puedes ingresar los datos manualmente."
+_CONSENT_NOTICE = "Las funciones de IA están apagadas. Puedes activarlas en Privacidad y datos."
+
+
+def _ai_allowed(db: Session, user: User) -> bool:
+    return has_current_grant(db, user.id, "ai_processing")
 
 
 @router.get("/status")
-def ai_status() -> dict:
-    return {"ai_available": ai_service.is_ai_available()}
+def ai_status(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    if not _ai_allowed(db, user):
+        return {"ai_available": False, "reason": "consent_required"}
+    return {"ai_available": ai_service.is_ai_available(), "reason": ""}
 
 
 @router.post("/parse-prescription", response_model=ParsePrescriptionResponse)
@@ -41,7 +49,13 @@ def parse_prescription(
     body: ParsePrescriptionRequest,
     request: Request,
     user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> ParsePrescriptionResponse:
+    # The image is sent to the model and is not written to the database.
+    if not _ai_allowed(db, user):
+        return ParsePrescriptionResponse(
+            medications=[], ai_available=False, notice=_CONSENT_NOTICE, reason="consent_required",
+        )
     if not ai_service.is_ai_available():
         return ParsePrescriptionResponse(medications=[], ai_available=False, notice=_NO_AI_NOTICE)
     enforce_ip(request, "ai-ocr", limit=30, window_seconds=3600)
@@ -62,12 +76,26 @@ def nl_log(
     body: NlLogRequest,
     request: Request,
     user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> NlLogResponse:
     """Parse free-text measurements.
 
-    A deterministic local parser always runs first, so elders can type \"130\"
-    or \"130/80\" even when OpenAI is unavailable. AI is only a fallback.
+    A deterministic local parser always runs first, so a number can be logged
+    even when OpenAI is unavailable. The model is only a fallback, and only
+    with ai_processing consent. Nothing from the local parser leaves the server.
     """
+    if not _ai_allowed(db, user):
+        local = ai_service.parse_nl_log_local(body.text, hint=body.hint) or {}
+        return NlLogResponse(
+            metric_key=local.get("metric_key"),
+            value=local.get("value"),
+            value_secondary=local.get("value_secondary"),
+            heart_rate=local.get("heart_rate"),
+            understood=bool(local.get("understood")),
+            ai_available=False,
+            reason="consent_required",
+            notice="" if local.get("understood") else _CONSENT_NOTICE,
+        )
     ai_on = ai_service.is_ai_available()
     if ai_on:
         enforce_ip(request, "ai-nl", limit=60, window_seconds=3600)
@@ -111,15 +139,19 @@ def ai_summary(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> SummaryResponse:
+    if not _ai_allowed(db, user):
+        return SummaryResponse(summary="", ai_available=False, reason="consent_required")
     if not ai_service.is_ai_available():
         return SummaryResponse(summary="", ai_available=False)
     enforce_ip(request, "ai-summary", limit=30, window_seconds=3600)
     summary = report_summary(
         days=days, local_date=local_date, local_hour=local_hour, user=user, db=db,
     )
-    payload = summary.model_dump(mode="json", exclude={"disclaimer"})
+    payload = ai_service.strip_identifiers(summary.model_dump(mode="json", exclude={"disclaimer"}))
     try:
-        text = ai_service.summarize_report(json.dumps(payload, ensure_ascii=False))
+        text = ai_service.filter_ai_output(
+            ai_service.summarize_report(json.dumps(payload, ensure_ascii=False))
+        )
         return SummaryResponse(summary=text, ai_available=True)
     except Exception as exc:  # noqa: BLE001
         log.warning("ai_summary failed: %s", exc)
@@ -131,12 +163,16 @@ def ai_ask(
     body: AskRequest,
     request: Request,
     user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> AskResponse:
+    if not _ai_allowed(db, user):
+        return AskResponse(answer="Consulta a tu médico.", ai_available=False, reason="consent_required")
     if not ai_service.is_ai_available():
         return AskResponse(answer="El asistente no está disponible por ahora. Consulta a tu médico.", ai_available=False)
     enforce_ip(request, "ai-ask", limit=40, window_seconds=3600)
     try:
-        return AskResponse(answer=ai_service.answer_question(body.question), ai_available=True)
+        answer = ai_service.filter_ai_output(ai_service.answer_question(body.question))
+        return AskResponse(answer=answer, ai_available=True)
     except Exception as exc:  # noqa: BLE001
         log.warning("ai_ask failed: %s", exc)
         return AskResponse(answer="No se pudo responder ahora. Consulta a tu médico.", ai_available=True)

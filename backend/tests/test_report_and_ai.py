@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from database import SessionLocal
 from models import Medication, User
 

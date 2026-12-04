@@ -21,9 +21,10 @@ from schemas import (
     MedicationIn,
     MedicationOut,
 )
+from consent import require_processing
 from security import get_current_user
 
-router = APIRouter(prefix="/medications", tags=["medications"])
+router = APIRouter(prefix="/medications", tags=["medications"], dependencies=[Depends(require_processing)])
 
 
 def _to_out(med: Medication, doses_taken: int = 0) -> MedicationOut:

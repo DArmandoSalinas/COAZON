@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import Study, User
 from schemas import StudyIn, StudyOut
+from consent import require_processing
 from security import get_current_user
 
-router = APIRouter(prefix="/studies", tags=["studies"])
+router = APIRouter(prefix="/studies", tags=["studies"], dependencies=[Depends(require_processing)])
 
 
 @router.get("", response_model=list[StudyOut])

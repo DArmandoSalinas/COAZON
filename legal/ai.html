@@ -1,0 +1,52 @@
+<!-- DRAFT: implemented to best practice; pending professional legal review -->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="doc-version" content="2026-12-04" />
+<meta name="doc-type" content="ai_processing" />
+<title>COAZON — Uso de IA</title>
+<style>
+  :root { color-scheme: light; }
+  html { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body { max-width: 720px; margin: 2rem auto; padding: 0 1.25rem; line-height: 1.55; color: #1A1D21; }
+  h1 { font-size: 1.9rem; margin-bottom: 0.25rem; color: #771617; }
+  .sub { color: #5B6470; margin-bottom: 2rem; }
+  h2 { margin-top: 2rem; font-size: 1.2rem; }
+  ul { padding-left: 1.25rem; }
+  a { color: #771617; }
+  .lang { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #E4E7EC; }
+  footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid #E4E7EC; font-size: 0.95rem; color: #5B6470; }
+</style>
+</head>
+<body>
+
+<h1>Uso de IA</h1>
+<p class="sub">Versión <strong>2026-12-04</strong> · Última actualización: <strong>4 de diciembre de 2026</strong></p>
+<p><strong>COAZON no diagnostica, no prescribe y no es un dispositivo médico.</strong> La IA es opcional y está apagada hasta que usted la active.</p>
+
+<h2>Qué hace</h2>
+<ul>
+  <li>Lee el texto de una foto de receta para proponer campos que usted puede corregir. Nada se guarda solo.</li>
+  <li>Resume conteos, promedios y huecos de sus propios registros.</li>
+  <li>Responde preguntas generales. Si el texto incluye un cambio de dosis o una interpretación clínica, la app lo sustituye por «Consulta a tu médico.»</li>
+</ul>
+
+<h2>Qué se envía y a quién</h2>
+<p>A OpenAI, solo con su consentimiento: la foto o el texto que usted envía, y un resumen de registros sin correo, nombre ni teléfono. La configuración prevista de la API es no usar esos datos para entrenar modelos; hay que verificarlo en la cuenta y firmar el DPA. La foto no se guarda en COAZON después de la lectura, salvo que usted guarde los datos revisados.</p>
+
+<h2>Errores y cómo apagarla</h2>
+<p>La lectura puede fallar. Usted verifica cada dato contra su receta. Puede revocar este consentimiento en Privacidad y datos. El diario manual sigue disponible.</p>
+
+<div class="lang" lang="en">
+<h1>AI use</h1>
+<p class="sub">Version <strong>2026-12-04</strong> · Last updated: <strong>4 December 2026</strong></p>
+<p><strong>COAZON does not diagnose, prescribe, or act as a medical device.</strong> AI is optional and off until you turn it on. It transcribes a prescription for you to edit, and it summarizes counts, averages, and gaps in your own logs. Photos and text go to OpenAI only with this consent. Direct identifiers are removed from summaries. Images are not stored after reading unless you save the fields you checked. Turn it off under Privacy and data. Manual logging still works.</p>
+</div>
+
+<footer>
+  <p><a href="./privacy.html">Privacidad</a> · <a href="./index.html">Inicio legal</a></p>
+</footer>
+</body>
+</html>

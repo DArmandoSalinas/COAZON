@@ -21,16 +21,17 @@ from schemas import (
     ReportSummary,
     StudyOut,
 )
+from consent import require_processing
 from schedule import diary_stats, parse_local_date
 from security import get_current_user
 
-router = APIRouter(prefix="/report", tags=["report"])
+router = APIRouter(prefix="/report", tags=["report"], dependencies=[Depends(require_processing)])
 
 _WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 DISCLAIMER = (
-    "COAZON es una herramienta de registro y no sustituye la valoración médica. "
-    "Esta información es un resumen de los datos ingresados por el paciente. Consulta a tu médico."
+    "COAZON no diagnostica, no prescribe y no es un dispositivo médico. "
+    "Esta información es un resumen de los datos que registraste. Consulta a tu médico."
 )
 
 

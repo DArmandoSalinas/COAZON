@@ -11,10 +11,11 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import MetricEntry, User
 from schemas import ProfileIn, ProfileOut
+from consent import require_processing
 from security import get_current_user
 from seed import seed_defaults
 
-router = APIRouter(prefix="/profile", tags=["profile"])
+router = APIRouter(prefix="/profile", tags=["profile"], dependencies=[Depends(require_processing)])
 
 
 def _is_complete(user: User) -> bool:

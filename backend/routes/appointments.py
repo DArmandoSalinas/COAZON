@@ -13,9 +13,10 @@ from schemas import (
     EmergencyContactIn,
     EmergencyContactOut,
 )
+from consent import require_processing
 from security import get_current_user
 
-router = APIRouter(tags=["appointments"])
+router = APIRouter(tags=["appointments"], dependencies=[Depends(require_processing)])
 
 
 # --- Appointments ------------------------------------------------------------

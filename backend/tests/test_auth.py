@@ -1,9 +1,12 @@
+from tests.helpers import register_payload
+
+
 def test_register_and_login(client):
-    r = client.post("/auth/register", json={"email": "a@b.com", "password": "password123"})
+    r = client.post("/auth/register", json=register_payload("a@b.com", "password123"))
     assert r.status_code == 201
     assert r.json()["access_token"]
 
-    dup = client.post("/auth/register", json={"email": "a@b.com", "password": "password123"})
+    dup = client.post("/auth/register", json=register_payload("a@b.com", "password123"))
     assert dup.status_code == 409
 
     login = client.post("/auth/login", json={"email": "a@b.com", "password": "password123"})

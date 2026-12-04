@@ -1,14 +1,14 @@
-"""Default metric types and deterministic alarm rules for a new patient.
+"""Default metric types and reference limits for a new patient.
 
-Alarm thresholds mirror common clinical warning signs. These are deterministic
-rules — never AI — so a dangerous reading is flagged reliably.
+Reference numbers are editable starting points, not a clinical instruction.
+Alarms stay deterministic and stay silent until the user confirms the limits.
 """
 
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from models import AlarmRule, MetricType
+from models import MetricLimit, MetricType
 
 # Additive catalogue — existing users get new metrics on next login/seed call
 # without wiping anything they already have.
@@ -19,36 +19,19 @@ _DEFAULT_METRICS: list[dict] = [
     {"key": "glucose", "label": "Glucosa", "unit": "mg/dL", "target_min": 70, "target_max": 140},
 ]
 
-_DEFAULT_ALARMS: list[dict] = [
-    {
-        "metric_key": "blood_pressure",
-        "comparator": "gt",
-        "threshold": 180,
-        "message": "Presión sistólica muy alta (>180 mmHg). Si tienes síntomas, acude a urgencias.",
-    },
-    {
-        "metric_key": "blood_pressure",
-        "comparator": "lt",
-        "threshold": 90,
-        "message": "Presión sistólica muy baja (<90 mmHg). Si tienes síntomas, acude a urgencias.",
-    },
-    {
-        "metric_key": "glucose",
-        "comparator": "gt",
-        "threshold": 250,
-        "message": "Glucosa muy alta (>250 mg/dL). Si tienes síntomas, consulta a tu médico o acude a urgencias.",
-    },
-    {
-        "metric_key": "glucose",
-        "comparator": "lt",
-        "threshold": 54,
-        "message": "Glucosa muy baja (<54 mg/dL). Si tienes síntomas, consulta a tu médico o acude a urgencias.",
-    },
+# General reference values the user must review. Label in the app:
+# "Valores de referencia generales; confirma con tu médico".
+_REFERENCE_LIMITS: list[dict] = [
+    {"metric_key": "blood_pressure", "unit": "mmHg", "lower": 90, "upper": 180},
+    {"metric_key": "blood_pressure_diastolic", "unit": "mmHg", "lower": 60, "upper": 110},
+    {"metric_key": "glucose", "unit": "mg/dL", "lower": 54, "upper": 250},
+    {"metric_key": "heart_rate", "unit": "lpm", "lower": None, "upper": None},
+    {"metric_key": "weight", "unit": "kg", "lower": None, "upper": None, "delta_max": 2.0, "window_days": 3},
 ]
 
 
-def seed_defaults(db: Session, user_id: int) -> None:
-    """Idempotently ensure default metrics + alarm rules exist for a user."""
+def seed_defaults(db: Session, user_id: int, *, commit: bool = True) -> None:
+    """Idempotently ensure default metrics and reference limits exist."""
     existing_keys = {
         row.key
         for row in db.query(MetricType.key).filter(MetricType.user_id == user_id).all()
@@ -67,21 +50,23 @@ def seed_defaults(db: Session, user_id: int) -> None:
             )
         )
 
-    existing_alarms = {
-        (row.metric_key, row.comparator, row.threshold)
-        for row in db.query(AlarmRule).filter(AlarmRule.user_id == user_id).all()
+    existing_limits = {
+        row.metric_key
+        for row in db.query(MetricLimit.metric_key).filter(MetricLimit.user_id == user_id).all()
     }
-    for a in _DEFAULT_ALARMS:
-        key = (a["metric_key"], a["comparator"], a["threshold"])
-        if key in existing_alarms:
+    for item in _REFERENCE_LIMITS:
+        if item["metric_key"] in existing_limits:
             continue
         db.add(
-            AlarmRule(
+            MetricLimit(
                 user_id=user_id,
-                metric_key=a["metric_key"],
-                comparator=a["comparator"],
-                threshold=a["threshold"],
-                message=a["message"],
+                metric_key=item["metric_key"],
+                unit=item["unit"],
+                lower=item.get("lower"),
+                upper=item.get("upper"),
+                delta_max=item.get("delta_max"),
+                window_days=item.get("window_days"),
             )
         )
-    db.commit()
+    if commit:
+        db.commit()

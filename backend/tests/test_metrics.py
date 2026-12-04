@@ -15,22 +15,43 @@ def test_log_normal_bp_no_alarm(patient):
     assert res.json()["alarms"] == []
 
 
+def _confirm(patient):
+    res = patient.post("/metrics/limits/confirm")
+    assert res.status_code == 200, res.text
+
+
+def test_unconfirmed_limits_do_not_alarm(patient):
+    res = patient.post("/metrics/entries", json={
+        "metric_key": "blood_pressure", "value": 190, "value_secondary": 115,
+    })
+    assert res.status_code == 201
+    assert res.json()["alarms"] == []
+
+
 def test_high_bp_triggers_alarm(patient):
+    _confirm(patient)
     res = patient.post("/metrics/entries", json={
         "metric_key": "blood_pressure", "value": 190, "value_secondary": 115,
     })
     assert res.status_code == 201
     alarms = res.json()["alarms"]
     assert len(alarms) >= 1
-    assert any("urgencias" in a["message"].lower() for a in alarms)
+    blob = " ".join(a["message"].lower() for a in alarms)
+    assert "configuraste" in blob
+    assert "911" in blob
+    assert "urgencias" not in blob
+    for banned in ("peligro", "crisis", "hipertensión", "riesgo"):
+        assert banned not in blob
 
 
 def test_low_bp_triggers_alarm(patient):
+    _confirm(patient)
     res = patient.post("/metrics/entries", json={"metric_key": "blood_pressure", "value": 85, "value_secondary": 55})
     assert len(res.json()["alarms"]) >= 1
 
 
 def test_rapid_weight_gain_alarm(patient):
+    _confirm(patient)
     patient.post("/metrics/entries", json={"metric_key": "weight", "value": 78.0})
     res = patient.post("/metrics/entries", json={"metric_key": "weight", "value": 80.5})
     assert any("peso" in a["message"].lower() for a in res.json()["alarms"])

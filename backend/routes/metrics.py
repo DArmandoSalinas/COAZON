@@ -1,87 +1,40 @@
-"""Metric types, entries, trends, and the deterministic alarm engine."""
+"""Metric types, entries, user-set limits, and the deterministic alarm engine."""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from alarms import evaluate_limits
+from consent import limits_snapshot, require_processing
 from database import get_db
-from models import AlarmRule, MetricEntry, MetricType, User
+from models import LimitConfirmation, MetricEntry, MetricLimit, MetricType, User
 from schemas import (
+    LimitsUpdate,
     MetricEntryIn,
     MetricEntryOut,
     MetricEntryResult,
     MetricTypeOut,
-    TriggeredAlarm,
 )
 from security import get_current_user
 from seed import seed_defaults
 
-router = APIRouter(prefix="/metrics", tags=["metrics"])
-
-_COMPARATORS = {
-    "gt": lambda a, b: a > b,
-    "lt": lambda a, b: a < b,
-    "gte": lambda a, b: a >= b,
-    "lte": lambda a, b: a <= b,
-}
+router = APIRouter(prefix="/metrics", tags=["metrics"], dependencies=[Depends(require_processing)])
 
 
-def _evaluate_alarms(db: Session, user_id: int, entry: MetricEntry) -> list[TriggeredAlarm]:
-    """Deterministic red-flag evaluation. Never AI — pure threshold rules."""
-    triggered: list[TriggeredAlarm] = []
-
-    rules = (
-        db.query(AlarmRule)
-        .filter(AlarmRule.user_id == user_id, AlarmRule.enabled.is_(True), AlarmRule.metric_key == entry.metric_key)
-        .all()
-    )
-    for rule in rules:
-        cmp = _COMPARATORS.get(rule.comparator)
-        if cmp and cmp(entry.value, rule.threshold):
-            triggered.append(TriggeredAlarm(message=rule.message, metric_key=entry.metric_key))
-
-    # Built-in diastolic checks for blood pressure (doctor's thresholds).
-    if entry.metric_key == "blood_pressure" and entry.value_secondary is not None:
-        if entry.value_secondary > 110:
-            triggered.append(TriggeredAlarm(
-                message="Presión diastólica muy alta (>110 mmHg). Si tienes síntomas, acude a urgencias.",
-                metric_key="blood_pressure",
-            ))
-        elif entry.value_secondary < 60:
-            triggered.append(TriggeredAlarm(
-                message="Presión diastólica muy baja (<60 mmHg). Si tienes síntomas, acude a urgencias.",
-                metric_key="blood_pressure",
-            ))
-
-    # Rapid weight gain — a heart-failure warning sign. The 3-day window is
-    # anchored to the entry's own timestamp so backdated entries compare
-    # against their contemporaries, not against "now".
-    if entry.metric_key == "weight":
-        anchor = entry.measured_at or datetime.now(timezone.utc)
-        since = anchor - timedelta(days=3)
-        recent = (
-            db.query(MetricEntry)
-            .filter(
-                MetricEntry.user_id == user_id,
-                MetricEntry.metric_key == "weight",
-                MetricEntry.measured_at >= since,
-                MetricEntry.measured_at <= anchor,
-                MetricEntry.id != entry.id,
-            )
-            .all()
-        )
-        if recent:
-            baseline = min(r.value for r in recent)
-            if entry.value - baseline >= 2.0:
-                triggered.append(TriggeredAlarm(
-                    message="Aumento rápido de peso (≥2 kg en pocos días). Coméntalo con tu médico pronto.",
-                    metric_key="weight",
-                ))
-
-    return triggered
+def _limit_out(row: MetricLimit) -> dict:
+    return {
+        "metric_key": row.metric_key,
+        "unit": row.unit,
+        "lower": row.lower,
+        "upper": row.upper,
+        "delta_max": row.delta_max,
+        "window_days": row.window_days,
+        "enabled": row.enabled,
+        "reference_label": "Valores de referencia generales; confirma con tu médico",
+    }
 
 
 @router.get("/types", response_model=list[MetricTypeOut])
@@ -125,7 +78,7 @@ def create_entry(
     db.commit()
     db.refresh(entry)
 
-    alarms = _evaluate_alarms(db, user.id, entry)
+    alarms = evaluate_limits(db, user, entry)
     return MetricEntryResult(entry=MetricEntryOut.model_validate(entry), alarms=alarms)
 
 
@@ -140,3 +93,65 @@ def delete_entry(
         raise HTTPException(status_code=404, detail="Entry not found.")
     db.delete(entry)
     db.commit()
+
+
+@router.get("/limits")
+def list_limits(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    seed_defaults(db, user.id)
+    rows = db.query(MetricLimit).filter(MetricLimit.user_id == user.id).order_by(MetricLimit.id.asc()).all()
+    latest = (
+        db.query(LimitConfirmation)
+        .filter(LimitConfirmation.user_id == user.id)
+        .order_by(LimitConfirmation.id.desc())
+        .first()
+    )
+    return {
+        "limits": [_limit_out(row) for row in rows],
+        "confirmed_at": latest.confirmed_at.isoformat() if latest else None,
+        "reference_label": "Valores de referencia generales; confirma con tu médico",
+    }
+
+
+@router.put("/limits")
+def update_limits(
+    body: LimitsUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    seed_defaults(db, user.id)
+    by_key = {
+        row.metric_key: row
+        for row in db.query(MetricLimit).filter(MetricLimit.user_id == user.id).all()
+    }
+    for item in body.limits:
+        row = by_key.get(item.metric_key)
+        if row is None:
+            row = MetricLimit(user_id=user.id, metric_key=item.metric_key, unit="")
+            db.add(row)
+            by_key[item.metric_key] = row
+        row.lower = item.lower
+        row.upper = item.upper
+        row.delta_max = item.delta_max
+        row.window_days = item.window_days
+        row.enabled = item.enabled
+    db.commit()
+    return list_limits(user, db)
+
+
+@router.post("/limits/confirm")
+def confirm_limits(
+    body: LimitsUpdate | None = Body(default=None),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Record that the user reviewed the limits. Optional body updates them first."""
+    if body is not None and body.limits:
+        update_limits(body, user, db)
+    seed_defaults(db, user.id)
+    db.add(LimitConfirmation(
+        user_id=user.id,
+        confirmed_at=datetime.now(timezone.utc),
+        snapshot=limits_snapshot(db, user.id),
+    ))
+    db.commit()
+    return list_limits(user, db)

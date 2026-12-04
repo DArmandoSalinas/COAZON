@@ -42,6 +42,57 @@ _LOGGING_GUARD = (
 )
 
 
+def filter_ai_output(text: str) -> str:
+    """Replace dose-change or disease-interpretation language with a deferral to the doctor.
+
+    The check runs on model output only. Negations in our own prompts are not
+    passed through this function.
+    """
+    import re
+
+    raw = (text or "").strip()
+    if not raw:
+        return raw
+    patterns = [
+        r"diagn[oó]stic",
+        r"\bdiagnos(e|is|ed|ing)\b",
+        r"aument\w*\s+(la |tu |su )?dosis",
+        r"reduc\w*\s+(la |tu |su )?dosis",
+        r"cambi\w*\s+(la |tu |su )?dosis",
+        r"\b(increase|decrease|change|adjust|raise|lower)\b.{0,24}\bdose\b",
+        r"deja de tomar",
+        r"stop taking",
+        r"suspende(r)? (el |tu |su )?(medicamento|tratamiento|f[aá]rmaco)",
+        r"tienes hipertensi[oó]n",
+        r"you have (hypertension|diabetes|heart failure)",
+        r"riesgo de (infarto|derrame)",
+        r"\bpredict(s|ed|ing)?\b",
+        r"predic(e|ci[oó]n) (un )?(infarto|derrame)",
+    ]
+    folded = raw.lower()
+    for pattern in patterns:
+        if re.search(pattern, folded, flags=re.IGNORECASE):
+            return _CONSULT
+    return raw
+
+
+def strip_identifiers(payload: dict) -> dict:
+    """Drop direct identifiers before a payload is sent to the model."""
+    drop = {
+        "email", "full_name", "name", "phone", "birth_date",
+        "cardiologist_name", "allergies", "password", "password_hash",
+    }
+
+    def walk(node):
+        if isinstance(node, dict):
+            return {k: walk(v) for k, v in node.items() if k not in drop}
+        if isinstance(node, list):
+            return [walk(item) for item in node]
+        return node
+
+    return walk(payload)
+
+
 def is_ai_available() -> bool:
     key = (os.getenv("OPENAI_API_KEY") or "").strip()
     return bool(key and key not in ("your-key-here", "sk-...", "sk-…"))
@@ -283,7 +334,8 @@ def summarize_report(report_json: str) -> str:
         ],
     )
     text = (resp.choices[0].message.content or "").strip()
-    if _CONSULT.lower() not in text.lower():
+    text = filter_ai_output(text)
+    if text != _CONSULT and _CONSULT.lower() not in text.lower():
         text = f"{text}\n\n{_CONSULT}"
     return text
 
@@ -307,6 +359,7 @@ def answer_question(question: str) -> str:
         ],
     )
     text = (resp.choices[0].message.content or "").strip()
-    if _CONSULT.lower() not in text.lower():
+    text = filter_ai_output(text)
+    if text != _CONSULT and _CONSULT.lower() not in text.lower():
         text = f"{text}\n\n{_CONSULT}"
     return text

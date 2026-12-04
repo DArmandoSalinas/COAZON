@@ -22,11 +22,14 @@ if _SENTRY_DSN:
     try:
         import sentry_sdk
 
+        from log_scrub import sentry_before_send
+
         sentry_sdk.init(
             dsn=_SENTRY_DSN,
             environment=(os.getenv("COAZON_ENV") or "development").strip().lower(),
             traces_sample_rate=0.1,
             send_default_pii=False,  # health data: never attach user PII
+            before_send=sentry_before_send,
         )
     except Exception:  # noqa: BLE001
         logging.getLogger("coazon").warning("Sentry init failed; continuing without it")
@@ -39,7 +42,9 @@ from sqlalchemy import text
 
 import models  # noqa: F401 — ensure models are registered before create_all
 from database import Base, engine
-from routes import ai, appointments, auth, medications, metrics, profile, report, studies
+from consent import ConsentRequired
+from log_scrub import install_scrub_filter
+from routes import ai, appointments, auth, consents, medications, metrics, privacy, profile, regions, report, studies
 
 log = logging.getLogger("coazon")
 _REPO_ROOT = _BACKEND_DIR.parent
@@ -90,6 +95,7 @@ async def lifespan(app: FastAPI):
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
         force=True,
     )
+    install_scrub_filter()
 
     if (os.getenv("COAZON_ENV") or "").strip().lower() == "production":
         sk = os.getenv("SECRET_KEY", "")
@@ -145,7 +151,28 @@ async def request_id_middleware(request: Request, call_next):
     return response
 
 
+@app.exception_handler(ConsentRequired)
+async def _consent_required(request: Request, exc: ConsentRequired) -> JSONResponse:
+    return JSONResponse(
+        status_code=428,
+        content={"code": "consent_required", "missing": exc.missing, "revoked": exc.revoked},
+    )
+
+
+@app.middleware("http")
+async def https_only_in_production(request: Request, call_next):
+    """Railway terminates TLS and sets X-Forwarded-Proto. Reject plain HTTP in production."""
+    if _IS_PROD and request.url.path not in ("/health", "/ready"):
+        proto = (request.headers.get("x-forwarded-proto") or "https").split(",")[0].strip()
+        if proto == "http":
+            return JSONResponse(status_code=400, content={"detail": "HTTPS required"})
+    return await call_next(request)
+
+
 app.include_router(auth.router)
+app.include_router(regions.router)
+app.include_router(consents.router)
+app.include_router(privacy.router)
 app.include_router(profile.router)
 app.include_router(medications.router)
 app.include_router(metrics.router)
@@ -153,6 +180,13 @@ app.include_router(studies.router)
 app.include_router(appointments.router)
 app.include_router(report.router)
 app.include_router(ai.router)
+
+
+@app.get("/legal/versions.json")
+def legal_versions_json() -> dict:
+    import legal_versions
+
+    return legal_versions.versions_payload()
 
 
 def _resolve_legal_dir() -> Path | None:
