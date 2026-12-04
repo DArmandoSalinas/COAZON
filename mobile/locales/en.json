@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "COAZON uses the camera to photograph a prescription and transcribe the text. You review every field before saving.",
+    "NSPhotoLibraryUsageDescription": "COAZON accesses your photos to import a prescription. The image is not stored unless you save the fields you reviewed.",
+    "NSUserNotificationsUsageDescription": "COAZON sends reminders for doses and readings. Medication names can stay off the lock screen."
+  }
+}

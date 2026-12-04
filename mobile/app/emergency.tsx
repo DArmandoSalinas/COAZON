@@ -5,7 +5,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useLang } from '@/i18n';
 import { en, es } from '@/i18n/translations';
-import { getContacts, type EmergencyContact } from '@/services/api';
+import { getContacts, getMe, getRegion, type EmergencyContact } from '@/services/api';
+import { emergencyDial } from '@/services/consentFlow';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
 import { notifyWarning, tapLight } from '@/services/haptics';
 
@@ -13,13 +14,21 @@ export default function Emergency() {
   const { t, lang } = useLang();
   const router = useRouter();
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [emergencyNumber, setEmergencyNumber] = useState('');
   const warningSigns = (lang === 'en' ? en : es).emergency.warningSigns;
 
-  useEffect(() => { getContacts().then(setContacts).catch(() => {}); }, []);
+  useEffect(() => {
+    getContacts().then(setContacts).catch(() => {});
+    getMe()
+      .then((me) => (me.country ? getRegion(me.country) : null))
+      .then((region) => setEmergencyNumber(region?.emergency_number || ''))
+      .catch(() => setEmergencyNumber(''));
+  }, []);
 
   const call = () => {
     notifyWarning();
-    Linking.openURL('tel:911').catch(() => {});
+    const url = emergencyDial(emergencyNumber);
+    if (url) Linking.openURL(url).catch(() => {});
   };
 
   const callContact = (phone: string) => {
@@ -46,7 +55,9 @@ export default function Emergency() {
 
         <Pressable onPress={call} style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}>
           <Ionicons name="call" size={22} color={Colors.textOnPrimary} />
-          <Text style={styles.callText}>{t('emergency.callButton')}</Text>
+          <Text style={styles.callText}>
+            {emergencyNumber ? t('launch.emergencyCall', { number: emergencyNumber }) : t('emergency.callButton')}
+          </Text>
         </Pressable>
 
         {contacts.length > 0 ? (

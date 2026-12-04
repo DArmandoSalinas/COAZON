@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Button, Card, EmptyState, Pill, Screen, SectionHeader } from '@/components/ui';
+import { DisclaimerFooter } from '@/components/DisclaimerFooter';
 import { useLang } from '@/i18n';
 import {
   aiSummary,
@@ -82,7 +83,17 @@ export default function Report() {
       const html = buildHtml(data, aiText, lang, bpDiary, t);
       const { uri } = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: t('report.forDoctor'), UTI: 'com.adobe.pdf' });
+        await new Promise<void>((resolve) => {
+          Alert.alert(t('report.forDoctor'), t('launch.shareWarning'), [
+            { text: t('common.cancel'), style: 'cancel', onPress: () => resolve() },
+            {
+              text: t('common.done'),
+              onPress: () => {
+                void Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: t('report.forDoctor'), UTI: 'com.adobe.pdf' }).finally(resolve);
+              },
+            },
+          ]);
+        });
       }
     } catch {
       setExportError(t('report.exportError'));
@@ -307,6 +318,7 @@ export default function Report() {
           ) : null}
         </>
       ) : null}
+      <DisclaimerFooter text={t('common.disclaimer')} />
     </Screen>
   );
 }

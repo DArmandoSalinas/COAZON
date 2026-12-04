@@ -14,6 +14,8 @@ function legalBase(): string {
 
 const base = legalBase();
 
+export const PRIVACY_EMAIL = '[[PRIVACY_EMAIL]]';
+
 export const LegalUrls = {
   /** Required by App Store Connect */
   privacyPolicy:
@@ -23,4 +25,10 @@ export const LegalUrls = {
   support:
     process.env.EXPO_PUBLIC_SUPPORT_URL?.trim()
     || `${base}/support.html`,
+  terms: `${base}/terms.html`,
+  healthConsent: `${base}/health-consent.html`,
+  ai: `${base}/ai.html`,
+  consumerHealth: `${base}/consumer-health-data.html`,
+  aviso: `${base}/aviso-privacidad.html`,
+  deleteAccount: `${base}/delete-account.html`,
 };

@@ -1,0 +1,163 @@
+import { useCallback, useState } from 'react';
+import { Alert, Linking, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import { Button, Card, Screen } from '@/components/ui';
+import { LegalUrls, PRIVACY_EMAIL } from '@/constants/legal';
+import { useAuth } from '@/context/AuthContext';
+import { useLang } from '@/i18n';
+import {
+  deleteAccount,
+  exportAccount,
+  getConsents,
+  postConsent,
+  updatePreferences,
+} from '@/services/api';
+import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+
+const HIDE_KEY = 'coazon.notif.hideMedNames';
+
+export default function PrivacyCenter() {
+  const { t, lang } = useLang();
+  const { signOut, refreshGate, gate } = useAuth();
+  const router = useRouter();
+  const [aiOn, setAiOn] = useState(false);
+  const [hideNames, setHideNames] = useState(true);
+  const [history, setHistory] = useState<Array<{ doc_type: string; action: string; created_at: string | null; doc_version: string }>>([]);
+  const [password, setPassword] = useState('');
+
+  const load = useCallback(() => {
+    getConsents().then((res) => {
+      setAiOn(res.ai_processing);
+      setHistory(res.history);
+    }).catch(() => {});
+    SecureStore.getItemAsync(HIDE_KEY).then((raw) => {
+      setHideNames(raw == null ? true : raw !== '0');
+    }).catch(() => {});
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const links: Array<{ label: string; url: string }> = [
+    { label: t('more.privacy'), url: LegalUrls.privacyPolicy },
+    { label: t('more.terms'), url: LegalUrls.terms },
+    { label: t('more.healthConsent'), url: LegalUrls.healthConsent },
+    { label: t('more.aiPolicy'), url: LegalUrls.ai },
+    ...(gate?.country === 'US' ? [{ label: t('more.consumerHealth'), url: LegalUrls.consumerHealth }] : []),
+    { label: t('more.mxNotice'), url: LegalUrls.aviso },
+    { label: t('more.support'), url: LegalUrls.support },
+    { label: t('more.deleteOnWeb'), url: LegalUrls.deleteAccount },
+  ];
+
+  const toggleAi = async (next: boolean) => {
+    setAiOn(next);
+    try {
+      await postConsent({ doc_type: 'ai_processing', action: next ? 'granted' : 'revoked' });
+      await refreshGate();
+    } catch {
+      setAiOn(!next);
+    }
+  };
+
+  const toggleHide = async (next: boolean) => {
+    setHideNames(next);
+    await SecureStore.setItemAsync(HIDE_KEY, next ? '1' : '0').catch(() => {});
+    await updatePreferences({ hide_med_names: next }).catch(() => {});
+  };
+
+  const exportJson = async () => {
+    const data = await exportAccount();
+    await Share.share({ message: JSON.stringify(data) });
+  };
+
+  const revoke = () => {
+    Alert.alert(t('launch.revoke'), t('launch.revokeBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('launch.export'),
+        onPress: () => { void exportJson(); },
+      },
+      {
+        text: t('launch.revoke'),
+        style: 'destructive',
+        onPress: async () => {
+          await postConsent({ doc_type: 'health_data_consent', action: 'revoked' });
+          await refreshGate();
+        },
+      },
+    ]);
+  };
+
+  const remove = async () => {
+    if (!password) return;
+    await deleteAccount(password);
+    await signOut();
+  };
+
+  const mail = () => {
+    const subject = encodeURIComponent(lang === 'en' ? 'COAZON privacy request' : 'Solicitud de privacidad COAZON');
+    Linking.openURL(`mailto:${PRIVACY_EMAIL}?subject=${subject}`).catch(() => {});
+  };
+
+  return (
+    <Screen title={t('launch.privacyTitle')} onBack={() => router.back()}>
+      <Card style={styles.card}>
+        {links.map((link) => (
+          <Text key={link.url} style={styles.link} onPress={() => Linking.openURL(link.url)} accessibilityRole="link">
+            {link.label}
+          </Text>
+        ))}
+      </Card>
+
+      <Card style={styles.card}>
+        <View style={styles.row}>
+          <Text style={styles.label}>{t('launch.aiToggle')}</Text>
+          <Switch accessibilityLabel={t('launch.aiToggle')} value={aiOn} onValueChange={(v) => { void toggleAi(v); }} />
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.label}>{t('launch.hideNames')}</Text>
+          <Switch accessibilityLabel={t('launch.hideNames')} value={hideNames} onValueChange={(v) => { void toggleHide(v); }} />
+        </View>
+      </Card>
+
+      <Text style={styles.section}>{t('launch.history')}</Text>
+      {history.map((row, i) => (
+        <Text key={`${row.doc_type}-${i}`} style={styles.history}>
+          {row.created_at?.slice(0, 10) ?? ''} · {row.doc_type} · {row.action} · v{row.doc_version}
+        </Text>
+      ))}
+
+      <Button label={t('launch.export')} variant="secondary" onPress={() => { void exportJson(); }} />
+      <Button label={t('launch.revoke')} variant="secondary" onPress={revoke} />
+      <TextInput
+        style={styles.input}
+        secureTextEntry
+        accessibilityLabel={t('launch.deletePassword')}
+        placeholder={t('launch.deletePassword')}
+        placeholderTextColor={Colors.textTertiary}
+        value={password}
+        onChangeText={setPassword}
+      />
+      <Button label={t('more.deleteAccount')} onPress={() => { void remove(); }} />
+      <Button label={t('launch.contactPrivacy')} variant="secondary" onPress={mail} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { marginBottom: Spacing.md, gap: Spacing.sm },
+  link: { ...Typography.body, color: Colors.primary, paddingVertical: Spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.md, minHeight: 48 },
+  label: { ...Typography.footnote, color: Colors.text, flex: 1 },
+  section: { ...Typography.subhead, fontWeight: '700', marginBottom: Spacing.sm },
+  history: { ...Typography.caption, color: Colors.textSecondary, marginBottom: 4 },
+  input: {
+    ...Typography.body,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    marginVertical: Spacing.sm,
+    backgroundColor: Colors.surface,
+  },
+});

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, EmptyState, SectionHeader } from '@/components/ui';
+import { DisclaimerFooter } from '@/components/DisclaimerFooter';
 import { ProgressRing } from '@/components/charts';
 import { HeartLogo } from '@/components/HeartLogo';
 import { useLang } from '@/i18n';
@@ -420,6 +421,7 @@ export default function Today() {
           <Text style={styles.emergencyText}>{t('more.emergency')}</Text>
           <Ionicons name="chevron-forward" size={18} color={Colors.danger} />
         </Pressable>
+        <DisclaimerFooter text={t('common.disclaimer')} />
       </ScrollView>
     </SafeAreaView>
   );

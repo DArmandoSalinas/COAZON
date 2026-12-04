@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Pill, Screen, SectionHeader } from '@/components/ui';
+import { DisclaimerFooter } from '@/components/DisclaimerFooter';
 import { LineChart, type LineSeries } from '@/components/charts';
 import { useLang } from '@/i18n';
 import { apiPaths, deleteMetricEntry, getMetricEntries, readCachedGet, type MetricEntry } from '@/services/api';
@@ -286,6 +287,7 @@ export default function Metrics() {
           ) : null}
         </>
       ) : null}
+      <DisclaimerFooter text={t('common.disclaimer')} />
     </Screen>
   );
 }

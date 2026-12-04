@@ -59,6 +59,7 @@ export default function Assistant() {
               <ActivityIndicator color={Colors.primary} />
             </View>
           ) : null}
+          <Text style={styles.disclaimer}>{t('launch.aiCaption')}</Text>
           <Text style={styles.disclaimer}>{t('assistant.disclaimer')}</Text>
         </ScrollView>
 

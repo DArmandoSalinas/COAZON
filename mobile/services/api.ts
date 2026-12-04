@@ -61,7 +61,13 @@ export class ApiError extends Error {
 
 // --- Centralized 401 handling -----------------------------------------------
 type UnauthorizedHandler = () => void;
+type ConsentHandler = (payload: { missing?: string[]; revoked?: string[] }) => void;
 let _onUnauthorized: UnauthorizedHandler | null = null;
+let _onConsentRequired: ConsentHandler | null = null;
+
+export function setConsentRequiredHandler(handler: ConsentHandler | null): void {
+  _onConsentRequired = handler;
+}
 let _unauthorizedInFlight = false;
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
@@ -95,31 +101,29 @@ const TOKEN_KEY = 'coazon_jwt';
  * wiped so it can never silently restore a previous session.
  */
 let _memoryToken: string | null = null;
-let _legacyStoreCleared = false;
-
-async function _clearLegacyStoredToken(): Promise<void> {
-  if (_legacyStoreCleared) return;
-  _legacyStoreCleared = true;
-  try {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
-  } catch {
-    /* ignore */
-  }
-}
 
 export async function saveToken(token: string): Promise<void> {
   _memoryToken = token;
-  await _clearLegacyStoredToken();
+  try {
+    await SecureStore.setItemAsync(TOKEN_KEY, token);
+  } catch { /* memory token still works for this process */ }
 }
 
 export async function getToken(): Promise<string | null> {
-  await _clearLegacyStoredToken();
+  if (_memoryToken) return _memoryToken;
+  try {
+    _memoryToken = await SecureStore.getItemAsync(TOKEN_KEY);
+  } catch {
+    return null;
+  }
   return _memoryToken;
 }
 
 export async function deleteToken(): Promise<void> {
   _memoryToken = null;
-  await _clearLegacyStoredToken();
+  try {
+    await SecureStore.deleteItemAsync(TOKEN_KEY);
+  } catch { /* ignore */ }
 }
 
 // --- Base fetch wrapper ------------------------------------------------------
@@ -176,6 +180,12 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
+      if (res.status === 428) {
+        const record = err as { code?: string; missing?: string[]; revoked?: string[]; detail?: { missing?: string[]; revoked?: string[] } };
+        const payload = record.code ? record : (record.detail ?? record);
+        _onConsentRequired?.(payload as { missing?: string[]; revoked?: string[] });
+        throw new ApiError('consent_required', 428, { detail: payload });
+      }
       const rawDetail = (err as { detail?: unknown }).detail;
       const detail = formatFastApiDetail(rawDetail);
       if (res.status === 401 && token) _notifyUnauthorized();
@@ -247,20 +257,107 @@ export interface TokenResponse {
   token_type: string;
 }
 
-export async function register(email: string, password: string): Promise<TokenResponse> {
-  return request<TokenResponse>('POST', '/auth/register', { email, password });
+export async function register(body: Record<string, unknown>): Promise<TokenResponse> {
+  return request<TokenResponse>('POST', '/auth/register', body);
 }
 
 export async function login(email: string, password: string): Promise<TokenResponse> {
   return request<TokenResponse>('POST', '/auth/login', { email, password });
 }
 
-export async function getMe(): Promise<{ id: number; email: string }> {
-  return request<{ id: number; email: string }>('GET', '/auth/me');
+export interface Me {
+  id: number;
+  email: string;
+  full_name?: string;
+  language?: string;
+  locale?: string;
+  country?: string | null;
+  hide_med_names?: boolean;
+  disclaimer_acknowledged?: boolean;
+  limits_confirmed?: boolean;
+  consent?: { ok: boolean; missing: string[]; revoked: string[] };
 }
 
-export async function deleteAccount(): Promise<void> {
-  return request<void>('DELETE', '/auth/account');
+export async function getMe(): Promise<Me> {
+  return request<Me>('GET', '/auth/me');
+}
+
+export async function deleteAccount(password: string): Promise<void> {
+  return request<void>('DELETE', '/auth/account', { password });
+}
+
+export async function exportAccount(): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>('GET', '/auth/export');
+}
+
+export async function acknowledgeDisclaimer(): Promise<void> {
+  return request<void>('POST', '/auth/disclaimer');
+}
+
+export async function updatePreferences(body: { hide_med_names?: boolean }): Promise<{ hide_med_names: boolean }> {
+  return request<{ hide_med_names: boolean }>('PUT', '/auth/preferences', body);
+}
+
+export interface RegionProfile {
+  country: string;
+  enabled: boolean;
+  min_age: number;
+  emergency_number: string;
+  legal_supplements: string[];
+  requires_representative: boolean;
+  representative_configured: boolean;
+  consumer_health_policy_required: boolean;
+  message?: string;
+}
+
+export async function getRegion(country: string): Promise<RegionProfile> {
+  return request<RegionProfile>('GET', `/regions/${country}`);
+}
+
+export async function joinWaitlist(email: string, country: string, locale: 'es' | 'en'): Promise<void> {
+  await request('POST', '/regions/waitlist', { email, country, locale, notify_opt_in: true });
+}
+
+export async function getLegalVersions(): Promise<{ documents: Record<string, { version: string }> }> {
+  return request('GET', '/legal/versions.json');
+}
+
+export async function getConsents(): Promise<{
+  history: Array<{ doc_type: string; action: string; doc_version: string; created_at: string | null }>;
+  missing: string[];
+  revoked: string[];
+  ai_processing: boolean;
+  current_versions: Record<string, string>;
+}> {
+  return request('GET', '/consents');
+}
+
+export async function postConsent(body: {
+  doc_type: string;
+  action: 'granted' | 'revoked';
+  password?: string;
+  country?: string;
+}): Promise<{ missing: string[]; revoked: string[] }> {
+  return request('POST', '/consents', body);
+}
+
+export interface MetricLimitRow {
+  metric_key: string;
+  unit: string;
+  lower: number | null;
+  upper: number | null;
+  delta_max: number | null;
+  window_days: number | null;
+  enabled: boolean;
+  reference_label?: string;
+}
+
+export async function getLimits(): Promise<{ limits: MetricLimitRow[]; confirmed_at: string | null; reference_label: string }> {
+  return request('GET', '/metrics/limits');
+}
+
+export async function confirmLimits(limits?: MetricLimitRow[]): Promise<{ confirmed_at: string | null }> {
+  return request('POST', '/metrics/limits/confirm', limits ? { limits } : {});
 }
 
 // --- Profile -----------------------------------------------------------------

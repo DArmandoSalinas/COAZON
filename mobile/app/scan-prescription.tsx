@@ -6,7 +6,8 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Screen } from '@/components/ui';
 import { useLang } from '@/i18n';
-import { createMedication, parsePrescription, type MedicationInput, type ParsedMedication } from '@/services/api';
+import { createMedication, getConsents, parsePrescription, postConsent, type MedicationInput, type ParsedMedication } from '@/services/api';
+import { shouldGatePrescriptionScan } from '@/services/consentFlow';
 import { syncMedicationReminders } from '@/services/notifications';
 import { getMedications } from '@/services/api';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
@@ -110,7 +111,26 @@ export default function ScanPrescription() {
     }
   };
 
+  const gateThen = async (next: () => Promise<void>) => {
+    const consents = await getConsents().catch(() => null);
+    const allowed = !!consents?.ai_processing;
+    if (shouldGatePrescriptionScan(allowed) === 'explain') {
+      Alert.alert(t('scan.title'), t('launch.scanExplain'), [
+        { text: t('launch.manual'), style: 'cancel', onPress: () => router.back() },
+        {
+          text: t('launch.allowAi'),
+          onPress: () => {
+            void postConsent({ doc_type: 'ai_processing', action: 'granted' }).then(next).catch(() => setNotice(t('scan.unavailable')));
+          },
+        },
+      ]);
+      return;
+    }
+    await next();
+  };
+
   const takePhoto = async () => {
+    await gateThen(async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
       setNotice(t('scan.cameraDenied'));
@@ -119,9 +139,11 @@ export default function ScanPrescription() {
     }
     const r = await ImagePicker.launchCameraAsync({ quality: 0.7 });
     if (!r.canceled && r.assets[0]) handleImage(r.assets[0].uri);
+    });
   };
 
   const pickImage = async () => {
+    await gateThen(async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       setNotice(t('common.photosPermissionDenied'));
@@ -130,6 +152,7 @@ export default function ScanPrescription() {
     }
     const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] });
     if (!r.canceled && r.assets[0]) handleImage(r.assets[0].uri);
+    });
   };
 
   const toParsedInput = (m: ParsedMedication): MedicationInput => {

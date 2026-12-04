@@ -34,6 +34,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#5E0C11"
       },
+      "allowBackup": false,
       "package": "com.coazon.app",
       "versionCode": 1,
       "runtimeVersion": {
@@ -75,6 +76,10 @@
         }
       ]
     ],
+    "locales": {
+      "es": "./locales/es.json",
+      "en": "./locales/en.json"
+    },
     "experiments": {
       "typedRoutes": true
     },

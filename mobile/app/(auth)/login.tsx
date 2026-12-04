@@ -4,6 +4,7 @@ import {
   Linking,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,7 +16,11 @@ import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
 import { ApiError } from '@/services/api';
 import { LegalUrls } from '@/constants/legal';
+import { COUNTRIES } from '@/constants/countries';
+import { ConsentBox } from '@/components/ConsentBox';
 import { Button } from '@/components/ui';
+import { getLegalVersions, getRegion, joinWaitlist } from '@/services/api';
+import { buildRegisterPayload, showsConsumerHealthBox, signupCanSubmit } from '@/services/consentFlow';
 import { HeartLogo } from '@/components/HeartLogo';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
@@ -39,6 +44,28 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [country, setCountry] = useState('MX');
+  const [regionEnabled, setRegionEnabled] = useState(true);
+  const [consumerRequired, setConsumerRequired] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [health, setHealth] = useState(false);
+  const [age, setAge] = useState(false);
+  const [consumerHealth, setConsumerHealth] = useState(false);
+  const [ai, setAi] = useState(false);
+  const [notifyEmail, setNotifyEmail] = useState('');
+  const [notified, setNotified] = useState(false);
+
+  const chooseCountry = async (code: string) => {
+    setCountry(code);
+    setNotified(false);
+    try {
+      const region = await getRegion(code);
+      setRegionEnabled(region.enabled);
+      setConsumerRequired(region.consumer_health_policy_required);
+    } catch {
+      setRegionEnabled(false);
+    }
+  };
 
   const strength = useMemo(() => passwordStrength(password), [password]);
   const strengthLabel =
@@ -55,7 +82,25 @@ export default function Login() {
     setLoading(true);
     try {
       if (mode === 'signin') await signIn(email.trim(), password);
-      else await signUp(email.trim(), password);
+      else {
+        const versionsRes = await getLegalVersions().catch(() => null);
+        const versions: Record<string, string> = {};
+        const docs = versionsRes?.documents ?? {};
+        for (const [key, value] of Object.entries(docs)) versions[key] = value.version;
+        await signUp(buildRegisterPayload({
+          email,
+          password,
+          country,
+          locale: 'es',
+          ageConfirmed: age,
+          terms,
+          health,
+          consumerHealth,
+          ai,
+          versions,
+          platform: Platform.OS,
+        }));
+      }
     } catch (e) {
       if (e instanceof ApiError) setError(e.message);
       else if (e instanceof Error && e.message) setError(e.message);
@@ -130,13 +175,82 @@ export default function Login() {
             <Text style={styles.hint}>{t('auth.passwordHint')}</Text>
           ) : null}
 
+          {mode === 'signup' ? (
+            <View style={styles.signupBlock}>
+              <Text style={styles.hint}>{t('launch.country')}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.countryRow}>
+                {COUNTRIES.map((c) => (
+                  <Pressable
+                    key={c.code}
+                    onPress={() => { void chooseCountry(c.code); }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: country === c.code }}
+                    style={[styles.countryChip, country === c.code && styles.countryChipOn]}
+                  >
+                    <Text style={[styles.countryText, country === c.code && styles.countryTextOn]}>{c.es}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+              {!regionEnabled ? (
+                <View>
+                  <Text style={styles.error}>{t('launch.notAvailable')}</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={t('launch.notifyEmail')}
+                    placeholderTextColor={Colors.textTertiary}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    accessibilityLabel={t('launch.notifyEmail')}
+                    value={notifyEmail}
+                    onChangeText={setNotifyEmail}
+                  />
+                  <Button
+                    label={t('launch.notifyButton')}
+                    variant="secondary"
+                    onPress={() => {
+                      void joinWaitlist(notifyEmail.trim(), country, 'es').then(() => setNotified(true)).catch((e) => {
+                        setError(e instanceof Error ? e.message : t('auth.errorGeneric'));
+                      });
+                    }}
+                  />
+                  {notified ? <Text style={styles.hint}>{t('launch.notifyThanks')}</Text> : null}
+                </View>
+              ) : (
+                <View>
+                  <Text style={styles.notice}>{t('launch.shortNotice')}</Text>
+                  <ConsentBox checked={terms} onToggle={() => setTerms((v) => !v)} label={t('launch.terms')} />
+                  <Text style={styles.link} onPress={() => Linking.openURL(LegalUrls.terms)}>{t('more.terms')}</Text>
+                  <Text style={styles.link} onPress={() => Linking.openURL(LegalUrls.privacyPolicy)}>{t('more.privacy')}</Text>
+                  <ConsentBox checked={health} highlighted onToggle={() => setHealth((v) => !v)} label={t('launch.health')} />
+                  <ConsentBox checked={age} onToggle={() => setAge((v) => !v)} label={t('launch.age')} />
+                  {showsConsumerHealthBox(country) ? (
+                    <ConsentBox checked={consumerHealth} onToggle={() => setConsumerHealth((v) => !v)} label={t('launch.consumerHealth')} />
+                  ) : null}
+                  <ConsentBox checked={ai} onToggle={() => setAi((v) => !v)} label={t('launch.aiOptional')} />
+                </View>
+              )}
+            </View>
+          ) : null}
+
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Button
             label={mode === 'signin' ? t('auth.signIn') : t('auth.createAccount')}
             onPress={submit}
             loading={loading}
-            disabled={!email || !password || (mode === 'signup' && strength === 'weak')}
+            disabled={
+              !email || !password || (mode === 'signup' && (
+                strength === 'weak' || !signupCanSubmit({
+                  country,
+                  regionEnabled,
+                  terms,
+                  health,
+                  age,
+                  consumerHealth,
+                  consumerHealthRequired: consumerRequired || showsConsumerHealthBox(country),
+                })
+              ))
+            }
             style={styles.submit}
           />
 
@@ -224,6 +338,14 @@ const styles = StyleSheet.create({
   switch: { alignItems: 'center', marginTop: Spacing.md },
   switchText: { ...Typography.subhead, color: Colors.textSecondary },
   switchLink: { color: Colors.primary, fontWeight: '700' },
+  signupBlock: { gap: Spacing.sm },
+  countryRow: { gap: Spacing.xs, paddingVertical: Spacing.xs },
+  countryChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.full, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border },
+  countryChipOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  countryText: { ...Typography.footnote, color: Colors.text },
+  countryTextOn: { color: Colors.textOnPrimary, fontWeight: '700' },
+  notice: { ...Typography.footnote, color: Colors.textSecondary },
+  link: { ...Typography.caption, color: Colors.primary, marginTop: -4 },
   disclaimer: {
     ...Typography.caption,
     color: Colors.textTertiary,

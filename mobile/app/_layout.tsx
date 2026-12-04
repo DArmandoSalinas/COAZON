@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Stack, useRouter, useSegments, useRootNavigationState } from 'expo-router';
+import { Stack, useRouter, useSegments, useRootNavigationState, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/source-sans-3';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { ReconsentModal } from '@/components/ReconsentModal';
 import { ProfileProvider, useProfile } from '@/context/ProfileContext';
 import { LanguageProvider, useLang } from '@/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -49,7 +50,7 @@ function ConnectionErrorGate({ onRetry }: { onRetry: () => void }) {
 }
 
 function RouteGuard() {
-  const { state } = useAuth();
+  const { state, gate } = useAuth();
   const { hasProfile, setHasProfile } = useProfile();
   const { t } = useLang();
   const router = useRouter();
@@ -95,7 +96,7 @@ function RouteGuard() {
         if (seq !== checkSeq.current) return;
         if (e instanceof ApiError) {
           if (e.status === 404) { setHasProfile(false); setCheckPhase('idle'); return; }
-          if (e.status === 401) { setCheckPhase('idle'); return; }
+          if (e.status === 401 || e.status === 428) { setCheckPhase('idle'); return; }
         }
         captureException(e, { area: 'route-guard.profile-check' });
         setCheckPhase('error');
@@ -131,6 +132,22 @@ function RouteGuard() {
       return;
     }
 
+    if (gate && !gate.consentOk) {
+      hideSplashOnce();
+      return;
+    }
+    const root = String(segments[0] ?? '');
+    if (gate && !gate.disclaimerAcknowledged) {
+      if (root !== 'disclaimer') router.replace('/disclaimer' as Href);
+      hideSplashOnce();
+      return;
+    }
+    if (gate && !gate.limitsConfirmed) {
+      if (root !== 'limits') router.replace('/limits' as Href);
+      hideSplashOnce();
+      return;
+    }
+
     if (hasProfile === null) {
       if (checkPhase === 'error') hideSplashOnce();
       return;
@@ -145,7 +162,7 @@ function RouteGuard() {
 
     const inAuthOrOnboarding = segments[0] === '(auth)' || segments[0] === 'onboarding';
     if (inAuthOrOnboarding) router.replace('/(tabs)');
-  }, [state, hasProfile, segments, checkPhase, router, navReady]);
+  }, [state, hasProfile, segments, checkPhase, router, navReady, gate]);
 
   if (state === 'authenticated' && hasProfile === null && checkPhase === 'error') {
     return <ConnectionErrorGate onRetry={runProfileCheck} />;
@@ -178,6 +195,7 @@ function RootLayout() {
           <AuthProvider>
             <ProfileProvider>
               <RouteGuard />
+              <ReconsentModal />
               <StatusBar style="dark" />
               <Stack
                 screenOptions={{
@@ -189,6 +207,9 @@ function RootLayout() {
                 <Stack.Screen name="index" />
                 <Stack.Screen name="(auth)" />
                 <Stack.Screen name="onboarding" />
+                <Stack.Screen name="disclaimer" />
+                <Stack.Screen name="limits" />
+                <Stack.Screen name="privacy" />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="studies" />
                 <Stack.Screen name="contacts" />

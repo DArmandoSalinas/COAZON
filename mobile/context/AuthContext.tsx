@@ -5,9 +5,8 @@
  * machine:
  *   'loading' -> ('authenticated' | 'unauthenticated')
  *
- * Because the token is not persisted, a cold start (app killed from the app
- * switcher) has no token and lands on login. Backgrounding keeps the process
- * alive, so the in-memory token survives and the user stays signed in.
+ * The session token is stored in expo-secure-store and cleared on sign-out
+ * and account deletion, along with the health cache and offline queue.
  *
  * When a token is present it is validated with GET /auth/me:
  *   - 200 → authenticated
@@ -26,23 +25,71 @@ import {
   login as apiLogin,
   register as apiRegister,
   saveToken,
+  setConsentRequiredHandler,
   setUnauthorizedHandler,
+  type Me,
 } from '@/services/api';
 import { identifyUser } from '@/services/observability';
 
 type AuthState = 'loading' | 'authenticated' | 'unauthenticated';
 
+export interface ConsentGate {
+  consentOk: boolean;
+  missing: string[];
+  revoked: string[];
+  disclaimerAcknowledged: boolean;
+  limitsConfirmed: boolean;
+  country: string | null;
+  hideMedNames: boolean;
+}
+
 interface AuthCtx {
   state: AuthState;
+  gate: ConsentGate | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
+  signUp: (body: Record<string, unknown>) => Promise<void>;
   signOut: () => Promise<void>;
+  refreshGate: () => Promise<void>;
+  noteConsentRequired: (missing: string[], revoked: string[]) => void;
+}
+
+function gateFromMe(me: Me): ConsentGate {
+  const missing = me.consent?.missing ?? [];
+  const revoked = me.consent?.revoked ?? [];
+  return {
+    consentOk: me.consent ? me.consent.ok : missing.length === 0,
+    missing,
+    revoked,
+    disclaimerAcknowledged: !!me.disclaimer_acknowledged,
+    limitsConfirmed: !!me.limits_confirmed,
+    country: me.country ?? null,
+    hideMedNames: me.hide_med_names !== false,
+  };
 }
 
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>('loading');
+  const [gate, setGate] = useState<ConsentGate | null>(null);
+
+  const refreshGate = useCallback(async () => {
+    const me = await getMe();
+    identifyUser(String(me.id));
+    setGate(gateFromMe(me));
+  }, []);
+
+  const noteConsentRequired = useCallback((missing: string[], revoked: string[]) => {
+    setGate((prev) => ({
+      consentOk: false,
+      missing,
+      revoked,
+      disclaimerAcknowledged: prev?.disclaimerAcknowledged ?? false,
+      limitsConfirmed: prev?.limitsConfirmed ?? false,
+      country: prev?.country ?? null,
+      hideMedNames: prev?.hideMedNames ?? true,
+    }));
+  }, []);
 
   const signOut = useCallback(async () => {
     await deleteToken();
@@ -61,6 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { clearDoseEventQueue } = await import('@/services/offlineQueue');
       await clearDoseEventQueue();
     } catch { /* ignore */ }
+    setGate(null);
     setState('unauthenticated');
   }, []);
 
@@ -77,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const me = await getMe();
           if (cancelled) return;
           identifyUser(String(me.id));
+          setGate(gateFromMe(me));
           setState('authenticated');
         } catch (e) {
           if (cancelled) return;
@@ -99,25 +148,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => { void signOut(); });
-    return () => setUnauthorizedHandler(null);
-  }, [signOut]);
+    setConsentRequiredHandler((payload) => {
+      noteConsentRequired(payload.missing ?? [], payload.revoked ?? []);
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+      setConsentRequiredHandler(null);
+    };
+  }, [signOut, noteConsentRequired]);
 
   const value = useMemo<AuthCtx>(() => ({
     state,
+    gate,
     signIn: async (email, password) => {
       const res = await apiLogin(email, password);
       await saveToken(res.access_token);
       setState('authenticated');
-      getMe().then((me) => identifyUser(String(me.id))).catch(() => {});
+      await refreshGate().catch(() => {});
     },
-    signUp: async (email, password) => {
-      const res = await apiRegister(email, password);
+    signUp: async (body) => {
+      const res = await apiRegister(body);
       await saveToken(res.access_token);
       setState('authenticated');
-      getMe().then((me) => identifyUser(String(me.id))).catch(() => {});
+      await refreshGate().catch(() => {});
     },
     signOut,
-  }), [state, signOut]);
+    refreshGate,
+    noteConsentRequired,
+  }), [state, gate, signOut, refreshGate, noteConsentRequired]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

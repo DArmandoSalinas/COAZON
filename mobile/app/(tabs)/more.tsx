@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, Screen } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useLang, type LangChoice } from '@/i18n';
-import { deleteAccount, getMe, getProfile } from '@/services/api';
+import { getMe, getProfile } from '@/services/api';
 import { LegalUrls } from '@/constants/legal';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
@@ -42,6 +42,8 @@ export default function More() {
 
   const settingRows: MenuRow[] = [
     { icon: 'notifications-outline', label: t('more.notifications'), onPress: () => router.push('/notifications-settings') },
+    { icon: 'shield-checkmark-outline', label: t('more.privacyCenter'), onPress: () => router.push('/privacy' as Href) },
+    { icon: 'options-outline', label: t('more.limits'), onPress: () => router.push('/limits' as Href) },
   ];
 
   const langOptions: LangChoice[] = ['system', 'es', 'en'];
@@ -56,21 +58,7 @@ export default function More() {
 
   const confirmDeleteAccount = () => {
     tapLight();
-    Alert.alert(t('more.deleteAccount'), t('more.deleteAccountBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('more.deleteAccountConfirm'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteAccount();
-            await signOut();
-          } catch {
-            Alert.alert(t('more.deleteAccount'), t('more.deleteAccountError'));
-          }
-        },
-      },
-    ]);
+    router.push('/privacy' as Href);
   };
 
   const version = Constants.expoConfig?.version ?? '1.0.0';

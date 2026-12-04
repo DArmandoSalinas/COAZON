@@ -30,6 +30,7 @@ export default function Contacts() {
 
   return (
     <Screen title={t('contacts.title')} onBack={() => router.back()}>
+      <Text style={{ ...Typography.footnote, color: Colors.textSecondary, marginBottom: 12 }}>{t('launch.contactsPermission')}</Text>
       <Card style={styles.addCard}>
         <TextInput style={styles.input} value={name} onChangeText={setName} placeholder={t('contacts.name')} placeholderTextColor={Colors.textTertiary} />
         <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder={t('contacts.phone')} placeholderTextColor={Colors.textTertiary} keyboardType="phone-pad" />

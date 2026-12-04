@@ -11,6 +11,7 @@
  */
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
+import { DEFAULT_HIDE_MED_NAMES, doseNotificationCopy } from '@/services/consentFlow';
 import { AppState, Platform } from 'react-native';
 import { captureException } from './observability';
 import { parseISODateLocal } from './dates';
@@ -292,6 +293,8 @@ export async function refreshReminderWindow(meds?: ReminderMed[], t?: Translator
   _refreshing = true;
   try {
     const translator = _lastTranslator;
+    const hideRaw = await SecureStore.getItemAsync('coazon.notif.hideMedNames').catch(() => null);
+    const hideNames = hideRaw == null ? DEFAULT_HIDE_MED_NAMES : hideRaw !== '0';
     const granted = await ensurePermissions(translator);
     if (!granted) return false;
 
@@ -306,17 +309,22 @@ export async function refreshReminderWindow(meds?: ReminderMed[], t?: Translator
       now,
       horizonDays: 7,
       categoryId: DOSE_CATEGORY,
-      titleFor: (med) => (med.is_injection ? `💉 ${med.name}` : `💊 ${med.name}`),
-      bodyFor: (med) =>
-        med.dose
-          ? (translator ? translator('notif.medDoseBody', { dose: med.dose }) : `Es hora de tu dosis: ${med.dose}`)
-          : (translator ? translator('notif.medDoseBodyNoDose') : 'Es hora de tu dosis'),
+      titleFor: (med) => {
+        if (hideNames) return translator ? translator('notif.doseTitlePrivate') : doseNotificationCopy(med, true).title;
+        return med.is_injection ? `💉 ${med.name}` : `💊 ${med.name}`;
+      },
+      bodyFor: (med) => {
+        if (hideNames || !med.dose) {
+          return translator ? translator('notif.medDoseBodyNoDose') : doseNotificationCopy(med, true).body;
+        }
+        return translator ? translator('notif.medDoseBody', { dose: med.dose }) : doseNotificationCopy(med, false).body;
+      },
     });
 
     const endPlans = planTreatmentEndReminders(
       _lastMeds.map((m) => ({
         id: m.id,
-        name: m.name,
+        name: hideNames ? (translator ? translator('notif.hiddenMed') : 'tu medicamento') : m.name,
         course_type: m.course_type ?? 'continuous',
         end_date: m.end_date,
       })),

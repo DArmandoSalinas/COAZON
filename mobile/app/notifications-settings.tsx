@@ -51,6 +51,7 @@ export default function NotificationsSettings() {
 
   return (
     <Screen title={t('notif.title')} onBack={() => router.back()}>
+      <Text style={{ ...Typography.footnote, color: Colors.textSecondary, marginBottom: 12 }}>{t('launch.notifExplain')}</Text>
       <Card style={styles.card}>
         <View style={styles.rowBetween}>
           <View style={styles.flex}>
