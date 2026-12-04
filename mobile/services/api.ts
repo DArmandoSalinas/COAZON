@@ -348,6 +348,7 @@ export async function postConsent(body: {
   action: 'granted' | 'revoked';
   password?: string;
   country?: string;
+  age_confirmed?: boolean;
 }): Promise<{ missing: string[]; revoked: string[] }> {
   // A wrong confirmation password must not end the session.
   return request('POST', '/consents', body, { signOutOn401: !body.password });

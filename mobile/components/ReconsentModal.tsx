@@ -8,6 +8,7 @@ import { ApiError, exportAccount, postConsent } from '@/services/api';
 import { Share } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { Button } from '@/components/ui';
+import { friendlyError } from '@/services/errors';
 
 const DOC_LABEL: Record<string, 'launch.terms' | 'launch.health' | 'launch.consumerHealth' | 'launch.aiOptional'> = {
   privacy_policy: 'launch.terms',
@@ -33,6 +34,7 @@ function ReconsentForm() {
   const { t, lang } = useLang();
   const { gate, refreshGate, deleteAccountAndWipe, signOut } = useAuth();
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [age, setAge] = useState(false);
   const [password, setPassword] = useState('');
   const [country, setCountry] = useState(gate?.country ?? '');
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,8 @@ function ReconsentForm() {
   const needsCountry = (gate?.missing ?? []).includes('country');
   const needsPassword = missing.includes('health_data_consent');
   const canSave =
-    missing.every((doc) => doc === 'ai_processing' || !!checked[boxKey(doc)])
+    age
+    && missing.every((doc) => doc === 'ai_processing' || !!checked[boxKey(doc)])
     && (!needsPassword || password.length > 0)
     && (!needsCountry || !!country);
 
@@ -63,16 +66,17 @@ function ReconsentForm() {
           action: 'granted',
           password: doc === 'health_data_consent' ? password : undefined,
           country: country || undefined,
+          age_confirmed: age,
         });
       }
       if ((gate?.missing ?? []).includes('country') && country && missing.length === 0) {
-        await postConsent({ doc_type: 'privacy_policy', action: 'granted', country });
+        await postConsent({ doc_type: 'privacy_policy', action: 'granted', country, age_confirmed: age });
       }
       await refreshGate();
     } catch (e) {
-      const wrong = e instanceof ApiError && (e.status === 401 || e.status === 403);
+      const wrong = e instanceof ApiError && (e.status === 401 || e.status === 403) && !(e.detail && typeof e.detail === 'object');
       if (wrong) setPassword('');
-      setSaveError(wrong ? t('launch.deleteWrongPassword') : t('common.saveError'));
+      setSaveError(wrong ? t('launch.deleteWrongPassword') : friendlyError(e, t, 'common.saveError'));
     } finally {
       setBusy(false);
     }
@@ -92,6 +96,8 @@ function ReconsentForm() {
             ))}
           </View>
         ) : null}
+        {/* Same age confirmation as sign-up. */}
+        <ConsentBox checked={age} onToggle={() => setAge((v) => !v)} label={t('launch.age')} />
         {boxes.map((key) => (
           <ConsentBox
             key={key}

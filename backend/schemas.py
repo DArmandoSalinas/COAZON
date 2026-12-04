@@ -67,6 +67,9 @@ class ConsentActionIn(BaseModel):
     app_version: str = Field(default="", max_length=32)
     platform: str = Field(default="", max_length=24)
     country: str | None = Field(default=None, max_length=2)
+    # Re-consent asks for the same age confirmation as sign-up. None = older
+    # app build that did not send it; False is rejected for required documents.
+    age_confirmed: bool | None = None
 
 
 class LimitIn(BaseModel):

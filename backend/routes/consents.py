@@ -64,6 +64,9 @@ def act_on_consent(
         if not body.password or not verify_password(body.password, user.password_hash):
             # 403 keeps the session: a 401 would make the app sign the person out.
             raise HTTPException(status_code=403, detail="Confirma tu contraseña para este consentimiento.")
+    if body.action == "granted" and body.doc_type in legal_versions.REQUIRED_AT_SIGNUP and body.age_confirmed is False:
+        min_age = public_profile(normalize_country(body.country or user.country or ""))["min_age"]
+        raise HTTPException(status_code=422, detail=f"Debes confirmar que tienes al menos {min_age} años.")
     if body.country:
         cc = normalize_country(body.country)
         profile = public_profile(cc)
@@ -79,7 +82,8 @@ def act_on_consent(
         doc_type=body.doc_type,
         action=body.action,
         request=request,
-        method="checkbox+password_auth" if body.password else "in_app",
+        method=("checkbox+password_auth" if body.password else "in_app")
+        + ("+age_confirmed" if body.age_confirmed else ""),
         app_version=body.app_version,
         platform=body.platform,
         locale=user.locale or "es",

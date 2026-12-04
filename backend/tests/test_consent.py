@@ -129,3 +129,18 @@ def test_ai_blocked_without_consent(auth_client):
     assert nl.json()["ai_available"] is False
     assert nl.json()["reason"] == "consent_required"
     assert nl.json()["understood"] is True
+
+
+def test_reconsent_rejects_unconfirmed_age(auth_client):
+    auth_client.post("/consents", json={"doc_type": "health_data_consent", "action": "revoked"})
+    denied = auth_client.post("/consents", json={
+        "doc_type": "health_data_consent", "action": "granted", "password": "corazon123", "age_confirmed": False,
+    })
+    assert denied.status_code == 422
+    assert "18" in denied.json()["detail"]
+    ok = auth_client.post("/consents", json={
+        "doc_type": "health_data_consent", "action": "granted", "password": "corazon123", "age_confirmed": True,
+    })
+    assert ok.status_code == 200, ok.text
+    latest = auth_client.get("/consents").json()["latest"]["health_data_consent"]
+    assert latest["method"] == "checkbox+password_auth+age_confirmed"
