@@ -18,6 +18,7 @@ import {
   type Study,
 } from '@/services/api';
 import { localISODate } from '@/services/dates';
+import { formatDate, parseServerDate } from '@/services/datetime';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
@@ -28,12 +29,12 @@ const STATUS_CYCLE: Record<Study['status'], Study['status']> = {
 };
 
 function apptDateISO(a: Appointment): string {
-  const d = new Date(a.scheduled_at);
+  const d = parseServerDate(a.scheduled_at);
   return localISODate(d);
 }
 
 export default function Studies() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [studies, setStudies] = useState<Study[]>([]);
   const [appts, setAppts] = useState<Appointment[]>([]);
@@ -156,7 +157,7 @@ export default function Studies() {
             <Card key={a.id} style={styles.row}>
               <Pressable onPress={() => startEdit(a)} style={styles.rowBody} accessibilityRole="button">
                 <Text style={styles.rowTitle}>{a.title}</Text>
-                <Text style={styles.rowSub}>{new Date(a.scheduled_at).toLocaleDateString()}{a.location ? ` · ${a.location}` : ''}</Text>
+                <Text style={styles.rowSub}>{formatDate(a.scheduled_at, lang, { day: 'numeric', month: 'short', year: 'numeric' })}{a.location ? ` · ${a.location}` : ''}</Text>
                 <Text style={styles.editHint}>{t('common.edit')}</Text>
               </Pressable>
               <Pressable onPress={() => { deleteAppointment(a.id).then(load); }} hitSlop={8}>

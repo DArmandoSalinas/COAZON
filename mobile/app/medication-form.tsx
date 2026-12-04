@@ -33,6 +33,7 @@ import {
   DEFAULT_END_REMINDER,
 } from '@/services/notifications';
 import { addDaysISO, daysUntilISO, inclusiveDurationDays, localISODate, parseISODateLocal } from '@/services/dates';
+import { formatDate } from '@/services/datetime';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { notifySuccess, tapLight } from '@/services/haptics';
 
@@ -43,7 +44,7 @@ const LEAD_PRESETS = [1, 2, 3];
 const EXTEND_PRESETS = [7, 14, 30];
 
 export default function MedicationForm() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const editId = params.id ? Number(params.id) : null;
@@ -110,8 +111,8 @@ export default function MedicationForm() {
 
   const endDateLabel = useMemo(() => {
     const d = parseISODateLocal(endDate);
-    return d ? d.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : '';
-  }, [endDate]);
+    return d ? formatDate(d, lang, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  }, [endDate, lang]);
 
   const extendBy = (delta: number) => {
     tapLight();
@@ -481,7 +482,7 @@ export default function MedicationForm() {
               <View style={styles.logList}>
                 {injections.slice(0, 5).map((inj) => (
                   <Text key={inj.id} style={styles.logItem}>
-                    {new Date(inj.applied_at).toLocaleDateString()} · {t(`medForm.site_${inj.site}`)}
+                    {formatDate(inj.applied_at, lang, { day: 'numeric', month: 'short', year: 'numeric' })} · {t(`medForm.site_${inj.site}`)}
                   </Text>
                 ))}
               </View>

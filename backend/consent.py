@@ -138,6 +138,8 @@ def write_deletion_receipt(db: Session, user_id: int) -> DeletionReceipt:
 def _dt(value: datetime | None) -> str | None:
     if value is None:
         return None
+    if value.tzinfo is None:  # SQLite drops tzinfo; stored values are UTC
+        value = value.replace(tzinfo=timezone.utc)
     return value.isoformat()
 
 

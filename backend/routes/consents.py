@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 import legal_versions
-from consent import has_current_grant, latest_consents, missing_required, record_consent
+from consent import _dt as iso_utc, has_current_grant, latest_consents, missing_required, record_consent
 from database import get_db
 from models import ConsentRecord, User
 from regions import normalize_country, public_profile
@@ -28,7 +28,7 @@ def _out(row: ConsentRecord) -> dict:
         "locale": row.locale,
         "app_version": row.app_version,
         "platform": row.platform,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "created_at": iso_utc(row.created_at),
     }
 
 

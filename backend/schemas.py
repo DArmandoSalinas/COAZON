@@ -2,10 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
-from typing import Literal, Optional
+from datetime import date, datetime, timezone
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
+def _assume_utc(v: Optional[datetime]) -> Optional[datetime]:
+    """Stored timestamps are UTC. SQLite drops tzinfo on read, so tag naive
+    values as UTC before they are serialized; the client then shows them in
+    the user's own time zone. Postgres timestamptz values pass through."""
+    if v is not None and v.tzinfo is None:
+        return v.replace(tzinfo=timezone.utc)
+    return v
+
+
+UTCDateTime = Annotated[datetime, AfterValidator(_assume_utc)]
+
 
 # --- Auth --------------------------------------------------------------------
 
@@ -231,7 +243,7 @@ class InjectionLogIn(BaseModel):
 
 class InjectionLogOut(BaseModel):
     id: int
-    applied_at: datetime
+    applied_at: UTCDateTime
     site: str
     note: str
 
@@ -247,9 +259,9 @@ class DoseEventIn(BaseModel):
 class DoseEventOut(BaseModel):
     id: int
     medication_id: int
-    scheduled_for: datetime
+    scheduled_for: UTCDateTime
     status: str
-    acted_at: Optional[datetime]
+    acted_at: Optional[UTCDateTime]
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -277,7 +289,7 @@ class MetricEntryOut(BaseModel):
     heart_rate: Optional[int]
     context: str
     note: str
-    measured_at: datetime
+    measured_at: UTCDateTime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -356,7 +368,7 @@ class AppointmentOut(BaseModel):
     id: int
     title: str
     location: str
-    scheduled_at: datetime
+    scheduled_at: UTCDateTime
     note: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -375,7 +387,7 @@ class MetricSummary(BaseModel):
     max: Optional[float] = None
     latest: Optional[float] = None
     latest_secondary: Optional[float] = None
-    latest_at: Optional[datetime] = None
+    latest_at: Optional[UTCDateTime] = None
 
 
 class ReportMedication(BaseModel):
@@ -432,7 +444,7 @@ class ReportPatientInfo(BaseModel):
 
 class ReportSummary(BaseModel):
     patient_name: str
-    generated_at: datetime
+    generated_at: UTCDateTime
     period_days: int
     patient: ReportPatientInfo = Field(default_factory=ReportPatientInfo)
     medications: list[ReportMedication]

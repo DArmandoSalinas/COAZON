@@ -16,6 +16,9 @@ import {
 } from '@/services/api';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
+import { formatDate, formatDateTime, type AppLang } from '@/services/datetime';
+
+const appLang = (l: string): AppLang => (l === 'en' ? 'en' : 'es');
 
 const PERIODS = [7, 30, 90];
 
@@ -254,7 +257,7 @@ export default function Report() {
                 {[...bpDiary].reverse().slice(0, 14).map((e) => (
                   <View key={e.id} style={styles.diaryRow}>
                     <Text style={styles.diaryDate}>
-                      {new Date(e.measured_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                      {formatDate(e.measured_at, lang, { weekday: 'short', day: 'numeric', month: 'short' })}
                       {e.context ? ` · ${e.context === 'am' ? t('metricForm.contextAm') : t('metricForm.contextPm')}` : ''}
                     </Text>
                     <Text style={styles.diaryVal}>
@@ -303,7 +306,7 @@ export default function Report() {
                   <View key={a.id} style={styles.medRow}>
                     <Text style={styles.medName}>{a.title || '—'}</Text>
                     <Text style={styles.medSub}>
-                      {new Date(a.scheduled_at).toLocaleDateString()}{a.location ? ` · ${a.location}` : ''}
+                      {formatDate(a.scheduled_at, lang, { day: 'numeric', month: 'short', year: 'numeric' })}{a.location ? ` · ${a.location}` : ''}
                     </Text>
                   </View>
                 ))}
@@ -347,7 +350,7 @@ function buildDiaryText(d: ReportSummary, diary: MetricEntry[], lang: string): s
     `${es ? 'Fecha' : 'Date'}\t${es ? 'Contexto' : 'Context'}\tSYS/DIA\t${es ? 'Pulso' : 'Pulse'}`,
   ];
   for (const e of diary) {
-    const when = new Date(e.measured_at).toLocaleString();
+    const when = formatDateTime(e.measured_at, appLang(lang));
     const ctx = e.context === 'am' ? (es ? 'mañana' : 'AM') : e.context === 'pm' ? (es ? 'noche' : 'PM') : '';
     lines.push(`${when}\t${ctx}\t${Math.round(e.value)}/${Math.round(e.value_secondary ?? 0)}\t${e.heart_rate ?? ''}`);
   }
@@ -373,7 +376,7 @@ function buildHtml(
   const statusEs: Record<string, string> = { requested: 'solicitado', scheduled: 'agendado', done: 'realizado' };
   const studiesHtml = d.studies.map((s) => `<li>${s.name} — ${es ? (statusEs[s.status] ?? s.status) : s.status}</li>`).join('');
   const apptsHtml = (d.appointments ?? []).map((a) =>
-    `<li>${new Date(a.scheduled_at).toLocaleDateString()} — ${a.title || '—'}${a.location ? ` (${a.location})` : ''}</li>`
+    `<li>${formatDate(a.scheduled_at, appLang(lang), { day: 'numeric', month: 'short', year: 'numeric' })} — ${a.title || '—'}${a.location ? ` (${a.location})` : ''}</li>`
   ).join('');
   const adherenceDetail = [
     d.adherence.unrecorded ? `${d.adherence.unrecorded} ${es ? 'sin registrar' : 'not logged'}` : '',
@@ -412,7 +415,7 @@ function buildHtml(
 
   const diaryHtml = diary.map((e) => {
     const ctx = e.context === 'am' ? t('metricForm.contextAm') : e.context === 'pm' ? t('metricForm.contextPm') : '';
-    return `<tr><td>${new Date(e.measured_at).toLocaleString()}</td><td>${ctx}</td><td>${Math.round(e.value)}/${Math.round(e.value_secondary ?? 0)}</td><td>${e.heart_rate ?? '—'}</td></tr>`;
+    return `<tr><td>${formatDateTime(e.measured_at, appLang(lang))}</td><td>${ctx}</td><td>${Math.round(e.value)}/${Math.round(e.value_secondary ?? 0)}</td><td>${e.heart_rate ?? '—'}</td></tr>`;
   }).join('');
 
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8" />
@@ -429,7 +432,7 @@ function buildHtml(
     .ai { background: #EEF1F4; border-radius: 8px; padding: 12px; font-size: 13px; }
   </style></head><body>
     <h1>COAZON</h1>
-    <div class="muted">${d.patient_name} · ${es ? 'Últimos' : 'Last'} ${d.period_days} ${es ? 'días' : 'days'} · ${new Date(d.generated_at).toLocaleString()}</div>
+    <div class="muted">${d.patient_name} · ${es ? 'Últimos' : 'Last'} ${d.period_days} ${es ? 'días' : 'days'} · ${formatDateTime(d.generated_at, appLang(lang))}</div>
     ${adherence}
     ${patientBits ? rows(es ? 'Datos del paciente' : 'Patient details', `<ul>${patientBits}</ul>`) : ''}
     ${aiText ? rows(es ? 'Resumen' : 'Summary', `<div class="ai">${aiText.replace(/\n/g, '<br/>')}</div>`) : ''}

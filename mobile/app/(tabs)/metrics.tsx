@@ -10,6 +10,7 @@ import { apiPaths, deleteMetricEntry, getLimits, getMetricEntries, readCachedGet
 import { outsideConfirmedLimit } from '@/services/consentFlow';
 import { BrandTint, Colors, Spacing, Typography, ZoneColors, type StatusZone } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
+import { formatDate, formatDateTime, formatTime } from '@/services/datetime';
 
 type MetricKey = 'blood_pressure' | 'heart_rate' | 'weight' | 'glucose';
 
@@ -29,7 +30,7 @@ function zoneFor(
 }
 
 export default function Metrics() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [metric, setMetric] = useState<MetricKey>('blood_pressure');
   const [days, setDays] = useState(90);
@@ -182,7 +183,7 @@ export default function Metrics() {
               <Text style={styles.latestUnit}>{unit}</Text>
             </View>
             <Text style={styles.latestDate}>
-              {new Date(latest.measured_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+              {formatDateTime(latest.measured_at, lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
             </Text>
             {latestZone ? <Text style={styles.zoneNote}>{t('metrics.zoneNote')}</Text> : null}
           </View>
@@ -252,9 +253,9 @@ export default function Metrics() {
                 <View key={e.id} style={[styles.readingRow, i < arr.length - 1 && styles.readingRowBorder]}>
                   <View style={styles.readingMeta}>
                     <Text style={styles.readingDate}>
-                      {new Date(e.measured_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                      {formatDate(e.measured_at, lang, { weekday: 'short', day: 'numeric', month: 'short' })}
                       {' · '}
-                      {new Date(e.measured_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                      {formatTime(e.measured_at, lang)}
                     </Text>
                     <Text style={styles.readingContext}>
                       {e.context === 'am' ? t('metricForm.contextAm') : e.context === 'pm' ? t('metricForm.contextPm') : ''}

@@ -28,13 +28,14 @@ import {
 } from '@/services/offlineQueue';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
 import { addDaysISO, localISODate } from '@/services/dates';
+import { formatDate, parseServerDate } from '@/services/datetime';
 import { isLateNight } from '@/services/measuredAt';
 import { protocolSlotsForDay } from '@/services/bpProtocol';
 import { todaysSlots, wallClockFromScheduledFor, type DoseSlot } from '@/services/schedule';
 import { notifySuccess, tapMedium } from '@/services/haptics';
 
 function daysUntil(iso: string): number {
-  const target = new Date(iso);
+  const target = parseServerDate(iso);
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   const t = new Date(target);
@@ -43,7 +44,7 @@ function daysUntil(iso: string): number {
 }
 
 export default function Today() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [meds, setMeds] = useState<Medication[]>([]);
   const [entries, setEntries] = useState<MetricEntry[]>([]);
@@ -54,8 +55,8 @@ export default function Today() {
   const [loadError, setLoadError] = useState(false);
 
   const dateLabel = useMemo(
-    () => new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
-    [],
+    () => formatDate(new Date(), lang, { weekday: 'long', day: 'numeric', month: 'long' }),
+    [lang],
   );
   const greeting = useMemo(() => {
     const h = new Date().getHours();

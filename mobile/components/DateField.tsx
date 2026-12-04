@@ -8,6 +8,7 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import { Ionicons } from '@expo/vector-icons';
 import { useLang } from '@/i18n';
 import { localISODate, parseISODateLocal } from '@/services/dates';
+import { formatDate } from '@/services/datetime';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
@@ -36,7 +37,7 @@ export function DateField({
   const label = useMemo(() => {
     const parsed = parseISODateLocal(value);
     if (!parsed) return placeholder || t('common.pickDate');
-    return parsed.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', {
+    return formatDate(parsed, lang, {
       day: 'numeric',
       month: 'long',
       year: 'numeric',

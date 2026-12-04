@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from alarms import evaluate_limits
-from consent import limits_snapshot, require_processing
+from consent import _dt as iso_utc, limits_snapshot, require_processing
 from database import get_db
 from models import LimitConfirmation, MetricEntry, MetricLimit, MetricType, User
 from schemas import (
@@ -107,7 +107,7 @@ def list_limits(user: User = Depends(get_current_user), db: Session = Depends(ge
     )
     return {
         "limits": [_limit_out(row) for row in rows],
-        "confirmed_at": latest.confirmed_at.isoformat() if latest else None,
+        "confirmed_at": iso_utc(latest.confirmed_at) if latest else None,
         "reference_label": "Valores de referencia generales; confirma con tu médico",
     }
 

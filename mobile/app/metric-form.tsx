@@ -27,13 +27,14 @@ import {
   type WhenState,
 } from '@/services/measuredAt';
 import { addDaysISO, localISODate } from '@/services/dates';
+import { formatDateTime } from '@/services/datetime';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { notifySuccess, notifyWarning, tapLight } from '@/services/haptics';
 
 type MetricKey = NlMetricKey;
 
 export default function MetricForm() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const params = useLocalSearchParams<{ metric?: string; context?: string; date?: string }>();
   const initial = (['blood_pressure', 'heart_rate', 'weight', 'glucose'].includes(params.metric || '')
@@ -69,10 +70,10 @@ export default function MetricForm() {
   const lateNight = isLateNight();
   const measuredPreview = useMemo(() => {
     const iso = resolveMeasuredAt(when);
-    return new Date(iso).toLocaleString(undefined, {
+    return formatDateTime(iso, lang, {
       weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
     });
-  }, [when]);
+  }, [when, lang]);
 
   const applyParsed = (res: {
     metric_key: string | null;
@@ -299,7 +300,7 @@ export default function MetricForm() {
                   accessibilityState={{ selected: active }}
                 >
                   <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>
-                    {formatDayChip(dayISO, t)}
+                    {formatDayChip(dayISO, t, new Date(), lang)}
                   </Text>
                 </Pressable>
               );

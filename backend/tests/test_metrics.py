@@ -63,3 +63,22 @@ def test_entries_listed_and_filtered(patient):
     weights = patient.get("/metrics/entries?metric_key=weight").json()
     assert len(weights) == 1
     assert weights[0]["metric_key"] == "weight"
+
+
+def test_timestamps_are_serialized_as_utc(patient):
+    """Even on SQLite (which drops tzinfo), timestamps leave the API tagged UTC
+    so the app can show them in the user's own time zone."""
+    patient.post("/metrics/entries", json={
+        "metric_key": "heart_rate", "value": 70, "measured_at": "2026-12-04T20:15:00Z",
+    })
+    rows = patient.get("/metrics/entries").json()
+    stamp = rows[0]["measured_at"]
+    assert stamp.endswith("Z") or stamp.endswith("+00:00"), stamp
+    assert stamp.startswith("2026-12-04T20:15:00")
+    _confirm(patient)
+    confirmed = patient.get("/metrics/limits").json()["confirmed_at"]
+    assert confirmed.endswith("+00:00"), confirmed
+    consents = patient.get("/consents").json()
+    first = (consents.get("records") or consents.get("history") or [])
+    for row in first:
+        assert row["created_at"].endswith("+00:00"), row

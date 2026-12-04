@@ -4,6 +4,7 @@
  * Patients often log at midnight (or days later). These helpers pick sensible
  * defaults and build a timezone-correct `measured_at` for the API.
  */
+import { formatDate, type AppLang } from './datetime';
 import { addDaysISO, localISODate, parseISODateLocal } from './dates';
 
 export type DayPart = 'now' | 'am' | 'pm';
@@ -90,13 +91,14 @@ export function formatDayChip(
   dayISO: string,
   t: (key: string, vars?: Record<string, string | number>) => string,
   now: Date = new Date(),
+  lang: AppLang = 'es',
 ): string {
   const today = localISODate(now);
   if (dayISO === today) return t('metricForm.whenToday');
   if (dayISO === addDaysISO(today, -1)) return t('metricForm.whenYesterday');
   const d = parseISODateLocal(dayISO);
   if (!d) return dayISO;
-  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return formatDate(d, lang, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 /**
