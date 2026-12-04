@@ -134,7 +134,7 @@ export default function Login() {
             <View style={styles.glowInner} />
             <HeartLogo size={132} />
           </View>
-          <Text style={styles.title}>{t('auth.welcomeTitle')}</Text>
+          <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.6}>{t('auth.welcomeTitle')}</Text>
           <Text style={styles.body}>{t('auth.welcomeBody')}</Text>
         </View>
 
