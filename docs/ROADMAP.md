@@ -1,0 +1,35 @@
+# Product roadmap
+
+Ranked after a pass on the current app. Impact is what a person notices. Effort is build time. Risk is privacy or medical-claim exposure.
+
+Anything that needs a new consent, a new processor, or a lawyer stays in the last section and is not built.
+
+## Do next, inside the current rules
+
+| Rank | Item | Impact | Effort | Risk |
+|---|---|---|---|---|
+| 1 | Welcome line says what the app is: a diary, reminders, and a summary. Done in the copy change next to this note. | Medium | Low | Low. Removes "heart care" wording. |
+| 2 | App Store screenshots at 1320×2868 and 1284×2778, ES and EN, with a demo account already past consent and limits. The booted iPhone 17 Pro captures 1206×2622, which is not a required size. | High for review | Medium | Low if the shots show logging, not a clinical judgment. |
+| 3 | Empty states on Today, medications, and metrics that name the next action in one sentence. | Medium | Low | Low |
+| 4 | Ask for an App Store review only after a person has saved a record and a reminder, using StoreKit. No new data leaves the phone beyond Apple, which is already the store. | Medium | Low | Low. Still a new native call, so it needs the EAS build. |
+| 5 | Offline queue already exists. Show a quiet "se enviará cuando haya red" when a save is waiting, and clear it on logout (already cleared). | Medium | Low | Low |
+
+## Later, still no new processor
+
+| Item | Impact | Effort | Risk |
+|---|---|---|---|
+| Home-screen widget for the next reminder, with the medication name hidden by the same default as notifications | High | High | Lock-screen text must stay name-free |
+| Live Activity for the next dose, same name-hiding rule | Medium | High | Same |
+| Siri / App Intents to open "add a reading" | Medium | High | The shortcut must not speak a health value back |
+| Refill reminder based on the end date the person already entered | Medium | Medium | Copy stays a reminder, not a supply instruction |
+| Onboarding that is three screens: country and consent, limits, first reminder | Medium | Medium | Must not skip the consent checkboxes |
+
+## Needs Diego or counsel — not built
+
+| Item | Why it waits |
+|---|---|
+| Apple Health read or write for blood pressure and medications | New health permission and a new disclosure. Confirm it does not make the app a device that monitors a condition. |
+| Caregiver sharing | Sharing health data with another person. The share-consent document exists and is not requested in v1. Counsel has to say when to ask. |
+| A second PDF path or email-to-doctor | The report share already exists. Sending it ourselves would be a new recipient. |
+| EU or UK availability | Representatives are still placeholders. |
+| Turning Sentry on | No DSN today. If it is turned on, confirm scrubbing and the DPA first. |
