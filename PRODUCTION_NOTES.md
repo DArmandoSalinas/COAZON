@@ -15,7 +15,9 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    |---|---|
    | `COAZON_ENV` | `production` (boot fails fast on weak `SECRET_KEY` or missing/SQLite `DATABASE_URL`) |
    | `SECRET_KEY` | `python -c "import secrets; print(secrets.token_hex(32))"` |
-   | `ACCESS_TOKEN_EXPIRE_DAYS` | `30` (default) |
+   | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` (default). Short-lived access token; the app refreshes it |
+   | `REFRESH_TOKEN_EXPIRE_DAYS` | `30` (default). Sliding; each refresh extends the session |
+   | `SESSION_MAX_DAYS` | `180` (default). Hard cap from sign-in |
    | `ALLOWED_ORIGINS` | web origins only; native apps don't send `Origin`, so this can stay minimal |
    | `LOG_LEVEL` | `INFO` |
    | `OPENAI_API_KEY` | optional — leave unset to run without AI (app fully works manually) |
@@ -26,24 +28,28 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
 4. Verify: `GET /health` → 200 and `GET /ready` → 200 (`database: true`).
 5. **Legal pages:** static HTML under `/legal/`. Version `2026-12-04` lives in
    `backend/legal_versions.py`. Bump procedure: edit `legal/*.html`, set
-   `DOC_VERSION`, copy into `backend/legal/`, deploy. People who accepted an
+   `DOC_VERSION`, publish `backend/legal/` with `python backend/legal_render.py`, deploy.
+   Operator details (legal name, RFC, governing city, and the pending address,
+   privacy email, EU/UK representatives, privacy officer) live only in
+   `legal/operator.json`; `legal/*.html` are templates. People who accepted an
    older version get HTTP 428 and the re-consent screen. Do not describe the
    pages as fully compliant.
 
    ```bash
-   cp legal/*.html backend/legal/
+   python backend/legal_render.py && python backend/legal_render.py --check
    curl -sI https://api-production-5ee0.up.railway.app/legal/privacy.html
    curl -s https://api-production-5ee0.up.railway.app/legal/versions.json
    ```
 
 6. **Schema / Alembic:** boot still calls `create_all` for brand-new databases.
-   Alembic revisions: `a762584f3328` (original tables), then `c4e8a1b2d3f0`
-   (country, consents, user-set limits). Run the upgrade on production
-   **before** this app build talks to the API.
+   Alembic revisions, in order: `a762584f3328` (original tables), `c4e8a1b2d3f0`
+   (country, consents, user-set limits), `d5f1a7c3e9b2` (auth_sessions), then
+   **head `e7a2b4c6d8f1`** (rate_limit_hits, login_guards). Run the upgrade on
+   production **before** this app build talks to the API.
 
    The existing Railway database was created by `create_all`, not by Alembic.
-   Do **not** run `alembic stamp head` now. Head is `c4e8a1b2d3f0`, and stamping
-   head would mark the consent migration as applied without creating the tables.
+   Do **not** run `alembic stamp head` now. Head is `e7a2b4c6d8f1`, and stamping
+   head would mark later migrations as applied without creating their tables.
 
    If this database has never been stamped:
 
@@ -64,7 +70,12 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    on production. Do **not** rely on `create_all` to alter existing tables.
 
 Notes:
-- Rate limiting is in-memory (single instance). If you scale horizontally, move it to Redis.
+- Rate limiting and the login backoff are stored in the application database
+  (`rate_limit_hits`, `login_guards`), so several API instances share them. No Redis.
+- **Sessions:** access tokens now name a row in `auth_sessions` and last 30
+  minutes; refresh tokens rotate. Tokens issued by the previous backend (30-day,
+  no session id) are refused after this deploy, so everyone signs in once more.
+  Sign-out, password change (other devices), and account deletion revoke sessions.
 - Tests: `cd backend && .venv/bin/python -m pytest`.
 
 ## Mobile (EAS)
@@ -103,8 +114,8 @@ Both sides ship **disabled by default** and are safe no-ops until configured:
 
 1. Create two Sentry projects (e.g. `coazon-mobile`, `coazon-api`).
 2. Mobile: set `EXPO_PUBLIC_SENTRY_DSN` in `eas.json` env (both profiles) or as an
-   EAS env var; replace `YOUR_SENTRY_ORG` in `app.json` → `@sentry/react-native/expo`
-   plugin options.
+   EAS env var. The `@sentry/react-native/expo` plugin in `app.json` has no
+   organization set; it reads `SENTRY_ORG` / `SENTRY_PROJECT` from EAS secrets.
 3. Source maps: add `SENTRY_AUTH_TOKEN` as an EAS secret and remove
    `SENTRY_DISABLE_AUTO_UPLOAD` from `eas.json` (it is set to keep builds green
    while Sentry is unconfigured). Local Release builds also need

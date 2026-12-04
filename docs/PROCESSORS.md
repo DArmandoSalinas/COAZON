@@ -40,3 +40,7 @@ What it does not cover: data the person shares out of the app (the JSON export, 
 3. Register a domain and point `EXPO_PUBLIC_LEGAL_BASE_URL` at it, for example `https://coazon.app/legal/`.
 4. Appoint EU and UK representatives before enabling those store regions.
 5. Send the legal HTML to a professional. Use LEGAL_REVIEW_CHECKLIST.md.
+
+Photos sent to the AI: the prescription import re-encodes the picked photo to JPEG on the phone (expo-image-manipulator), which drops EXIF, and the API strips metadata again before forwarding (`backend/image_meta.py`: EXIF/GPS, XMP, IPTC, comments in JPEG, PNG, WebP; Exif/XMP items inside HEIC). Files that are not JPEG, PNG, WebP, or HEIC are not forwarded. The image is not stored by COAZON.
+
+Sessions: sign-in creates a row in `auth_sessions` (random id, SHA-256 of the refresh token, times, revocation reason; no device or location data). Access tokens last 30 minutes; refresh tokens rotate. Sign-out, a password change (other devices), and account deletion revoke sessions. Sign-in failures are counted per account **and** IP in `login_guards`, with hashed email and IP, and old rows are cleaned up after a day.
