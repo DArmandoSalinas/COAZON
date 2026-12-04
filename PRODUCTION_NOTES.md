@@ -37,25 +37,31 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    ```
 
 6. **Schema / Alembic:** boot still calls `create_all` for brand-new databases.
-   Alembic revisions: `a762584f3328`, then `c4e8a1b2d3f0` (country, consents,
-   user-set limits). On the **existing** Railway
-   Postgres (already created by `create_all`), stamp once so future migrations
-   apply cleanly:
+   Alembic revisions: `a762584f3328` (original tables), then `c4e8a1b2d3f0`
+   (country, consents, user-set limits). Run the upgrade on production
+   **before** this app build talks to the API.
+
+   The existing Railway database was created by `create_all`, not by Alembic.
+   Do **not** run `alembic stamp head` now. Head is `c4e8a1b2d3f0`, and stamping
+   head would mark the consent migration as applied without creating the tables.
+
+   If this database has never been stamped:
 
    ```bash
    cd backend
-   # against the production DATABASE_URL (Railway shell or local with URL set):
-   alembic stamp head
+   # against the production DATABASE_URL
+   alembic stamp a762584f3328
+   alembic upgrade head
    ```
 
-   For the **next** schema change:
+   If it was already stamped at `a762584f3328` (the old head, before this release):
 
    ```bash
-   alembic revision --autogenerate -m "describe change"
-   alembic upgrade head   # run against prod before this release; do not rely on create_all
+   alembic upgrade head
    ```
 
-   Do **not** rely on `create_all` to alter existing tables — it never will.
+   For a later schema change: `alembic revision`, then `alembic upgrade head`
+   on production. Do **not** rely on `create_all` to alter existing tables.
 
 Notes:
 - Rate limiting is in-memory (single instance). If you scale horizontally, move it to Redis.
@@ -109,6 +115,6 @@ Both sides ship **disabled by default** and are safe no-ops until configured:
 
 ## Invariants to preserve
 
-- Alarms are deterministic threshold rules (`backend/seed.py`, `routes/metrics.py`). Never AI.
+- Alarms compare a reading with limits the person confirmed (`backend/alarms.py`). They stay silent until that confirmation. Never AI.
 - Every AI endpoint returns 200 with `ai_available: false` when no key is set; manual flows always work.
 - ES/EN dictionaries in `mobile/i18n/translations.ts` must stay key-for-key in sync (`en: typeof es` enforces this at compile time).

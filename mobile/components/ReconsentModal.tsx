@@ -24,6 +24,7 @@ export function ReconsentModal() {
   const [password, setPassword] = useState('');
   const [country, setCountry] = useState(gate?.country ?? '');
   const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const missing = (gate?.missing ?? []).filter((item) => item !== 'country');
   const revoked = gate?.revoked ?? [];
@@ -89,13 +90,23 @@ export function ReconsentModal() {
         ) : null}
         <Button label={t('common.save')} onPress={accept} loading={busy} />
         <Button label={t('launch.declineExport')} variant="secondary" onPress={() => { void exportAccount().then((data) => Share.share({ message: JSON.stringify(data) })); }} />
+        {deleteError ? <Text style={styles.body}>{deleteError}</Text> : null}
         <Button
           label={t('launch.declineDelete')}
           variant="secondary"
           onPress={() => {
             void (async () => {
-              if (password) await deleteAccount(password).catch(() => {});
-              await signOut();
+              setDeleteError(null);
+              if (!password) {
+                setDeleteError(t('launch.deletePassword'));
+                return;
+              }
+              try {
+                await deleteAccount(password);
+                await signOut();
+              } catch {
+                setDeleteError(t('more.deleteAccountError'));
+              }
             })();
           }}
         />

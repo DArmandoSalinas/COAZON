@@ -23,6 +23,7 @@ The data is in the strictest category in the regions we care about. A wrong aler
 | Data leaves the country | Processor list and a transfer note | Sign SCCs/DPAs. Quebec transfer assessment before treating that as settled |
 | EU/UK users with no representative | Registration stays closed until the env vars are set | Appoint the representatives |
 | A breach | Playbook in INCIDENT_RESPONSE.md | Name the people who will actually send the notices |
+| Health logs copied into a cloud backup | Android `allowBackup` is false. Tokens are in SecureStore | iOS backup exclusion of the cache directory is not set |
 
 ## Outcome of this draft
 

@@ -88,9 +88,16 @@ export default function PrivacyCenter() {
   };
 
   const remove = async () => {
-    if (!password) return;
-    await deleteAccount(password);
-    await signOut();
+    if (!password) {
+      Alert.alert(t('more.deleteAccount'), t('launch.deletePassword'));
+      return;
+    }
+    try {
+      await deleteAccount(password);
+      await signOut();
+    } catch {
+      Alert.alert(t('more.deleteAccount'), t('more.deleteAccountError'));
+    }
   };
 
   const mail = () => {

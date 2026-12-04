@@ -6,6 +6,7 @@ import {
   DEFAULT_HIDE_MED_NAMES,
   doseNotificationCopy,
   emergencyDial,
+  outsideConfirmedLimit,
   showsConsumerHealthBox,
   shouldGatePrescriptionScan,
   signupCanSubmit,
@@ -80,6 +81,18 @@ describe('privacy behaviors', () => {
 
   test('logout and deletion clear token, cache, queue, and notifications', () => {
     expect(wipePlan().clears).toEqual(['token', 'cache', 'queue', 'notifications']);
+  });
+
+  test('colors follow confirmed limits only', () => {
+    const limits = [
+      { metric_key: 'blood_pressure', lower: 90, upper: 180 },
+      { metric_key: 'blood_pressure_diastolic', lower: 60, upper: 110 },
+      { metric_key: 'heart_rate', lower: null, upper: null },
+    ];
+    expect(outsideConfirmedLimit(false, limits, 'blood_pressure', 185, 70)).toBeNull();
+    expect(outsideConfirmedLimit(true, limits, 'blood_pressure', 185, 70)).toBe('outside');
+    expect(outsideConfirmedLimit(true, limits, 'blood_pressure', 120, 80)).toBe('inside');
+    expect(outsideConfirmedLimit(true, limits, 'heart_rate', 200, null)).toBeNull();
   });
 
   test('the region emergency number is used', () => {

@@ -121,3 +121,36 @@ export function emergencyDial(emergencyNumber: string): string {
 export function wipePlan(): { clears: string[] } {
   return { clears: ['token', 'cache', 'queue', 'notifications'] };
 }
+
+export interface LimitBounds {
+  metric_key: string;
+  lower: number | null;
+  upper: number | null;
+}
+
+/**
+ * Color a reading only against limits the person confirmed.
+ * Null means there is no confirmed bound to compare, so the screen stays uncolored.
+ */
+export function outsideConfirmedLimit(
+  confirmed: boolean,
+  limits: LimitBounds[],
+  metricKey: string,
+  value: number,
+  secondary?: number | null,
+): 'inside' | 'outside' | null {
+  if (!confirmed) return null;
+  const checks: Array<[number | null | undefined, string]> = [[value, metricKey]];
+  if (metricKey === 'blood_pressure') checks.push([secondary, 'blood_pressure_diastolic']);
+  const flags: boolean[] = [];
+  for (const [reading, key] of checks) {
+    if (reading == null) continue;
+    const row = limits.find((item) => item.metric_key === key);
+    if (!row || (row.lower == null && row.upper == null)) continue;
+    const above = row.upper != null && reading > row.upper;
+    const below = row.lower != null && reading < row.lower;
+    flags.push(above || below);
+  }
+  if (flags.length === 0) return null;
+  return flags.some(Boolean) ? 'outside' : 'inside';
+}

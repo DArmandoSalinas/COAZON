@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
 import { ApiError } from '@/services/api';
-import { LegalUrls } from '@/constants/legal';
+import { LegalUrls, PRIVACY_EMAIL } from '@/constants/legal';
 import { COUNTRIES } from '@/constants/countries';
 import { ConsentBox } from '@/components/ConsentBox';
 import { Button } from '@/components/ui';
@@ -36,7 +36,7 @@ function passwordStrength(password: string): 'weak' | 'ok' | 'strong' {
 }
 
 export default function Login() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { signIn, signUp } = useAuth();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
@@ -91,7 +91,7 @@ export default function Login() {
           email,
           password,
           country,
-          locale: 'es',
+          locale: lang,
           ageConfirmed: age,
           terms,
           health,
@@ -113,7 +113,7 @@ export default function Login() {
   const openHelp = () => {
     tapLight();
     Linking.openURL(LegalUrls.support).catch(() => {
-      Linking.openURL('mailto:salinas.diegoarmando03@hotmail.com?subject=Recuperaci%C3%B3n%20COAZON').catch(() => {});
+      Linking.openURL(`mailto:${PRIVACY_EMAIL}?subject=COAZON`).catch(() => {});
     });
   };
 
@@ -187,7 +187,7 @@ export default function Login() {
                     accessibilityState={{ selected: country === c.code }}
                     style={[styles.countryChip, country === c.code && styles.countryChipOn]}
                   >
-                    <Text style={[styles.countryText, country === c.code && styles.countryTextOn]}>{c.es}</Text>
+                    <Text style={[styles.countryText, country === c.code && styles.countryTextOn]}>{lang === 'en' ? c.en : c.es}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -208,7 +208,7 @@ export default function Login() {
                     label={t('launch.notifyButton')}
                     variant="secondary"
                     onPress={() => {
-                      void joinWaitlist(notifyEmail.trim(), country, 'es').then(() => setNotified(true)).catch((e) => {
+                      void joinWaitlist(notifyEmail.trim(), country, lang).then(() => setNotified(true)).catch((e) => {
                         setError(e instanceof Error ? e.message : t('auth.errorGeneric'));
                       });
                     }}

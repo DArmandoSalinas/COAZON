@@ -6,7 +6,8 @@ import { Button, Card, EmptyState, Pill, Screen, SectionHeader } from '@/compone
 import { DisclaimerFooter } from '@/components/DisclaimerFooter';
 import { LineChart, type LineSeries } from '@/components/charts';
 import { useLang } from '@/i18n';
-import { apiPaths, deleteMetricEntry, getMetricEntries, readCachedGet, type MetricEntry } from '@/services/api';
+import { apiPaths, deleteMetricEntry, getLimits, getMetricEntries, readCachedGet, type MetricEntry, type MetricLimitRow } from '@/services/api';
+import { outsideConfirmedLimit } from '@/services/consentFlow';
 import { BrandTint, Colors, Spacing, Typography, ZoneColors, type StatusZone } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
@@ -14,26 +15,17 @@ type MetricKey = 'blood_pressure' | 'heart_rate' | 'weight' | 'glucose';
 
 const RANGES = [30, 90, 180];
 
-/**
- * Deterministic zone classification mirroring the doctor's thresholds seeded
- * on the backend. Pure arithmetic — never AI.
- */
-function bpZone(sys: number, dia: number | null): StatusZone {
-  if (sys > 180 || sys < 90 || (dia != null && (dia > 110 || dia < 60))) return 'danger';
-  if (sys > 130 || (dia != null && dia > 90)) return 'caution';
-  return 'normal';
-}
-
-function hrZone(hr: number): StatusZone {
-  if (hr < 40 || hr > 130) return 'danger';
-  if (hr < 50 || hr > 100) return 'caution';
-  return 'normal';
-}
-
-function glucoseZone(g: number): StatusZone {
-  if (g < 54 || g > 250) return 'danger';
-  if (g < 70 || g > 180) return 'caution';
-  return 'normal';
+function zoneFor(
+  confirmed: boolean,
+  limits: MetricLimitRow[],
+  metric: MetricKey,
+  value: number,
+  secondary: number | null,
+): StatusZone | null {
+  const mark = outsideConfirmedLimit(confirmed, limits, metric, value, secondary);
+  if (mark === 'outside') return 'danger';
+  if (mark === 'inside') return 'normal';
+  return null;
 }
 
 export default function Metrics() {
@@ -42,6 +34,8 @@ export default function Metrics() {
   const [metric, setMetric] = useState<MetricKey>('blood_pressure');
   const [days, setDays] = useState(90);
   const [entries, setEntries] = useState<MetricEntry[]>([]);
+  const [limits, setLimits] = useState<MetricLimitRow[]>([]);
+  const [limitsConfirmed, setLimitsConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [historyExpanded, setHistoryExpanded] = useState(false);
 
@@ -60,7 +54,18 @@ export default function Metrics() {
       .finally(() => setLoading(false));
   }, []);
 
-  useFocusEffect(useCallback(() => { load(metric, days); }, [load, metric, days]));
+  useFocusEffect(useCallback(() => {
+    load(metric, days);
+    getLimits()
+      .then((res) => {
+        setLimits(res.limits);
+        setLimitsConfirmed(!!res.confirmed_at);
+      })
+      .catch(() => {
+        setLimits([]);
+        setLimitsConfirmed(false);
+      });
+  }, [load, metric, days]));
 
   const switchMetric = (key: MetricKey) => { tapLight(); setMetric(key); };
 
@@ -88,20 +93,14 @@ export default function Metrics() {
       : metric === 'heart_rate' ? t('metrics.unitBpm')
         : metric === 'glucose' ? 'mg/dL'
           : 'kg';
-  const target =
-    metric === 'blood_pressure' ? { min: 90, max: 130 }
-      : metric === 'glucose' ? { min: 70, max: 140 }
-        : null;
+  const bound = limits.find((row) => row.metric_key === metric);
+  const target = limitsConfirmed && bound && bound.lower != null && bound.upper != null
+    ? { min: bound.lower, max: bound.upper }
+    : null;
 
   const latest = entries[entries.length - 1] ?? null;
   const latestZone: StatusZone | null = latest
-    ? metric === 'blood_pressure'
-      ? bpZone(latest.value, latest.value_secondary)
-      : metric === 'heart_rate'
-        ? hrZone(latest.value)
-        : metric === 'glucose'
-          ? glucoseZone(latest.value)
-          : null
+    ? zoneFor(limitsConfirmed, limits, metric, latest.value, latest.value_secondary)
     : null;
 
   const zoneLabel = (z: StatusZone) =>
@@ -248,13 +247,7 @@ export default function Metrics() {
           <SectionHeader title={t('metrics.historyAll')} />
           <Card style={styles.readingsCard}>
             {(historyExpanded ? [...entries].reverse() : [...entries].slice(-12).reverse()).map((e, i, arr) => {
-              const zone = metric === 'blood_pressure'
-                ? bpZone(e.value, e.value_secondary)
-                : metric === 'heart_rate'
-                  ? hrZone(e.value)
-                  : metric === 'glucose'
-                    ? glucoseZone(e.value)
-                    : null;
+              const zone = zoneFor(limitsConfirmed, limits, metric, e.value, e.value_secondary);
               return (
                 <View key={e.id} style={[styles.readingRow, i < arr.length - 1 && styles.readingRowBorder]}>
                   <View style={styles.readingMeta}>
