@@ -16,7 +16,7 @@
       "backgroundColor": "#5E0C11"
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.coazon.app",
       "buildNumber": "1",
       "config": {
@@ -112,7 +112,6 @@
         "@sentry/react-native/expo",
         {
           "url": "https://sentry.io/",
-          "organization": "YOUR_SENTRY_ORG",
           "project": "coazon-mobile"
         }
       ]

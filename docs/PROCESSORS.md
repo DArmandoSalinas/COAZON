@@ -27,6 +27,10 @@ Keychain (iOS): every `expo-secure-store` value (the sign-in token, language, an
 
 Photos: the prescription import uses the system photo picker (PHPicker on iOS, Android Photo Picker) and does not request photo-library access, so only the photo the person picks reaches the app. Android blocks `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_*`, and `RECORD_AUDIO` in `app.json` (`android.blockedPermissions`), which needs a new build.
 
+Sentry (state on 2026-12-04): no DSN is configured. `backend/.env` and `mobile/.env` have no `SENTRY_DSN` / `EXPO_PUBLIC_SENTRY_DSN`, `app.json` `extra.sentryDsn` is empty, and `eas.json` sets none. Without a DSN the backend skips `sentry_sdk.init` (`main.py`) and the app's `services/observability.ts` turns every call into a no-op, so nothing is sent. The Expo config plugin no longer carries a placeholder organization: it falls back to the `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` environment variables, and every EAS profile sets `SENTRY_DISABLE_AUTO_UPLOAD=true`, so a build without Sentry credentials does not try to upload source maps and does not fail. To turn Sentry on later: create the project in an org whose data region you accept, sign the DPA, enable server-side data scrubbing, set `SENTRY_DSN` on Railway and `EXPO_PUBLIC_SENTRY_DSN` as an EAS secret, set `SENTRY_ORG`/`SENTRY_PROJECT`/`SENTRY_AUTH_TOKEN` as EAS secrets, and remove `SENTRY_DISABLE_AUTO_UPLOAD` from the profile that should upload source maps. `send_default_pii` stays false on both sides.
+
+Devices: the iOS build is iPhone-only (`ios.supportsTablet: false`). This is a native setting and needs a new EAS build; App Store Connect then no longer asks for iPad screenshots for new builds.
+
 What it does not cover: data the person shares out of the app (the JSON export, the PDF report) is outside the app's control.
 
 ## Owner actions, in order
