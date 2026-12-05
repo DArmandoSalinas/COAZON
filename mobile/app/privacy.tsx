@@ -90,11 +90,19 @@ export default function PrivacyCenter() {
     ]);
   };
 
-  const remove = async () => {
+  const remove = () => {
     if (!password) {
       Alert.alert(t('more.deleteAccount'), t('launch.deletePassword'));
       return;
     }
+    // Irreversible: one explicit, destructive confirmation before the request.
+    Alert.alert(t('launch.deleteConfirmTitle'), t('launch.deleteConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('launch.deleteConfirmCta'), style: 'destructive', onPress: () => { void doRemove(); } },
+    ]);
+  };
+
+  const doRemove = async () => {
     try {
       // Server delete, then SecureStore token, cache, offline queue,
       // scheduled reminders, and local reminder prefs.
@@ -169,7 +177,7 @@ export default function PrivacyCenter() {
         value={password}
         onChangeText={setPassword}
       />
-      <Button label={t('more.deleteAccount')} onPress={() => { void remove(); }} />
+      <Button label={t('more.deleteAccount')} onPress={remove} />
       <Button label={t('launch.contactPrivacy')} variant="secondary" onPress={mail} />
     </Screen>
   );
