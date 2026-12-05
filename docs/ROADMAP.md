@@ -15,6 +15,7 @@ Anything that needs a new consent, a new processor, or a lawyer stays in the las
 | 5 | Offline queue already exists. Show a quiet "se enviará cuando haya red" when a save is waiting, and clear it on logout (already cleared). Done 5 Dec for doses. | Medium | Low | Low |
 
 | 6 | Glucose and weight first-class: time-of-day contexts, kg/lb, BMI, choose what to track, fixed glucose safety thresholds, report sections. Done 5 Dec (Phase B in LAUNCH_REPORT). | High | Medium | Medium: thresholds wording is checklist item 17. |
+| 7 | Family sharing, read-only: owner invites with a one-time code (48 h), approves the person, picks doses / readings / alerts, can change or remove access at any time; activity log; in-app notices only; server kill switch `FAMILY_SHARING_ENABLED`. Done 5 Dec (Phase C in LAUNCH_REPORT). | High | Medium | Medium: needs counsel on the share consent, checklist item 19. |
 
 ## Later, still no new processor
 
@@ -31,7 +32,7 @@ Anything that needs a new consent, a new processor, or a lawyer stays in the las
 | Item | Why it waits |
 |---|---|
 | Apple Health read or write for blood pressure and medications | New health permission and a new disclosure. Confirm it does not make the app a device that monitors a condition. |
-| Caregiver sharing | Sharing health data with another person. The share-consent document exists and is not requested in v1. Counsel has to say when to ask. |
+| Push notices to caregivers | Notices are in-app only. A push would put another person's health event on a lock screen. Decide the wording and opt-in with counsel first. |
 | A second PDF path or email-to-doctor | The report share already exists. Sending it ourselves would be a new recipient. |
 | EU or UK availability | Representatives are still placeholders. |
 | Turning Sentry on | No DSN today. If it is turned on, confirm scrubbing and the DPA first. |

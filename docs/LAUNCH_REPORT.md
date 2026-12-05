@@ -109,12 +109,37 @@ Simulator checks (iPhone 17 Pro Max, es-MX region, local backend): Maestro `trac
 
 Tests: pytest **141 passed** on SQLite and on Postgres 16; `tsc --noEmit` clean; jest **21 suites, 109 tests** passed.
 
+## Phase C: family sharing, 5 Dec 2026 (America/Monterrey)
+
+A person can let someone they trust read their diary. Nothing is shared by default. Alembic head is now **`a9c4e6f1b3d5`** (tables `care_invites`, `care_shares`, `care_audit_log`; idempotent). All legal documents are now version **2026-12-05**, so every existing account accepts the documents once more on next open.
+
+How it stays safe:
+- Off until the owner creates an invite. The owner picks what the other person sees: doses, readings, alerts (any mix). Ticking the share-consent box is required; it is stored as `share_consent` with the version.
+- The code (for example `FQ8W-3DEJ`, or the link `coazon://share?code=…`) works once and expires in 48 h. Only its SHA-256 hash is stored. Accepting is rate limited.
+- Accepting is not enough: the owner sees the person's name and masked email and has to approve. Before that the caregiver gets 404 on the summary.
+- Read-only. The caregiver view is a 7-day summary (dose counts, latest readings, records outside the owner's limits). There is no write route for caregivers, and medication names stay blank if the owner hides them.
+- Widening what someone sees asks again ("¿Compartir más datos?") and records consent again. Narrowing does not.
+- The owner can remove access, the caregiver can stop following, and both take effect on the next request. Every step lands in an activity log the owner can read (views at most once an hour). Both accounts' deletion removes the rows; the data export includes them.
+- Notices (unlogged doses, alerts, last 48 h) are in-app only, opt-in by the caregiver, and only for scopes the owner granted. No push.
+- Server switch: `FAMILY_SHARING_ENABLED=false` on Railway turns every `/sharing/*` route except `/sharing/status` into 404 `feature_disabled`, and the app hides the menu row. No new build.
+
+| Commit | Change |
+|---|---|
+| ddcc3fa | API: models, migration `a9c4e6f1b3d5`, `routes/sharing.py` (invites, accept, approve/decline, scopes, revoke, leave, summary, notices, audit, status), export, legal version 2026-12-05, new `legal/share-consent.html` (DRAFT), sharing paragraph in the privacy policy (ES and EN). 21 tests in `tests/test_sharing.py`. |
+| 3ec73fe | App: Más › Compartir con familia (shown only when `/sharing/status` is enabled), invite with scopes and consent, code with "Enviar código" (share sheet), approve/decline, edit access, remove access, activity; "Tengo un código"; read-only caregiver screen with notice switches; `coazon://share?code=` deep link. ES/EN keys. |
+| 0aa8350 | From simulator QA: the new code shows in place of the form, the follow section comes first for caregivers and deep links, singular notice wording, caregiver weight in their unit, `testID` on buttons, Maestro `share_invite`, `share_accept`, `share_caregiver_view`. |
+| (docs) | PRODUCTION_NOTES (head, `FAMILY_SHARING_ENABLED`), ROADMAP row 7, DPIA risk row, records of processing row, LEGAL_REVIEW_CHECKLIST items 19 (share consent) and 20 (re-consent from the version bump). |
+
+Simulator checks (iPhone 17 Pro Max, local backend, two accounts): the re-consent screen after the version bump; owner (ES) creates an invite, the code is shown; caregiver accepts, a second use of the same code gets `invite_invalid`; owner approves; widening to alerts asks for confirmation; activity log lists every step; caregiver (EN) sees the read-only view with a 52 mg/dL alert and weight in lb, turns on alert notices, sees "Laura: 1 record outside their limits in 48 h" and a badge on Más; owner removes access and the caregiver's summary returns 404 at once; with `FAMILY_SHARING_ENABLED=false` the row disappears from Más; the deep link opens the screen with the code filled in. Maestro `share_invite`, `share_accept`, `share_caregiver_view`, `signout`, `login` passed.
+
+Tests: pytest **158 passed** on SQLite and on Postgres 16; `tsc --noEmit` clean; jest **23 suites, 115 tests** passed.
+
 ## Still yours
 
 1. Sign the processor DPAs. Confirm OpenAI training is off and Railway encryption at rest is on, and write down the date.
 2. Appoint the EU and UK representatives. `[[EU_REPRESENTATIVE]]` and `[[UK_REPRESENTATIVE]]` are still empty. Do not enable those store regions before that.
-3. Professional review of the legal HTML, starting with the SABG July 2026 checkbox point in `docs/LEGAL_REVIEW_CHECKLIST.md`.
-4. Push, then redeploy Railway. Alembic head is `f3b9d2c4a1e7`. Stamp `a762584f3328` first only if that production database was never stamped. Then `alembic upgrade head`.
+3. Professional review of the legal HTML, starting with the SABG July 2026 checkbox point in `docs/LEGAL_REVIEW_CHECKLIST.md`, and the new share consent (items 19 and 20).
+4. Push, then redeploy Railway. Alembic head is `a9c4e6f1b3d5`. Stamp `a762584f3328` first only if that production database was never stamped. Then `alembic upgrade head`.
 5. A new EAS build after the API is redeployed. Permission strings and the iOS privacy manifest are native.
 6. App Store submission, after the real app id replaces `000000000` on the site and the demo account placeholders are filled: `[[DEMO_ACCOUNT_EMAIL]]`, `[[DEMO_ACCOUNT_PASSWORD]]`. Also still open: `[[ADDRESS]]`, `[[DPO_OR_PRIVACY_OFFICER]]`.
 

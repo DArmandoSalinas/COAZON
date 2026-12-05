@@ -23,6 +23,7 @@ The data is in the strictest category in the regions we care about. A wrong aler
 | Data leaves the country | Processor list and a transfer note | Sign SCCs/DPAs. Quebec transfer assessment before treating that as settled |
 | EU/UK users with no representative | Registration stays closed until the env vars are set | Appoint the representatives |
 | A breach | Playbook in INCIDENT_RESPONSE.md | Name the people who will actually send the notices |
+| Family sharing reaches the wrong person or more than intended | Off until the owner creates an invite. Code is one-time, expires in 48 h, stored only as a hash, and accepting it is rate limited. Owner must approve the person (name and masked email shown) before any data flows. Scopes are granular and read-only; widening needs consent again. Either side can end it at once. Audit log the owner can read. Medication names stay hidden if the owner hides them. Server switch `FAMILY_SHARING_ENABLED` | Counsel on the share consent (checklist 19). Notices are in-app only, by design |
 | Health logs copied into a cloud backup | Android `allowBackup` is false. Tokens are in SecureStore | iOS backup exclusion of the cache directory is not set |
 
 ## Outcome of this draft
