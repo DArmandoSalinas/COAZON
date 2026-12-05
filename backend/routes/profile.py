@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import MetricEntry, User
-from schemas import ProfileIn, ProfileOut
+from schemas import TRACKABLE_METRICS, ProfileIn, ProfileOut
 from consent import require_processing
 from security import get_current_user
 from seed import seed_defaults
@@ -34,6 +34,18 @@ def _conditions_list(raw: str | None) -> list[str]:
     return [s.strip() for s in raw.split(",") if s.strip()]
 
 
+def tracked_metrics(user: User) -> list[str]:
+    """Metrics the person tracks; anything unreadable falls back to blood pressure."""
+    try:
+        data = json.loads(user.tracked_metrics or "")
+    except Exception:  # noqa: BLE001
+        data = None
+    if not isinstance(data, list):
+        return ["blood_pressure"]
+    out = [k for k in TRACKABLE_METRICS if k in data]
+    return out or ["blood_pressure"]
+
+
 def _to_out(user: User) -> ProfileOut:
     return ProfileOut(
         id=user.id,
@@ -48,6 +60,8 @@ def _to_out(user: User) -> ProfileOut:
         allergies=user.allergies or "",
         cardiologist_name=user.cardiologist_name or "",
         smoking_status=user.smoking_status or "",
+        tracked_metrics=tracked_metrics(user),
+        weight_unit=user.weight_unit or "",
     )
 
 
@@ -81,6 +95,10 @@ def upsert_profile(
     user.allergies = body.allergies.strip()
     user.cardiologist_name = body.cardiologist_name.strip()
     user.smoking_status = body.smoking_status
+    if body.tracked_metrics is not None:
+        user.tracked_metrics = json.dumps(body.tracked_metrics)
+    if body.weight_unit is not None:
+        user.weight_unit = body.weight_unit
     db.add(user)
     db.commit()
     db.refresh(user)

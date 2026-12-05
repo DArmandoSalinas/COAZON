@@ -149,6 +149,10 @@ class WaitlistIn(BaseModel):
 
 # --- Profile (the single patient) -------------------------------------------
 
+TrackedMetric = Literal["blood_pressure", "glucose", "weight"]
+TRACKABLE_METRICS: tuple[str, ...] = ("blood_pressure", "glucose", "weight")
+
+
 class ProfileIn(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     birth_date: Optional[date] = None
@@ -160,6 +164,17 @@ class ProfileIn(BaseModel):
     allergies: str = Field(default="", max_length=1000)
     cardiologist_name: str = Field(default="", max_length=120)
     smoking_status: Literal["", "never", "former", "current"] = ""
+    # None keeps what is stored (older app builds do not send these).
+    tracked_metrics: Optional[list[TrackedMetric]] = Field(default=None, max_length=3)
+    weight_unit: Optional[Literal["", "kg", "lb"]] = None
+
+    @field_validator("tracked_metrics")
+    @classmethod
+    def _clean_tracked(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+        if v is None:
+            return None
+        out = [k for k in TRACKABLE_METRICS if k in v]
+        return out or ["blood_pressure"]
 
     @field_validator("conditions")
     @classmethod
@@ -185,6 +200,8 @@ class ProfileOut(BaseModel):
     allergies: str = ""
     cardiologist_name: str = ""
     smoking_status: str = ""
+    tracked_metrics: list[str] = Field(default_factory=lambda: ["blood_pressure"])
+    weight_unit: str = ""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -319,14 +336,41 @@ class DoseEventOut(BaseModel):
 MetricKey = Literal["blood_pressure", "heart_rate", "weight", "glucose", "spo2", "custom"]
 
 
+GLUCOSE_CONTEXTS: tuple[str, ...] = ("fasting", "before_meal", "after_meal", "bedtime", "random")
+
+# Plausible entry ranges (what a home meter or scale can show), not targets.
+METRIC_RANGES: dict[str, tuple[float, float]] = {
+    "blood_pressure": (50, 300),   # systolic mmHg
+    "heart_rate": (20, 300),       # bpm
+    "glucose": (20, 600),          # mg/dL
+    "weight": (20, 400),           # kg
+}
+DIASTOLIC_RANGE: tuple[float, float] = (20, 200)
+
+
 class MetricEntryIn(BaseModel):
     metric_key: str = Field(max_length=32, pattern=r"^[a-z][a-z0-9_]{1,31}$")
     value: float = Field(gt=0, lt=2000)
     value_secondary: Optional[float] = Field(default=None, gt=0, lt=2000)
     heart_rate: Optional[int] = Field(default=None, ge=20, le=300)
-    context: Literal["am", "pm", ""] = ""
+    context: Literal["am", "pm", "", "fasting", "before_meal", "after_meal", "bedtime", "random"] = ""
     note: str = Field(default="", max_length=500)
     measured_at: Optional[datetime] = None
+
+    @model_validator(mode="after")
+    def _check_metric(self) -> "MetricEntryIn":
+        rng = METRIC_RANGES.get(self.metric_key)
+        if rng and not (rng[0] <= self.value <= rng[1]):
+            raise ValueError(f"{self.metric_key} must be between {rng[0]:g} and {rng[1]:g}.")
+        if self.metric_key == "blood_pressure" and self.value_secondary is not None:
+            lo, hi = DIASTOLIC_RANGE
+            if not (lo <= self.value_secondary <= hi):
+                raise ValueError(f"diastolic must be between {lo:g} and {hi:g}.")
+            if self.value_secondary >= self.value:
+                raise ValueError("diastolic must be lower than systolic.")
+        if self.context in GLUCOSE_CONTEXTS and self.metric_key != "glucose":
+            raise ValueError("That context applies to glucose only.")
+        return self
 
 
 class MetricEntryOut(BaseModel):
@@ -490,6 +534,25 @@ class ReportPatientInfo(BaseModel):
     smoking_status: str = ""
 
 
+class GlucoseContextSummary(BaseModel):
+    context: str  # fasting|before_meal|after_meal|bedtime|random|"" (not stated)
+    label: str
+    count: int
+    avg: Optional[float] = None
+    min: Optional[float] = None
+    max: Optional[float] = None
+
+
+class WeightSummary(BaseModel):
+    """Descriptive only: first and latest reading in the period, and BMI if height is known."""
+    count: int
+    first_kg: Optional[float] = None
+    latest_kg: Optional[float] = None
+    change_kg: Optional[float] = None
+    bmi: Optional[float] = None
+    height_cm: Optional[float] = None
+
+
 class ReportSummary(BaseModel):
     patient_name: str
     generated_at: UTCDateTime
@@ -501,6 +564,9 @@ class ReportSummary(BaseModel):
     readiness: DiaryReadiness = Field(default_factory=DiaryReadiness)
     studies: list[StudyOut]
     appointments: list[AppointmentOut] = Field(default_factory=list)
+    glucose_by_context: list[GlucoseContextSummary] = Field(default_factory=list)
+    weight: Optional[WeightSummary] = None
+    tracked_metrics: list[str] = Field(default_factory=lambda: ["blood_pressure"])
     disclaimer: str
 
 

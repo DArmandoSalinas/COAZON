@@ -68,6 +68,69 @@ def weight_delta_message(
     )
 
 
+# Fixed glucose safety thresholds (mg/dL). They fire whether or not the person
+# has confirmed limits, and they never change with the person's settings.
+# 54 mg/dL is the "clinically significant low" line in common published
+# guidance; 400 mg/dL is well above any usual personal target. Both are listed
+# in docs/LEGAL_REVIEW_CHECKLIST.md for clinical review. They trigger a factual
+# message only: no dose, insulin, food, or treatment suggestion.
+GLUCOSE_SAFETY_LOW = 54.0
+GLUCOSE_SAFETY_HIGH = 400.0
+
+
+def glucose_safety_message(
+    *,
+    value: float,
+    threshold: float,
+    above: bool,
+    own_limit: float | None,
+    emergency_number: str,
+    language: str,
+) -> str:
+    shown = fmt_number(value)
+    cap = fmt_number(threshold)
+    if (language or "es").lower().startswith("en"):
+        side = "above" if above else "below"
+        own = f" Your own limit is {fmt_number(own_limit)} mg/dL." if own_limit is not None else ""
+        return (
+            f"Your glucose reading ({shown} mg/dL) is {side} {cap} mg/dL, COAZON's fixed safety threshold.{own} "
+            f"If you have symptoms or feel unwell, call {emergency_number}. Follow the plan your doctor gave you."
+        )
+    side = "por encima" if above else "por debajo"
+    own = f" Tu límite es {fmt_number(own_limit)} mg/dL." if own_limit is not None else ""
+    return (
+        f"Tu registro de glucosa ({shown} mg/dL) está {side} de {cap} mg/dL, el umbral fijo de seguridad de COAZON.{own} "
+        f"Si tienes síntomas o te sientes mal, llama al {emergency_number}. Sigue el plan que te dio tu médico."
+    )
+
+
+def glucose_safety_alarms(user: User, entry: MetricEntry, own: "MetricLimit | None") -> list[TriggeredAlarm]:
+    """Fixed low/high glucose thresholds. Deterministic; no limits needed."""
+    if entry.metric_key != "glucose" or entry.value is None:
+        return []
+    emergency = public_profile(user.country).get("emergency_number") or "local emergency number"
+    lang = user.language or user.locale or "es"
+    if entry.value < GLUCOSE_SAFETY_LOW:
+        return [TriggeredAlarm(
+            message=glucose_safety_message(
+                value=entry.value, threshold=GLUCOSE_SAFETY_LOW, above=False,
+                own_limit=own.lower if own is not None and own.enabled else None,
+                emergency_number=emergency, language=lang,
+            ),
+            metric_key="glucose",
+        )]
+    if entry.value > GLUCOSE_SAFETY_HIGH:
+        return [TriggeredAlarm(
+            message=glucose_safety_message(
+                value=entry.value, threshold=GLUCOSE_SAFETY_HIGH, above=True,
+                own_limit=own.upper if own is not None and own.enabled else None,
+                emergency_number=emergency, language=lang,
+            ),
+            metric_key="glucose",
+        )]
+    return []
+
+
 def limits_confirmed(db: Session, user_id: int) -> bool:
     return (
         db.query(LimitConfirmation.id).filter(LimitConfirmation.user_id == user_id).first()
@@ -76,7 +139,21 @@ def limits_confirmed(db: Session, user_id: int) -> bool:
 
 
 def evaluate_limits(db: Session, user: User, entry: MetricEntry) -> list[TriggeredAlarm]:
-    """Compare a new entry with the user's confirmed limits. No AI."""
+    """Compare a new entry with the user's confirmed limits. No AI.
+
+    Glucose also has fixed safety thresholds that apply before any limits are
+    confirmed. When one fires, it replaces the same-side personal-limit message
+    and quotes the person's own limit.
+    """
+    if entry.metric_key == "glucose":
+        own = (
+            db.query(MetricLimit)
+            .filter(MetricLimit.user_id == user.id, MetricLimit.metric_key == "glucose")
+            .first()
+        )
+        safety = glucose_safety_alarms(user, entry, own if limits_confirmed(db, user.id) else None)
+        if safety:
+            return safety
     if not limits_confirmed(db, user.id):
         return []
 

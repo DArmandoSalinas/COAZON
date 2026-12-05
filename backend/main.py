@@ -67,6 +67,10 @@ def _ensure_user_profile_columns() -> None:
         "allergies": "TEXT",
         "cardiologist_name": "VARCHAR(120)",
         "smoking_status": "VARCHAR(24)",
+        # Mirrors alembic f3b9d2c4a1e7 so a boot before the migration still works;
+        # that migration skips columns that already exist.
+        "tracked_metrics": "TEXT DEFAULT '[\"blood_pressure\"]'",
+        "weight_unit": "VARCHAR(4) DEFAULT ''",
     }
     try:
         insp = inspect(engine)

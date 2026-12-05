@@ -55,6 +55,11 @@ class User(Base):
     allergies: Mapped[str] = mapped_column(Text, default="")
     cardiologist_name: Mapped[str] = mapped_column(String(120), default="")
     smoking_status: Mapped[str] = mapped_column(String(24), default="")  # never|former|current|""
+    # What the person chose to track (JSON list of metric keys). Existing
+    # accounts default to blood pressure only.
+    tracked_metrics: Mapped[str | None] = mapped_column(Text, nullable=True, default='["blood_pressure"]', server_default='["blood_pressure"]')
+    # Display unit for weight; values are always stored in kg. "" = by locale.
+    weight_unit: Mapped[str | None] = mapped_column(String(4), nullable=True, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     medications: Mapped[list["Medication"]] = relationship(back_populates="user", cascade="all, delete-orphan")

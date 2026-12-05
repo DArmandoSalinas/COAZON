@@ -15,6 +15,8 @@ from schemas import (
     AppointmentOut,
     BpLoggingSummary,
     DiaryReadiness,
+    GlucoseContextSummary,
+    WeightSummary,
     MetricSummary,
     ReportMedication,
     ReportPatientInfo,
@@ -24,6 +26,7 @@ from schemas import (
 from consent import require_processing
 from schedule import client_tz, diary_stats, parse_local_date
 from security import get_current_user
+from routes.profile import tracked_metrics
 
 router = APIRouter(prefix="/report", tags=["report"], dependencies=[Depends(require_processing)])
 
@@ -55,6 +58,62 @@ _METRIC_LABELS_EN = {
     "oxygen_saturation": "Oxygen saturation",
 }
 _UNIT_EN = {"lpm": "bpm"}
+
+
+_GLUCOSE_CONTEXT_LABELS = {
+    "es": {
+        "fasting": "En ayunas", "before_meal": "Antes de comer", "after_meal": "Después de comer",
+        "bedtime": "Al acostarse", "random": "Otro momento", "": "Sin momento indicado",
+    },
+    "en": {
+        "fasting": "Fasting", "before_meal": "Before a meal", "after_meal": "After a meal",
+        "bedtime": "At bedtime", "random": "Other time", "": "Time not stated",
+    },
+}
+_GLUCOSE_ORDER = ["fasting", "before_meal", "after_meal", "bedtime", "random", ""]
+
+
+def bmi(weight_kg: float | None, height_cm: float | None) -> float | None:
+    """Body-mass index, one decimal. Descriptive; no category label."""
+    if not weight_kg or not height_cm or height_cm <= 0:
+        return None
+    m = height_cm / 100.0
+    return round(weight_kg / (m * m), 1)
+
+
+def glucose_by_context(items: list[MetricEntry], lang: str) -> list[GlucoseContextSummary]:
+    groups: dict[str, list[float]] = {}
+    for e in items:
+        ctx = e.context if e.context in _GLUCOSE_CONTEXT_LABELS["es"] else ""
+        groups.setdefault(ctx, []).append(e.value)
+    out: list[GlucoseContextSummary] = []
+    for ctx in _GLUCOSE_ORDER:
+        vals = groups.get(ctx)
+        if not vals:
+            continue
+        out.append(GlucoseContextSummary(
+            context=ctx,
+            label=_GLUCOSE_CONTEXT_LABELS[lang][ctx],
+            count=len(vals),
+            avg=round(sum(vals) / len(vals), 1),
+            min=min(vals),
+            max=max(vals),
+        ))
+    return out
+
+
+def weight_summary(items: list[MetricEntry], height_cm: float | None) -> WeightSummary | None:
+    if not items:
+        return None
+    first, latest = items[0].value, items[-1].value
+    return WeightSummary(
+        count=len(items),
+        first_kg=round(first, 1),
+        latest_kg=round(latest, 1),
+        change_kg=round(latest - first, 1),
+        bmi=bmi(latest, height_cm),
+        height_cm=height_cm,
+    )
 
 
 def _conditions_list(raw: str | None) -> list[str]:
@@ -236,5 +295,8 @@ def report_summary(
         readiness=readiness,
         studies=[StudyOut.model_validate(s) for s in studies],
         appointments=[AppointmentOut.model_validate(a) for a in upcoming],
+        glucose_by_context=glucose_by_context(by_key.get("glucose", []), report_lang),
+        weight=weight_summary(by_key.get("weight", []), user.height_cm),
+        tracked_metrics=tracked_metrics(user),
         disclaimer=DISCLAIMER[report_lang],
     )
