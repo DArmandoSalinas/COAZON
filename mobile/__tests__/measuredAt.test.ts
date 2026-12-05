@@ -48,4 +48,13 @@ describe('measuredAt (late-night + backdating)', () => {
       dayISO: '2026-07-23', part: 'am',
     });
   });
+
+  test('a preset later today than now saves now, not a future time', () => {
+    const now = new Date(2026, 11, 4, 18, 0);
+    const d = new Date(resolveMeasuredAt({ dayISO: '2026-12-04', part: 'pm', now }));
+    expect(d.getTime()).toBe(now.getTime());
+    const past = new Date(resolveMeasuredAt({ dayISO: '2026-12-03', part: 'pm', now }));
+    expect(past.getDate()).toBe(3);
+    expect(past.getHours()).toBe(20);
+  });
 });

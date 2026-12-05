@@ -257,7 +257,7 @@ export default function MetricForm() {
               onSubmitEditing={interpret}
               returnKeyType="done"
             />
-            <Pressable onPress={interpret} style={styles.nlBtn} disabled={nlLoading || !nlText.trim()} accessibilityRole="button">
+            <Pressable onPress={interpret} style={styles.nlBtn} disabled={nlLoading || !nlText.trim()} accessibilityRole="button" accessibilityLabel={t('metricForm.nlSubmit')} accessibilityState={{ disabled: nlLoading || !nlText.trim(), busy: nlLoading }}>
               {nlLoading ? <ActivityIndicator color={Colors.textOnPrimary} size="small" /> : <Ionicons name="arrow-forward" size={18} color={Colors.textOnPrimary} />}
             </Pressable>
           </View>
@@ -349,34 +349,34 @@ export default function MetricForm() {
             </View>
             <View style={styles.bpRow}>
               <Field label={t('metricForm.systolic')} style={styles.bpField}>
-                <TextInput style={styles.bigInput} value={systolic} onChangeText={setSystolic} accessibilityLabel={t('metricForm.systolic')} keyboardType="number-pad" placeholder="120" placeholderTextColor={Colors.textTertiary} />
+                <TextInput style={styles.bigInput} value={systolic} maxLength={3} onChangeText={setSystolic} accessibilityLabel={t('metricForm.systolic')} keyboardType="number-pad" placeholder="120" placeholderTextColor={Colors.textTertiary} />
               </Field>
               <Text style={styles.slash}>/</Text>
               <Field label={t('metricForm.diastolic')} style={styles.bpField}>
-                <TextInput style={styles.bigInput} value={diastolic} onChangeText={setDiastolic} accessibilityLabel={t('metricForm.diastolic')} keyboardType="number-pad" placeholder="80" placeholderTextColor={Colors.textTertiary} />
+                <TextInput style={styles.bigInput} value={diastolic} maxLength={3} onChangeText={setDiastolic} accessibilityLabel={t('metricForm.diastolic')} keyboardType="number-pad" placeholder="80" placeholderTextColor={Colors.textTertiary} />
               </Field>
             </View>
             <Field label={t('metricForm.heartRate')}>
-              <TextInput style={styles.input} value={heartRate} onChangeText={setHeartRate} accessibilityLabel={t('metricForm.heartRate')} keyboardType="number-pad" placeholder="70" placeholderTextColor={Colors.textTertiary} />
+              <TextInput style={styles.input} value={heartRate} maxLength={3} onChangeText={setHeartRate} accessibilityLabel={t('metricForm.heartRate')} keyboardType="number-pad" placeholder="70" placeholderTextColor={Colors.textTertiary} />
             </Field>
           </>
         )}
 
         {metric === 'heart_rate' && (
           <Field label={t('metrics.heartRate')}>
-            <TextInput style={styles.bigInput} value={heartRate} onChangeText={setHeartRate} accessibilityLabel={t('metrics.heartRate')} keyboardType="number-pad" placeholder="70" placeholderTextColor={Colors.textTertiary} />
+            <TextInput style={styles.bigInput} value={heartRate} maxLength={3} onChangeText={setHeartRate} accessibilityLabel={t('metrics.heartRate')} keyboardType="number-pad" placeholder="70" placeholderTextColor={Colors.textTertiary} />
           </Field>
         )}
 
         {metric === 'weight' && (
           <Field label={t('metricForm.weightValue')}>
-            <TextInput style={styles.bigInput} value={weight} onChangeText={setWeight} accessibilityLabel={t('metricForm.weightValue')} keyboardType="decimal-pad" placeholder="78.0" placeholderTextColor={Colors.textTertiary} />
+            <TextInput style={styles.bigInput} value={weight} maxLength={5} onChangeText={setWeight} accessibilityLabel={t('metricForm.weightValue')} keyboardType="decimal-pad" placeholder="78.0" placeholderTextColor={Colors.textTertiary} />
           </Field>
         )}
 
         {metric === 'glucose' && (
           <Field label={t('metrics.glucose')}>
-            <TextInput style={styles.bigInput} value={glucose} onChangeText={setGlucose} accessibilityLabel={`${t('metrics.glucose')} (mg/dL)`} keyboardType="number-pad" placeholder="110" placeholderTextColor={Colors.textTertiary} />
+            <TextInput style={styles.bigInput} value={glucose} maxLength={3} onChangeText={setGlucose} accessibilityLabel={`${t('metrics.glucose')} (mg/dL)`} keyboardType="number-pad" placeholder="110" placeholderTextColor={Colors.textTertiary} />
             <Text style={styles.unitHint}>mg/dL</Text>
           </Field>
         )}

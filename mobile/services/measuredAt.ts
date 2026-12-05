@@ -67,7 +67,9 @@ export function defaultWhenState(
 export function resolveMeasuredAt(when: WhenState): string {
   if (when.part === 'now') return when.now.toISOString();
   const hour = when.part === 'am' ? defaultMorningHour() : defaultEveningHour();
-  return buildMeasuredAtISO(when.dayISO, hour, 0);
+  const iso = buildMeasuredAtISO(when.dayISO, hour, 0);
+  // "Evening" chosen at 6 p.m. must not save a reading two hours in the future.
+  return new Date(iso).getTime() > when.now.getTime() ? when.now.toISOString() : iso;
 }
 
 export function resolveContext(when: WhenState): 'am' | 'pm' | '' {
