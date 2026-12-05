@@ -9,6 +9,7 @@
   "PRIVACY_EMAIL": "privacy@coazon.app",
   "EU_REPRESENTATIVE": null,
   "UK_REPRESENTATIVE": null,
-  "DPO_OR_PRIVACY_OFFICER": null,
-  "DEMO_ACCOUNT_EMAIL": null
+  "DPO_OR_PRIVACY_OFFICER": "Diego Armando Salinas Lugo",
+  "DEMO_ACCOUNT_EMAIL": null,
+  "_scope": "Launch scope: Mexico and United States only. EU/EEA/UK are out of scope (Diego, 2026-12-05); EU_REPRESENTATIVE and UK_REPRESENTATIVE stay null and are no longer referenced by the templates."
 }
