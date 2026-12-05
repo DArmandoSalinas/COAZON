@@ -4,7 +4,10 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Screen } from '@/components/ui';
 import { DateField } from '@/components/DateField';
 import { useLang } from '@/i18n';
-import { ApiError, getProfile, upsertProfile, type Profile } from '@/services/api';
+import { ApiError, getProfile, upsertProfile, type Profile, type TrackedMetric } from '@/services/api';
+import { TrackedMetricsPicker } from '@/components/TrackedMetricsPicker';
+import { displayWeight, enteredWeightToKg, normalizeTracked, resolveWeightUnit, type WeightUnit } from '@/services/healthMetrics';
+import { useAuth } from '@/context/AuthContext';
 import { friendlyError } from '@/services/errors';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { notifySuccess, tapLight } from '@/services/haptics';
@@ -28,18 +31,32 @@ export default function ProfileScreen() {
   const [allergies, setAllergies] = useState('');
   const [cardiologist, setCardiologist] = useState('');
   const [smoking, setSmoking] = useState<Smoking>('');
+  const { gate } = useAuth();
+  const [tracked, setTracked] = useState<TrackedMetric[]>(['blood_pressure']);
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
 
   const hydrate = useCallback((p: Profile) => {
+    const unit = resolveWeightUnit(p.weight_unit, gate?.country);
+    setTracked(normalizeTracked(p.tracked_metrics));
+    setWeightUnit(unit);
     setName(p.full_name || '');
     setSex((p.sex as Sex) || 'M');
     setBirth(p.birth_date || '');
     setHeight(p.height_cm != null ? String(p.height_cm) : '');
-    setWeight(p.weight_kg != null ? String(p.weight_kg) : '');
+    setWeight(p.weight_kg != null ? displayWeight(p.weight_kg, unit) : '');
     setConditionsText((p.conditions || []).join(', '));
     setAllergies(p.allergies || '');
     setCardiologist(p.cardiologist_name || '');
     setSmoking((p.smoking_status as Smoking) || '');
-  }, []);
+  }, [gate?.country]);
+
+  /** Switching units converts what is typed, so the stored weight does not change. */
+  const changeUnit = (u: WeightUnit) => {
+    if (u === weightUnit) return;
+    const kg = weight.trim() ? enteredWeightToKg(weight, weightUnit) : null;
+    setWeightUnit(u);
+    if (kg != null) setWeight(displayWeight(kg, u));
+  };
 
   useFocusEffect(useCallback(() => {
     setLoading(true);
@@ -76,7 +93,9 @@ export default function ProfileScreen() {
         birth_date: birth.trim() || null,
         language: lang,
         height_cm: parseOptionalNumber(height),
-        weight_kg: parseOptionalNumber(weight),
+        weight_kg: weight.trim() ? enteredWeightToKg(weight, weightUnit) : null,
+        tracked_metrics: tracked,
+        weight_unit: weightUnit,
         conditions,
         allergies: allergies.trim(),
         cardiologist_name: cardiologist.trim(),
@@ -158,8 +177,8 @@ export default function ProfileScreen() {
                 placeholderTextColor={Colors.textTertiary}
               />
             </Field>
-            <Field label={t('onboarding.weight')} style={styles.half}>
-              <TextInput accessibilityLabel={t('onboarding.weight')}
+            <Field label={`${t('onboarding.weight')} (${weightUnit})`} style={styles.half}>
+              <TextInput accessibilityLabel={`${t('onboarding.weight')} (${weightUnit})`}
                 style={styles.input}
                 value={weight}
                 onChangeText={setWeight}
@@ -169,6 +188,8 @@ export default function ProfileScreen() {
               />
             </Field>
           </View>
+
+          <TrackedMetricsPicker tracked={tracked} onChange={setTracked} weightUnit={weightUnit} onWeightUnit={changeUnit} />
 
           <Field label={t('profile.conditions')}>
             <TextInput accessibilityLabel={t('profile.conditions')}

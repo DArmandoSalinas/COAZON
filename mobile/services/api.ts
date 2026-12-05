@@ -306,6 +306,7 @@ export const apiPaths = {
     metricKey ? `/metrics/entries?metric_key=${metricKey}&days=${days}` : `/metrics/entries?days=${days}`,
   doseEvents: (limit = 200) => `/medications/dose-events?limit=${limit}`,
   appointments: '/appointments',
+  profile: '/profile',
 } as const;
 
 /** FastAPI returns `detail` as a string or a list of validation objects. */
@@ -483,7 +484,13 @@ export interface Profile {
   allergies: string;
   cardiologist_name: string;
   smoking_status: '' | 'never' | 'former' | 'current' | string;
+  /** Metrics the person chose to track. Older servers omit it (= blood pressure). */
+  tracked_metrics?: TrackedMetric[];
+  /** Weight display unit; values are stored in kg. '' = by country. */
+  weight_unit?: '' | 'kg' | 'lb';
 }
+
+export type TrackedMetric = 'blood_pressure' | 'glucose' | 'weight';
 
 export interface ProfileInput {
   full_name: string;
@@ -496,6 +503,8 @@ export interface ProfileInput {
   allergies?: string;
   cardiologist_name?: string;
   smoking_status?: '' | 'never' | 'former' | 'current';
+  tracked_metrics?: TrackedMetric[];
+  weight_unit?: '' | 'kg' | 'lb';
 }
 
 export async function getProfile(): Promise<Profile> {
@@ -634,10 +643,13 @@ export interface MetricEntry {
   value: number;
   value_secondary: number | null;
   heart_rate: number | null;
-  context: 'am' | 'pm' | '';
+  context: MetricContext;
   note: string;
   measured_at: string;
 }
+
+export type GlucoseContext = 'fasting' | 'before_meal' | 'after_meal' | 'bedtime' | 'random';
+export type MetricContext = 'am' | 'pm' | '' | GlucoseContext;
 
 export interface TriggeredAlarm {
   message: string;
@@ -662,7 +674,7 @@ export async function createMetricEntry(input: {
   value: number;
   value_secondary?: number | null;
   heart_rate?: number | null;
-  context?: 'am' | 'pm' | '';
+  context?: MetricContext;
   note?: string;
   measured_at?: string;
 }): Promise<MetricEntryResult> {
@@ -808,7 +820,28 @@ export interface ReportSummary {
   readiness?: DiaryReadiness;
   studies: Study[];
   appointments: Appointment[];
+  glucose_by_context?: GlucoseContextSummary[];
+  weight?: WeightSummary | null;
+  tracked_metrics?: TrackedMetric[];
   disclaimer: string;
+}
+
+export interface GlucoseContextSummary {
+  context: GlucoseContext | '';
+  label: string;
+  count: number;
+  avg: number | null;
+  min: number | null;
+  max: number | null;
+}
+
+export interface WeightSummary {
+  count: number;
+  first_kg: number | null;
+  latest_kg: number | null;
+  change_kg: number | null;
+  bmi: number | null;
+  height_cm: number | null;
 }
 
 /** The phone's IANA zone (e.g. America/Monterrey), if the OS reports one. */

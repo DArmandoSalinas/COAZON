@@ -33,6 +33,8 @@ import { isLateNight } from '@/services/measuredAt';
 import { protocolSlotsForDay } from '@/services/bpProtocol';
 import { todaysSlots, wallClockFromScheduledFor, type DoseSlot } from '@/services/schedule';
 import { notifySuccess, tapMedium } from '@/services/haptics';
+import { displayWeight } from '@/services/healthMetrics';
+import { useHealthPrefs } from '@/services/useHealthPrefs';
 
 function daysUntil(iso: string): number {
   const target = parseServerDate(iso);
@@ -58,6 +60,7 @@ export default function Today() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const { tracked, weightUnit } = useHealthPrefs();
   // Doses marked while offline that are still waiting on this phone.
   const [queuedCount, setQueuedCount] = useState(0);
   const refreshQueued = useCallback(async () => {
@@ -211,6 +214,11 @@ export default function Today() {
 
   const lastBP = entries.filter((e) => e.metric_key === 'blood_pressure').slice(-1)[0];
   const lastWeight = entries.filter((e) => e.metric_key === 'weight').slice(-1)[0];
+  const lastGlucose = entries.filter((e) => e.metric_key === 'glucose').slice(-1)[0];
+  const tracksGlucose = tracked.includes('glucose');
+  const tracksWeight = tracked.includes('weight');
+  const glucoseToday = entries.some((e) => e.metric_key === 'glucose' && localISODate(parseServerDate(e.measured_at)) === today);
+  const weightText = lastWeight ? `${displayWeight(lastWeight.value, weightUnit)} ${weightUnit}` : `-- ${weightUnit}`;
 
   const nextAppointment = useMemo(() => {
     const upcoming = appointments
@@ -413,6 +421,35 @@ export default function Today() {
           </View>
         )}
 
+        {tracksGlucose && !glucoseToday ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'glucose' } })}
+            style={({ pressed }) => [styles.measureWrap, { marginTop: Spacing.sm }, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={t('today.logGlucose')}
+          >
+            <Card style={styles.measureCard}>
+              <Ionicons name="water-outline" size={22} color={Colors.info} />
+              <Text style={styles.measureLabel}>{t('today.logGlucose')}</Text>
+              <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
+            </Card>
+          </Pressable>
+        ) : null}
+        {tracksWeight && !entries.some((e) => e.metric_key === 'weight' && localISODate(parseServerDate(e.measured_at)) === today) ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'weight' } })}
+            style={({ pressed }) => [styles.measureWrap, { marginTop: Spacing.sm }, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={t('today.logWeight')}
+          >
+            <Card style={styles.measureCard}>
+              <Ionicons name="scale-outline" size={22} color={Colors.accent} />
+              <Text style={styles.measureLabel}>{t('today.logWeight')}</Text>
+              <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
+            </Card>
+          </Pressable>
+        ) : null}
+
         <Pressable
           onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'blood_pressure' } })}
           style={({ pressed }) => [styles.catchUpRow, pressed && styles.pressed]}
@@ -436,10 +473,19 @@ export default function Today() {
               <Text style={styles.glanceLabel}>{t('metrics.bloodPressure')}</Text>
             </Card>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${t('metrics.weight')}: ${lastWeight ? `${lastWeight.value.toFixed(1)} kg` : '--'}`} style={styles.glanceWrap} onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'weight' } })}>
+          {tracksGlucose ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${t('metrics.glucose')}: ${lastGlucose ? `${Math.round(lastGlucose.value)} mg/dL` : '--'}`} style={styles.glanceWrap} onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'glucose' } })}>
+              <Card style={styles.glanceCard}>
+                <Ionicons name="water-outline" size={22} color={Colors.info} />
+                <Text style={styles.glanceValue}>{lastGlucose ? `${Math.round(lastGlucose.value)}` : '--'}</Text>
+                <Text style={styles.glanceLabel}>{t('metrics.glucose')} · mg/dL</Text>
+              </Card>
+            </Pressable>
+          ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={`${t('metrics.weight')}: ${lastWeight ? weightText : '--'}`} style={styles.glanceWrap} onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'weight' } })}>
             <Card style={styles.glanceCard}>
               <Ionicons name="scale-outline" size={22} color={Colors.accent} />
-              <Text style={styles.glanceValue}>{lastWeight ? `${lastWeight.value.toFixed(1)} kg` : '-- kg'}</Text>
+              <Text style={styles.glanceValue}>{weightText}</Text>
               <Text style={styles.glanceLabel}>{t('metrics.weight')}</Text>
             </Card>
           </Pressable>

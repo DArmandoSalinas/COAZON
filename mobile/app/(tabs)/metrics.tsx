@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,8 @@ import { outsideConfirmedLimit } from '@/services/consentFlow';
 import { BrandTint, Colors, Spacing, Typography, ZoneColors, type StatusZone } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 import { formatDate, formatDateTime, formatTime } from '@/services/datetime';
+import { bmi, kgToLb, type WeightUnit } from '@/services/healthMetrics';
+import { useHealthPrefs } from '@/services/useHealthPrefs';
 
 type MetricKey = 'blood_pressure' | 'heart_rate' | 'weight' | 'glucose';
 
@@ -40,6 +42,18 @@ export default function Metrics() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  const { tracked, profile, weightUnit, heightCm } = useHealthPrefs();
+  // Open on the first metric the person tracks, once their profile is known.
+  const pickedInitial = useRef(false);
+  useEffect(() => {
+    if (pickedInitial.current || !profile) return;
+    pickedInitial.current = true;
+    setMetric(tracked[0] ?? 'blood_pressure');
+  }, [profile, tracked]);
+  const shown = useCallback(
+    (v: number) => (metric === 'weight' && weightUnit === 'lb' ? kgToLb(v) : v),
+    [metric, weightUnit],
+  );
 
   const load = useCallback((key: MetricKey, d: number) => {
     setLoading(true);
@@ -86,18 +100,26 @@ export default function Metrics() {
       ];
     }
     const color = metric === 'weight' ? Colors.accent : metric === 'glucose' ? Colors.info : Colors.primary;
-    return [{ name: metric, color, data: entries.map((e) => ({ value: e.value })) }];
-  }, [entries, metric]);
+    return [{ name: metric, color, data: entries.map((e) => ({ value: shown(e.value) })) }];
+  }, [entries, metric, shown]);
 
-  const stats = useMemo(() => computeStats(entries, metric), [entries, metric]);
+  const stats = useMemo(() => computeStats(entries, metric, weightUnit), [entries, metric, weightUnit]);
   const unit =
     metric === 'blood_pressure' ? 'mmHg'
       : metric === 'heart_rate' ? t('metrics.unitBpm')
         : metric === 'glucose' ? 'mg/dL'
-          : 'kg';
+          : weightUnit;
   const bound = limits.find((row) => row.metric_key === metric);
   const target = limitsConfirmed && bound && bound.lower != null && bound.upper != null
-    ? { min: bound.lower, max: bound.upper }
+    ? { min: shown(bound.lower), max: shown(bound.upper) }
+    : null;
+  const contextLabel = (c: string) =>
+    c === 'am' ? t('metricForm.contextAm')
+      : c === 'pm' ? t('metricForm.contextPm')
+        : c ? t(`metrics.glucoseCtx_${c}`) : '';
+  const latestBmi = metric === 'weight' && entries.length ? bmi(entries[entries.length - 1].value, heightCm) : null;
+  const weightDelta = metric === 'weight' && entries.length > 1
+    ? shown(entries[entries.length - 1].value) - shown(entries[0].value)
     : null;
 
   const latest = entries[entries.length - 1] ?? null;
@@ -114,7 +136,7 @@ export default function Metrics() {
     metric === 'blood_pressure'
       ? `${Math.round(e.value)}/${Math.round(e.value_secondary ?? 0)}`
       : metric === 'weight'
-        ? e.value.toFixed(1)
+        ? shown(e.value).toFixed(1)
         : String(Math.round(e.value));
 
   const confirmDelete = (e: MetricEntry) => {
@@ -186,6 +208,18 @@ export default function Metrics() {
             <Text style={styles.latestDate}>
               {formatDateTime(latest.measured_at, lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
             </Text>
+            {metric === 'glucose' && latest.context ? <Text style={styles.latestDate}>{contextLabel(latest.context)}</Text> : null}
+            {latestBmi != null ? (
+              <>
+                <Text style={styles.bmiLine} accessibilityLabel={t('metrics.bmiA11y', { bmi: latestBmi })}>{t('metrics.bmiLine', { bmi: latestBmi })}</Text>
+                <Text style={styles.zoneNote}>{t('metrics.bmiNote')}</Text>
+              </>
+            ) : null}
+            {weightDelta != null ? (
+              <Text style={styles.latestDate}>
+                {t('metrics.weightChange', { delta: `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)}`, unit: weightUnit })}
+              </Text>
+            ) : null}
             {latestZone ? <Text style={styles.zoneNote}>{t('metrics.zoneNote')}</Text> : null}
           </View>
           {latestZone ? <Pill label={zoneLabel(latestZone)} tone={zoneTone(latestZone)} /> : null}
@@ -261,7 +295,7 @@ export default function Metrics() {
                       {formatTime(e.measured_at, lang)}
                     </Text>
                     <Text style={styles.readingContext}>
-                      {e.context === 'am' ? t('metricForm.contextAm') : e.context === 'pm' ? t('metricForm.contextPm') : ''}
+                      {contextLabel(e.context)}
                       {zone ? `${e.context ? ' · ' : ''}${zoneLabel(zone)}` : ''}
                     </Text>
                   </View>
@@ -308,15 +342,16 @@ function StatCard({ label, value, unit }: { label: string; value: string; unit: 
   );
 }
 
-function computeStats(entries: MetricEntry[], metric: MetricKey): { avg: string; max: string; min: string } | null {
+function computeStats(entries: MetricEntry[], metric: MetricKey, weightUnit: WeightUnit): { avg: string; max: string; min: string } | null {
   if (entries.length === 0) return null;
-  const values = entries.map((e) => e.value);
+  const values = entries.map((e) => (metric === 'weight' && weightUnit === 'lb' ? kgToLb(e.value) : e.value));
   const avg = values.reduce((a, b) => a + b, 0) / values.length;
   const fmt = (n: number) => (metric === 'weight' ? n.toFixed(1) : Math.round(n).toString());
   return { avg: fmt(avg), max: fmt(Math.max(...values)), min: fmt(Math.min(...values)) };
 }
 
 const styles = StyleSheet.create({
+  bmiLine: { ...Typography.subhead, fontWeight: '600', marginTop: Spacing.xs },
   switcher: {
     flexDirection: 'row',
     flexWrap: 'wrap',

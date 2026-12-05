@@ -18,6 +18,9 @@ import {
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 import { formatDate, formatDateTime, type AppLang } from '@/services/datetime';
+import { glucoseRows, weightLines, weightText } from '@/services/reportSections';
+import type { WeightUnit } from '@/services/healthMetrics';
+import { useHealthPrefs } from '@/services/useHealthPrefs';
 
 const appLang = (l: string): AppLang => (l === 'en' ? 'en' : 'es');
 
@@ -36,6 +39,7 @@ function ageFromBirth(iso: string | null | undefined): number | null {
 
 export default function Report() {
   const { t, lang } = useLang();
+  const { weightUnit } = useHealthPrefs();
   const [days, setDays] = useState(30);
   const [data, setData] = useState<ReportSummary | null>(null);
   const [bpDiary, setBpDiary] = useState<MetricEntry[]>([]);
@@ -85,7 +89,7 @@ export default function Report() {
     setExporting(true);
     setExportError(null);
     try {
-      const html = buildHtml(data, aiText, lang, bpDiary, t);
+      const html = buildHtml(data, aiText, lang, bpDiary, t, weightUnit);
       const { uri } = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) {
         await new Promise<void>((resolve) => {
@@ -250,6 +254,39 @@ export default function Report() {
             </>
           ) : null}
 
+          {glucoseRows(data).length > 0 ? (
+            <>
+              <SectionHeader title={t('report.glucoseSection')} />
+              <Card style={styles.list}>
+                {glucoseRows(data).map((g) => (
+                  <View key={g.label} style={styles.metricRow} accessible accessibilityLabel={`${g.label}: ${t('report.average')} ${g.avg} mg/dL, ${t('report.range')} ${g.range}, ${g.count} ${t('report.readings')}`}>
+                    <Text style={styles.metricLabel}>{g.label}</Text>
+                    <View style={styles.metricVals}>
+                      <Text style={styles.metricLatest}>{g.avg} mg/dL</Text>
+                      <Text style={styles.metricSub}>{t('report.range')} {g.range} · {g.count} {t('report.readings')}</Text>
+                    </View>
+                  </View>
+                ))}
+              </Card>
+            </>
+          ) : null}
+
+          {(() => {
+            const w = weightLines(data, weightUnit);
+            if (!w) return null;
+            return (
+              <>
+                <SectionHeader title={t('report.weightSection')} />
+                <Card style={styles.list}>
+                  <InfoRow label={t('report.weightLatest')} value={w.latest} />
+                  {w.change ? <InfoRow label={t('report.weightChange')} value={w.change} /> : null}
+                  {w.bmi ? <InfoRow label={t('report.bmi')} value={w.bmi} /> : null}
+                  <Text style={styles.metricSub}>{w.count} {t('report.readings')}{w.bmi ? ` · ${t('metrics.bmiNote')}` : ''}</Text>
+                </Card>
+              </>
+            );
+          })()}
+
           {bpDiary.length > 0 ? (
             <>
               <SectionHeader title={t('report.diarySection')} />
@@ -381,7 +418,16 @@ function buildHtml(
   lang: string,
   diary: MetricEntry[],
   t: (key: string, vars?: Record<string, string | number>) => string,
+  weightUnit: WeightUnit = 'kg',
 ): string {
+  const gRows = glucoseRows(d);
+  const glucoseHtml = gRows.length
+    ? `<table><tr><th>${t('report.glucoseWhen')}</th><th>${t('report.average')}</th><th>${t('report.range')}</th><th>n</th></tr>${gRows.map((g) => `<tr><td>${esc(g.label)}</td><td>${g.avg} mg/dL</td><td>${g.range}</td><td>${g.count}</td></tr>`).join('')}</table>`
+    : '';
+  const w = weightLines(d, weightUnit);
+  const weightHtml = w
+    ? `<ul><li><strong>${t('report.weightLatest')}:</strong> ${esc(w.latest)}</li>${w.change ? `<li><strong>${t('report.weightChange')}:</strong> ${esc(w.change)}</li>` : ''}${w.bmi ? `<li><strong>${t('report.bmi')}:</strong> ${w.bmi}</li>` : ''}<li>n = ${w.count}</li></ul>`
+    : '';
   const es = lang === 'es';
   const rows = (title: string, body: string) => `<h2>${title}</h2>${body}`;
   const metricsHtml = d.metrics.map((m) =>
@@ -424,7 +470,7 @@ function buildHtml(
     age != null ? `<li><strong>${es ? 'Edad' : 'Age'}:</strong> ${age}</li>` : '',
     p?.sex ? `<li><strong>${es ? 'Sexo' : 'Sex'}:</strong> ${esc(sexLabel(p.sex, t))}</li>` : '',
     p?.height_cm != null ? `<li><strong>${es ? 'Talla' : 'Height'}:</strong> ${p.height_cm} cm</li>` : '',
-    p?.weight_kg != null ? `<li><strong>${es ? 'Peso' : 'Weight'}:</strong> ${p.weight_kg} kg</li>` : '',
+    p?.weight_kg != null ? `<li><strong>${es ? 'Peso' : 'Weight'}:</strong> ${esc(weightText(p.weight_kg, weightUnit))}</li>` : '',
     p?.cardiologist_name ? `<li><strong>${es ? 'Cardiólogo' : 'Cardiologist'}:</strong> ${esc(p.cardiologist_name)}</li>` : '',
     p?.conditions?.length ? `<li><strong>${es ? 'Condiciones' : 'Conditions'}:</strong> ${esc(p.conditions.join(', '))}</li>` : '',
     p?.allergies ? `<li><strong>${es ? 'Alergias' : 'Allergies'}:</strong> ${esc(p.allergies)}</li>` : '',
@@ -454,6 +500,8 @@ function buildHtml(
     ${patientBits ? rows(es ? 'Datos del paciente' : 'Patient details', `<ul>${patientBits}</ul>`) : ''}
     ${aiText ? rows(es ? 'Resumen' : 'Summary', `<div class="ai">${esc(aiText).replace(/\n/g, '<br/>')}</div>`) : ''}
     ${d.metrics.length ? rows(es ? 'Mediciones' : 'Measurements', `<table><tr><th>${es ? 'Métrica' : 'Metric'}</th><th>${es ? 'Última' : 'Latest'}</th><th>${es ? 'Prom.' : 'Avg'}</th><th>${es ? 'Rango' : 'Range'}</th><th>n</th></tr>${metricsHtml}</table>`) : ''}
+    ${glucoseHtml ? rows(t('report.glucoseSection'), glucoseHtml) : ''}
+    ${weightHtml ? rows(t('report.weightSection'), weightHtml) : ''}
     ${diaryHtml ? rows(es ? 'Diario de presión' : 'Blood pressure diary', `<table><tr><th>${es ? 'Fecha' : 'Date'}</th><th>${es ? 'Momento' : 'When'}</th><th>SYS/DIA</th><th>${es ? 'Pulso' : 'Pulse'}</th></tr>${diaryHtml}</table>`) : ''}
     ${d.medications.length ? rows(es ? 'Medicamentos' : 'Medications', `<ul>${medsHtml}</ul>`) : ''}
     ${d.studies.length ? rows(es ? 'Estudios' : 'Studies', `<ul>${studiesHtml}</ul>`) : ''}

@@ -7,7 +7,10 @@ import { DateField } from '@/components/DateField';
 import { HeartLogo } from '@/components/HeartLogo';
 import { useProfile } from '@/context/ProfileContext';
 import { useLang } from '@/i18n';
-import { ApiError, upsertProfile } from '@/services/api';
+import { ApiError, upsertProfile, type TrackedMetric } from '@/services/api';
+import { TrackedMetricsPicker } from '@/components/TrackedMetricsPicker';
+import { enteredWeightToKg, resolveWeightUnit, type WeightUnit } from '@/services/healthMetrics';
+import { useAuth } from '@/context/AuthContext';
 import { friendlyError } from '@/services/errors';
 import { syncMeasurementReminders } from '@/services/notifications';
 import { canContinueBasics as basicsReady } from '@/services/onboardingFields';
@@ -60,6 +63,9 @@ export default function Onboarding() {
   const [allergies, setAllergies] = useState('');
   const [cardiologist, setCardiologist] = useState('');
   const [smoking, setSmoking] = useState<Smoking>('');
+  const { gate } = useAuth();
+  const [tracked, setTracked] = useState<TrackedMetric[]>(['blood_pressure']);
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(() => resolveWeightUnit('', gate?.country));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -114,7 +120,9 @@ export default function Onboarding() {
         birth_date: /^\d{4}-\d{2}-\d{2}$/.test(birth.trim()) ? birth.trim() : null,
         language: lang,
         height_cm: parseOptionalNumber(height),
-        weight_kg: parseOptionalNumber(weight),
+        weight_kg: weight.trim() ? enteredWeightToKg(weight, weightUnit) : null,
+        tracked_metrics: tracked,
+        weight_unit: weightUnit,
         conditions: conditionLabels,
         allergies: allergies.trim(),
         cardiologist_name: cardiologist.trim(),
@@ -249,10 +257,12 @@ export default function Onboarding() {
             keyboardType="decimal-pad"
           />
 
-          <Text style={styles.label}>{t('onboarding.weight')}</Text>
-          <TextInput accessibilityLabel={t('onboarding.weight')}
+          <TrackedMetricsPicker tracked={tracked} onChange={setTracked} weightUnit={weightUnit} onWeightUnit={setWeightUnit} />
+
+          <Text style={styles.label}>{`${t('onboarding.weight')} (${weightUnit})`}</Text>
+          <TextInput accessibilityLabel={`${t('onboarding.weight')} (${weightUnit})`}
             style={styles.input}
-            placeholder={t('onboarding.weightPlaceholder')}
+            placeholder={weightUnit === 'lb' ? '165' : t('onboarding.weightPlaceholder')}
             placeholderTextColor={Colors.textTertiary}
             value={weight}
             onChangeText={setWeight}

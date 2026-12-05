@@ -31,6 +31,17 @@ import { addDaysISO, localISODate } from '@/services/dates';
 import { formatDateTime } from '@/services/datetime';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { notifySuccess, notifyWarning, tapLight } from '@/services/haptics';
+import type { GlucoseContext } from '@/services/api';
+import {
+  ENTRY_RANGES,
+  GLUCOSE_CONTEXTS,
+  bmi,
+  defaultGlucoseContext,
+  enteredWeightToKg,
+  inRange,
+  kgToLb,
+} from '@/services/healthMetrics';
+import { useHealthPrefs } from '@/services/useHealthPrefs';
 
 type MetricKey = NlMetricKey;
 
@@ -49,6 +60,10 @@ export default function MetricForm() {
   const [heartRate, setHeartRate] = useState('');
   const [weight, setWeight] = useState('');
   const [glucose, setGlucose] = useState('');
+  const [glucoseCtx, setGlucoseCtx] = useState<GlucoseContext>(() => defaultGlucoseContext());
+  const { weightUnit, heightCm } = useHealthPrefs();
+  const weightKg = enteredWeightToKg(weight, weightUnit);
+  const bmiPreview = weightKg != null && inRange('weight_kg', weightKg) ? bmi(weightKg, heightCm) : null;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [alarms, setAlarms] = useState<string[]>([]);
@@ -183,9 +198,37 @@ export default function MetricForm() {
     });
   };
 
+  /** Plausible-range check before sending (mirrors the server); returns an error or null. */
+  const rangeError = (): string | null => {
+    const fmt = (key: keyof typeof ENTRY_RANGES, unit: string) =>
+      t('metricForm.outOfRange', { min: ENTRY_RANGES[key][0], max: ENTRY_RANGES[key][1], unit });
+    if (metric === 'blood_pressure') {
+      if (!inRange('systolic', Number(systolic))) return fmt('systolic', 'mmHg');
+      if (!inRange('diastolic', Number(diastolic))) return fmt('diastolic', 'mmHg');
+      if (Number(diastolic) >= Number(systolic)) return t('metricForm.diastolicHigher');
+      if (heartRate && !inRange('heart_rate', Number(heartRate))) return fmt('heart_rate', t('metrics.unitBpm'));
+    } else if (metric === 'heart_rate') {
+      if (!inRange('heart_rate', Number(heartRate))) return fmt('heart_rate', t('metrics.unitBpm'));
+    } else if (metric === 'glucose') {
+      if (!inRange('glucose', Number(glucose))) return fmt('glucose', 'mg/dL');
+    } else if (weightKg == null || !inRange('weight_kg', weightKg)) {
+      const [lo, hi] = ENTRY_RANGES.weight_kg;
+      return weightUnit === 'lb'
+        ? t('metricForm.outOfRange', { min: Math.round(kgToLb(lo)), max: Math.round(kgToLb(hi)), unit: 'lb' })
+        : t('metricForm.outOfRange', { min: lo, max: hi, unit: 'kg' });
+    }
+    return null;
+  };
+
   const save = async () => {
     setError(null);
     setAlarms([]);
+    const invalid = rangeError();
+    if (invalid) {
+      notifyWarning();
+      setError(invalid);
+      return;
+    }
     setSaving(true);
     try {
       const measured_at = resolveMeasuredAt({ ...when, now: new Date() });
@@ -203,8 +246,8 @@ export default function MetricForm() {
           : metric === 'heart_rate'
             ? { metric_key: metric, value: Number(heartRate), measured_at, context }
             : metric === 'glucose'
-              ? { metric_key: metric, value: Number(glucose), measured_at, context }
-              : { metric_key: metric, value: Number(weight), measured_at, context };
+              ? { metric_key: metric, value: Number(glucose), measured_at, context: glucoseCtx }
+              : { metric_key: metric, value: weightKg as number, measured_at, context };
 
       const res = await createMetricEntry(payload);
       if (res.alarms.length > 0) {
@@ -369,8 +412,12 @@ export default function MetricForm() {
         )}
 
         {metric === 'weight' && (
-          <Field label={t('metricForm.weightValue')}>
-            <TextInput style={styles.bigInput} value={weight} maxLength={5} onChangeText={setWeight} accessibilityLabel={t('metricForm.weightValue')} keyboardType="decimal-pad" placeholder="78.0" placeholderTextColor={Colors.textTertiary} />
+          <Field label={`${t('metricForm.weightValue')} (${weightUnit})`}>
+            <TextInput style={styles.bigInput} value={weight} maxLength={5} onChangeText={setWeight} accessibilityLabel={`${t('metricForm.weightValue')} (${weightUnit})`} keyboardType="decimal-pad" placeholder={weightUnit === 'lb' ? '172.0' : '78.0'} placeholderTextColor={Colors.textTertiary} />
+            <Text style={styles.unitHint}>{weightUnit}</Text>
+            {bmiPreview != null ? (
+              <Text style={styles.bmiHint} accessibilityLabel={t('metrics.bmiA11y', { bmi: bmiPreview })}>{t('metrics.bmiLine', { bmi: bmiPreview })}</Text>
+            ) : null}
           </Field>
         )}
 
@@ -378,6 +425,25 @@ export default function MetricForm() {
           <Field label={t('metrics.glucose')}>
             <TextInput style={styles.bigInput} value={glucose} maxLength={3} onChangeText={setGlucose} accessibilityLabel={`${t('metrics.glucose')} (mg/dL)`} keyboardType="number-pad" placeholder="110" placeholderTextColor={Colors.textTertiary} />
             <Text style={styles.unitHint}>mg/dL</Text>
+            <Text style={styles.ctxTitle}>{t('metricForm.glucoseWhen')}</Text>
+            <View style={styles.ctxRow} accessibilityRole="radiogroup" accessibilityLabel={t('metricForm.glucoseWhen')}>
+              {GLUCOSE_CONTEXTS.map((c) => {
+                const active = glucoseCtx === c;
+                return (
+                  <Pressable
+                    key={c}
+                    onPress={() => { tapLight(); setGlucoseCtx(c); }}
+                    style={[styles.ctxChip, active && styles.ctxChipActive]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    accessibilityLabel={t(`metrics.glucoseCtx_${c}`)}
+                    hitSlop={4}
+                  >
+                    <Text style={[styles.ctxChipText, active && styles.ctxChipTextActive]}>{t(`metrics.glucoseCtx_${c}`)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </Field>
         )}
 
@@ -488,6 +554,16 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md, paddingVertical: Spacing.md, minHeight: 64,
   },
   unitHint: { ...Typography.caption, color: Colors.textTertiary, textAlign: 'center', marginTop: Spacing.xs },
+  bmiHint: { ...Typography.footnote, color: Colors.textSecondary, textAlign: 'center', marginTop: Spacing.xs },
+  ctxTitle: { ...Typography.subhead, fontWeight: '600', marginTop: Spacing.md, marginBottom: Spacing.xs },
+  ctxRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
+  ctxChip: {
+    minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md,
+    borderRadius: Radius.full, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface,
+  },
+  ctxChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  ctxChipText: { ...Typography.footnote, color: Colors.text, fontWeight: '600' },
+  ctxChipTextActive: { color: Colors.textOnPrimary },
   bpNote: { flexDirection: 'row', gap: Spacing.sm, backgroundColor: Colors.infoSoft, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.lg },
   bpNoteText: { ...Typography.footnote, color: Colors.text, flex: 1, lineHeight: 18 },
   bpRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
