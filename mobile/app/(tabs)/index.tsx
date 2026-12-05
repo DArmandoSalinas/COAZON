@@ -58,6 +58,12 @@ export default function Today() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  // Doses marked while offline that are still waiting on this phone.
+  const [queuedCount, setQueuedCount] = useState(0);
+  const refreshQueued = useCallback(async () => {
+    const q = await getQueuedDoseEvents().catch(() => []);
+    setQueuedCount(q.length);
+  }, []);
 
   const dateLabel = useMemo(
     () => {
@@ -89,6 +95,7 @@ export default function Today() {
       }
       // Doses marked while offline live in the queue until they sync — count them.
       const queued = await getQueuedDoseEvents().catch(() => []);
+      setQueuedCount(queued.length);
       for (const q of queued) {
         if (q.status !== 'taken') continue;
         const wall = wallClockFromScheduledFor(q.scheduled_for);
@@ -134,6 +141,7 @@ export default function Today() {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
+    await flushDoseEventQueue().catch(() => {});
     await load();
     setRefreshing(false);
   }, [load]);
@@ -156,8 +164,9 @@ export default function Today() {
             setTakenKeys((prev) => new Set(prev).add(slot.key));
             try {
               const scheduledFor = `${localISODate()}T${slot.time}:00`;
-              await recordDoseEventResilient({ medication_id: slot.medId, scheduled_for: scheduledFor, status: 'taken' });
+              const saved = await recordDoseEventResilient({ medication_id: slot.medId, scheduled_for: scheduledFor, status: 'taken' });
               notifySuccess();
+              if (!saved) await refreshQueued();
             } catch {
               setTakenKeys((prev) => { const n = new Set(prev); n.delete(slot.key); return n; });
             }
@@ -182,6 +191,7 @@ export default function Today() {
             try {
               const scheduledFor = `${localISODate()}T${slot.time}:00`;
               await undoDoseEventResilient({ medication_id: slot.medId, scheduled_for: scheduledFor });
+              await refreshQueued();
             } catch {
               setTakenKeys((prev) => new Set(prev).add(slot.key));
             }
@@ -248,6 +258,13 @@ export default function Today() {
             <Text style={styles.errorBannerText}>{t('common.loadError')}</Text>
             <Ionicons name="refresh" size={18} color={Colors.warning} />
           </Pressable>
+        ) : null}
+
+        {queuedCount > 0 ? (
+          <View style={styles.syncBanner} accessible accessibilityRole="text" accessibilityLabel={t('today.pendingSync', { n: queuedCount })}>
+            <Ionicons name="cloud-upload-outline" size={20} color={Colors.info} />
+            <Text style={styles.syncBannerText}>{t('today.pendingSync', { n: queuedCount })}</Text>
+          </View>
         ) : null}
 
         {nextAppointment ? (
@@ -456,6 +473,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.warningSoft, borderRadius: Radius.md,
     paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, marginBottom: Spacing.md,
   },
+  syncBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
+    backgroundColor: Colors.infoSoft, borderRadius: Radius.md,
+    paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, marginBottom: Spacing.md,
+  },
+  syncBannerText: { ...Typography.footnote, color: Colors.text, flex: 1 },
   errorBannerText: { ...Typography.footnote, color: Colors.text, flex: 1 },
 
   apptChip: {
