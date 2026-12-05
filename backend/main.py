@@ -226,9 +226,20 @@ if _legal_dir is not None:
     )
 
 
+def _build_commit() -> str | None:
+    """Short git commit of the running build (Railway sets RAILWAY_GIT_COMMIT_SHA).
+
+    Lets the operator confirm a redeploy picked up the pushed code. No secrets.
+    """
+    raw = (os.environ.get("RAILWAY_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT_SHA") or "").strip()
+    if not raw or not all(c in "0123456789abcdefABCDEF" for c in raw):
+        return None
+    return raw[:7].lower()
+
+
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "service": "coazon-api"}
+    return {"status": "ok", "service": "coazon-api", "commit": _build_commit()}
 
 
 @app.get("/ready", response_model=None)
