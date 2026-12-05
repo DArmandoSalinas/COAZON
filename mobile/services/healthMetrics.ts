@@ -76,3 +76,22 @@ export function defaultGlucoseContext(now: Date = new Date()): GlucoseContext {
   const h = now.getHours();
   return h >= 5 && h < 9 ? 'fasting' : 'random';
 }
+
+/** Profile limits (match the API: 50 < height < 280 cm, 20 < weight < 400 kg). */
+export interface BodyFieldIssue { field: 'height' | 'weight'; min: number; max: number; unit: string }
+
+export function bodyFieldsIssue(heightRaw: string, weightRaw: string, unit: WeightUnit): BodyFieldIssue | null {
+  if (heightRaw.trim()) {
+    const h = Number(heightRaw.replace(',', '.').trim());
+    if (!Number.isFinite(h) || h <= 50 || h >= 280) return { field: 'height', min: 50, max: 280, unit: 'cm' };
+  }
+  if (weightRaw.trim()) {
+    const kg = enteredWeightToKg(weightRaw, unit);
+    if (kg == null || kg <= 20 || kg >= 400) {
+      return unit === 'lb'
+        ? { field: 'weight', min: Math.round(kgToLb(20)), max: Math.round(kgToLb(400)), unit: 'lb' }
+        : { field: 'weight', min: 20, max: 400, unit: 'kg' };
+    }
+  }
+  return null;
+}

@@ -9,7 +9,7 @@ import { useProfile } from '@/context/ProfileContext';
 import { useLang } from '@/i18n';
 import { ApiError, upsertProfile, type TrackedMetric } from '@/services/api';
 import { TrackedMetricsPicker } from '@/components/TrackedMetricsPicker';
-import { enteredWeightToKg, resolveWeightUnit, type WeightUnit } from '@/services/healthMetrics';
+import { bodyFieldsIssue, enteredWeightToKg, resolveWeightUnit, type WeightUnit } from '@/services/healthMetrics';
 import { useAuth } from '@/context/AuthContext';
 import { friendlyError } from '@/services/errors';
 import { syncMeasurementReminders } from '@/services/notifications';
@@ -181,6 +181,11 @@ export default function Onboarding() {
       return;
     }
     if (step === 1) {
+      const issue = bodyFieldsIssue(height, weight, weightUnit);
+      if (issue) {
+        setError(t('metricForm.outOfRange', { min: issue.min, max: issue.max, unit: issue.unit }));
+        return;
+      }
       setStep(2);
       return;
     }

@@ -6,6 +6,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
 import { confirmLimits, getLimits, type MetricLimitRow } from '@/services/api';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { useHealthPrefs } from '@/services/useHealthPrefs';
+import type { TrackedMetric } from '@/services/api';
 
 function num(raw: string): number | null {
   const trimmed = raw.trim();
@@ -35,6 +37,10 @@ export default function Limits() {
   const [draft, setDraft] = useState<Record<string, { lower: string; upper: string }>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { tracked } = useHealthPrefs();
+  // Glucose and weight limits only show once the person tracks them (they are still saved unchanged).
+  const visible = (key: string) =>
+    (key !== 'glucose' && key !== 'weight') || tracked.includes(key as TrackedMetric);
   const labelFor = (key: string) => (METRIC_LABEL[key] ? t(METRIC_LABEL[key]) : key);
 
   useEffect(() => {
@@ -77,7 +83,7 @@ export default function Limits() {
       onBack={gate?.limitsConfirmed && router.canGoBack() ? () => router.back() : undefined}
     >
       <Text style={styles.hint}>{t('launch.limitsHint')}</Text>
-      {rows.map((row) => (
+      {rows.filter((row) => visible(row.metric_key)).map((row) => (
         <Card key={row.metric_key} style={styles.card}>
           <Text style={styles.key}>{labelFor(row.metric_key)} {row.unit ? `(${unitLabel(row.unit, lang)})` : ''}</Text>
           <View style={styles.pair}>

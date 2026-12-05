@@ -63,3 +63,14 @@ describe('glucose context default', () => {
     expect(defaultGlucoseContext(new Date(2026, 0, 1, 14, 0))).toBe('random');
   });
 });
+
+describe('bodyFieldsIssue', () => {
+  const { bodyFieldsIssue } = require('../services/healthMetrics');
+  it('flags out-of-range height and weight, in the unit the person typed', () => {
+    expect(bodyFieldsIssue('', '', 'kg')).toBeNull();
+    expect(bodyFieldsIssue('162', '68.5', 'kg')).toBeNull();
+    expect(bodyFieldsIssue('162068.5', '', 'kg')).toEqual({ field: 'height', min: 50, max: 280, unit: 'cm' });
+    expect(bodyFieldsIssue('170', '900', 'lb')).toEqual({ field: 'weight', min: 44, max: 882, unit: 'lb' });
+    expect(bodyFieldsIssue('170', '15', 'kg')?.field).toBe('weight');
+  });
+});

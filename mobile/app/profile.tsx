@@ -6,7 +6,7 @@ import { DateField } from '@/components/DateField';
 import { useLang } from '@/i18n';
 import { ApiError, getProfile, upsertProfile, type Profile, type TrackedMetric } from '@/services/api';
 import { TrackedMetricsPicker } from '@/components/TrackedMetricsPicker';
-import { displayWeight, enteredWeightToKg, normalizeTracked, resolveWeightUnit, type WeightUnit } from '@/services/healthMetrics';
+import { bodyFieldsIssue, displayWeight, enteredWeightToKg, normalizeTracked, resolveWeightUnit, type WeightUnit } from '@/services/healthMetrics';
 import { useAuth } from '@/context/AuthContext';
 import { friendlyError } from '@/services/errors';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
@@ -86,6 +86,11 @@ export default function ProfileScreen() {
     }
     if (birth.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(birth.trim())) {
       setError(t('onboarding.birthDateHint'));
+      return;
+    }
+    const issue = bodyFieldsIssue(height, weight, weightUnit);
+    if (issue) {
+      setError(t('metricForm.outOfRange', { min: issue.min, max: issue.max, unit: issue.unit }));
       return;
     }
     setSaving(true);
