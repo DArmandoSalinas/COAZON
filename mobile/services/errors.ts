@@ -71,6 +71,22 @@ function utf8Length(s: string): number {
   return n;
 }
 
+
+const EMAIL_KEYS = new Set(['errors.emailInvalid', 'errors.emailTaken']);
+const PASSWORD_KEYS = new Set([
+  'errors.passwordShort',
+  'errors.passwordLong',
+  'errors.passwordCommon',
+  'errors.wrongPassword',
+]);
+
+/** Which sign-in/sign-up fields should show an error border for a given key. */
+export function highlightedAuthFields(key: string | null): { email: boolean; password: boolean } {
+  if (!key) return { email: false, password: false };
+  if (key === 'errors.badCredentials') return { email: true, password: true };
+  return { email: EMAIL_KEYS.has(key), password: PASSWORD_KEYS.has(key) };
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Checks that need no server round trip. Returns a translation key or null. */

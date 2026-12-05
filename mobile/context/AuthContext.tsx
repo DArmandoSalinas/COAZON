@@ -17,6 +17,7 @@
  * later triggers exactly one sign-out.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { langFromAccount, useLang } from '@/i18n';
 import {
   ApiError,
   deleteAccount as apiDeleteAccount,
@@ -74,14 +75,21 @@ function gateFromMe(me: Me): ConsentGate {
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { setChoice } = useLang();
   const [state, setState] = useState<AuthState>('loading');
   const [gate, setGate] = useState<ConsentGate | null>(null);
+
+  const applyAccountLang = useCallback(async (language?: string | null) => {
+    const next = langFromAccount(language);
+    if (next) await setChoice(next);
+  }, [setChoice]);
 
   const refreshGate = useCallback(async () => {
     const me = await getMe();
     identifyUser(String(me.id));
     setGate(gateFromMe(me));
-  }, []);
+    await applyAccountLang(me.language);
+  }, [applyAccountLang]);
 
   const noteConsentRequired = useCallback((missing: string[], revoked: string[]) => {
     setGate((prev) => ({
@@ -114,9 +122,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { clearDoseEventQueue } = await import('@/services/offlineQueue');
       await clearDoseEventQueue();
     } catch { /* ignore */ }
+    await setChoice('system');
     setGate(null);
     setState('unauthenticated');
-  }, []);
+  }, [setChoice]);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,6 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (cancelled) return;
           identifyUser(String(me.id));
           setGate(gateFromMe(me));
+          await applyAccountLang(me.language);
           setState('authenticated');
         } catch (e) {
           if (cancelled) return;

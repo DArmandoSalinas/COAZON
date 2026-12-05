@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, Screen } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useLang, type LangChoice } from '@/i18n';
-import { getMe, getProfile } from '@/services/api';
+import { getMe, getProfile, updatePreferences } from '@/services/api';
 import { LegalUrls } from '@/constants/legal';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
@@ -115,7 +115,15 @@ export default function More() {
             return (
               <Pressable accessibilityState={{ selected: !!(active) }}
                 key={opt}
-                onPress={() => { tapLight(); void setChoice(opt); }}
+                onPress={() => {
+                  tapLight();
+                  void (async () => {
+                    await setChoice(opt);
+                    if (opt === 'en' || opt === 'es') {
+                      await updatePreferences({ language: opt }).catch(() => {});
+                    }
+                  })();
+                }}
                 style={[styles.langChip, active && styles.langChipActive]}
                 accessibilityRole="button"
                 accessibilityLabel={t(`lang.${opt}`)}

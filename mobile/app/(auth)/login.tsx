@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/i18n';
-import { friendlyError, signUpFieldError } from '@/services/errors';
+import { errorKey, friendlyError, highlightedAuthFields, signUpFieldError } from '@/services/errors';
 import { LegalUrls, PRIVACY_EMAIL } from '@/constants/legal';
 import { OPERATOR } from '@/constants/operator';
 import { COUNTRIES } from '@/constants/countries';
@@ -45,6 +45,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState({ email: false, password: false });
   const [country, setCountry] = useState('MX');
   const [regionEnabled, setRegionEnabled] = useState(true);
   const [consumerRequired, setConsumerRequired] = useState(false);
@@ -78,12 +79,18 @@ export default function Login() {
   const strengthColor =
     strength === 'strong' ? Colors.success : strength === 'ok' ? Colors.warning : Colors.danger;
 
+  const showFieldError = (key: string | null, message: string) => {
+    setError(message);
+    setHighlight(highlightedAuthFields(key));
+  };
+
   const submit = async () => {
     setError(null);
+    setHighlight({ email: false, password: false });
     if (mode === 'signup') {
       const fieldError = signUpFieldError(email, password);
       if (fieldError) {
-        setError(t(fieldError));
+        showFieldError(fieldError, t(fieldError));
         return;
       }
     }
@@ -110,7 +117,7 @@ export default function Login() {
         }));
       }
     } catch (e) {
-      setError(friendlyError(e, t, 'auth.errorGeneric', 'auth'));
+      showFieldError(errorKey(e, 'auth'), friendlyError(e, t, 'auth.errorGeneric', 'auth'));
     } finally {
       setLoading(false);
     }
@@ -146,7 +153,7 @@ export default function Login() {
 
         <View style={styles.form}>
           <TextInput
-            style={styles.input}
+            style={[styles.input, highlight.email && styles.inputError]}
             placeholder={t('auth.email')}
             placeholderTextColor={Colors.textTertiary}
             autoCapitalize="none"
@@ -156,11 +163,11 @@ export default function Login() {
             textContentType="emailAddress"
             accessibilityLabel={t('auth.email')}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(v) => { setEmail(v); if (highlight.email) setHighlight((h) => ({ ...h, email: false })); }}
           />
           <View style={styles.passwordWrap}>
             <TextInput
-              style={[styles.input, styles.passwordInput]}
+              style={[styles.input, styles.passwordInput, highlight.password && styles.inputError]}
               placeholder={t('auth.password')}
               placeholderTextColor={Colors.textTertiary}
               secureTextEntry={!showPassword}
@@ -168,7 +175,7 @@ export default function Login() {
               textContentType="password"
               accessibilityLabel={t('auth.password')}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(v) => { setPassword(v); if (highlight.password) setHighlight((h) => ({ ...h, password: false })); }}
             />
             <Pressable
               onPress={() => setShowPassword((v) => !v)}
@@ -232,7 +239,7 @@ export default function Login() {
                   <ConsentBox checked={terms} onToggle={() => setTerms((v) => !v)} label={t('launch.terms')} />
                   <Text style={styles.link} accessibilityRole="link" onPress={() => { Linking.openURL(LegalUrls.terms).catch(() => {}); }}>{t('more.terms')}</Text>
                   <Text style={styles.link} accessibilityRole="link" onPress={() => { Linking.openURL(LegalUrls.privacyPolicy).catch(() => {}); }}>{t('more.privacy')}</Text>
-                  <ConsentBox checked={health} highlighted onToggle={() => setHealth((v) => !v)} label={t('launch.health')} />
+                  <ConsentBox checked={health} onToggle={() => setHealth((v) => !v)} label={t('launch.health')} />
                   <ConsentBox checked={age} onToggle={() => setAge((v) => !v)} label={t('launch.age')} />
                   {showsConsumerHealthBox(country) ? (
                     <ConsentBox checked={consumerHealth} onToggle={() => setConsumerHealth((v) => !v)} label={t('launch.consumerHealth')} />
@@ -333,6 +340,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     minHeight: 54,
   },
+  inputError: { borderColor: Colors.danger, borderWidth: 2 },
   passwordWrap: { position: 'relative' },
   passwordInput: { paddingRight: 52 },
   eyeBtn: {

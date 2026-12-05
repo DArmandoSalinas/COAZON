@@ -10,7 +10,7 @@
  * Persists the user's choice in SecureStore. If the user has never chosen a
  * language we fall back to the device locale, then to Spanish (primary audience).
  */
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getLocales } from 'expo-localization';
 import * as SecureStore from '@/services/secureStore';
 import { en, es, type TranslationKeys } from './translations';
@@ -32,6 +32,12 @@ function detectSystemLang(): LangCode {
 function resolve(choice: LangChoice): LangCode {
   return choice === 'system' ? detectSystemLang() : choice;
 }
+
+/** Account language from /auth/me or preferences. Null means keep the current choice. */
+export function langFromAccount(value: string | null | undefined): LangCode | null {
+  return value === 'en' || value === 'es' ? value : null;
+}
+
 
 function lookup(dict: TranslationKeys, path: string): string {
   const parts = path.split('.');
@@ -68,11 +74,15 @@ const Ctx = createContext<LanguageCtx | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [choice, setChoiceState] = useState<LangChoice>('system');
+  // If sign-in already applied the account language, do not let a slower
+  // SecureStore read overwrite it with the previous session's choice.
+  const choiceSetByCaller = useRef(false);
 
   useEffect(() => {
     (async () => {
       try {
         const saved = (await SecureStore.getItemAsync(STORE_KEY)) as LangChoice | null;
+        if (choiceSetByCaller.current) return;
         if (saved === 'en' || saved === 'es' || saved === 'system') {
           setChoiceState(saved);
         }
@@ -86,6 +96,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     lang,
     choice,
     setChoice: async (next) => {
+      choiceSetByCaller.current = true;
       setChoiceState(next);
       try { await SecureStore.setItemAsync(STORE_KEY, next); } catch {}
     },

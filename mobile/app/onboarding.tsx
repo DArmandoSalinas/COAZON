@@ -10,6 +10,7 @@ import { useLang } from '@/i18n';
 import { ApiError, upsertProfile } from '@/services/api';
 import { friendlyError } from '@/services/errors';
 import { syncMeasurementReminders } from '@/services/notifications';
+import { canContinueBasics as basicsReady } from '@/services/onboardingFields';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
@@ -50,7 +51,7 @@ export default function Onboarding() {
 
   const [step, setStep] = useState<Step>(0);
   const [name, setName] = useState('');
-  const [sex, setSex] = useState<Sex>('M');
+  const [sex, setSex] = useState<Sex | null>(null);
   const [birth, setBirth] = useState('');
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
@@ -77,7 +78,7 @@ export default function Onboarding() {
 
   const stepTitles = [t('onboarding.stepBasics'), t('onboarding.stepBody'), t('onboarding.stepHistory')];
 
-  const canContinueBasics = name.trim().length > 0;
+  const canContinueBasics = basicsReady(name, sex);
   const birthOk = !birth.trim() || /^\d{4}-\d{2}-\d{2}$/.test(birth.trim());
 
   const parseOptionalNumber = (raw: string): number | null => {
@@ -103,6 +104,10 @@ export default function Onboarding() {
       const other = otherCondition.trim();
       if (other) conditionLabels.push(other);
 
+      if (!sex) {
+        setError(t('onboarding.sex'));
+        return;
+      }
       await upsertProfile({
         full_name: name.trim(),
         sex,
