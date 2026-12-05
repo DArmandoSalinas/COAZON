@@ -10,7 +10,7 @@ Description:
 
 COAZON helps adults record health information, remember medications, and organize a summary of their records for a doctor visit.
 
-You can log blood pressure, heart rate, glucose, and weight, save medications and schedules, and review the limits your doctor gave you. Alerts compare your record with the limit you set. If you have symptoms, call your local emergency number.
+You can log blood pressure, heart rate, glucose, and weight, save medications and schedules, and review the limits your doctor gave you. Alerts compare your record with the limit you set; very low or very high glucose also has a fixed safety threshold. You choose what to track (blood pressure, glucose, weight) and see weight in kg or lb. The report for your doctor groups glucose by time of day (fasting, before or after a meal, bedtime). If you have symptoms, call your local emergency number.
 
 Prescription reading with AI is optional and stays off until you turn it on. You review every field before saving.
 

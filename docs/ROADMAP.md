@@ -14,6 +14,8 @@ Anything that needs a new consent, a new processor, or a lawyer stays in the las
 | 4 | Ask for an App Store review only after a person has saved a record and a reminder, using StoreKit. No new data leaves the phone beyond Apple, which is already the store. | Medium | Low | Low. Still a new native call, so it needs the EAS build. |
 | 5 | Offline queue already exists. Show a quiet "se enviará cuando haya red" when a save is waiting, and clear it on logout (already cleared). Done 5 Dec for doses. | Medium | Low | Low |
 
+| 6 | Glucose and weight first-class: time-of-day contexts, kg/lb, BMI, choose what to track, fixed glucose safety thresholds, report sections. Done 5 Dec (Phase B in LAUNCH_REPORT). | High | Medium | Medium: thresholds wording is checklist item 17. |
+
 ## Later, still no new processor
 
 | Item | Impact | Effort | Risk |

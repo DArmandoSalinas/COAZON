@@ -10,7 +10,7 @@ Descripción:
 
 COAZON ayuda a personas adultas a registrar información de salud, recordar medicamentos y ordenar un resumen de sus registros para llevar a la consulta.
 
-Puedes anotar presión, frecuencia cardíaca, glucosa y peso, guardar tus medicamentos y horarios, y revisar los límites que te indicó tu médico. Las alertas comparan tu registro con el límite que tú configuraste. Si tienes síntomas, llama al número de emergencia de tu país.
+Puedes anotar presión, frecuencia cardíaca, glucosa y peso, guardar tus medicamentos y horarios, y revisar los límites que te indicó tu médico. Las alertas comparan tu registro con el límite que tú configuraste; para una glucosa muy baja o muy alta también hay un umbral fijo de seguridad. Puedes elegir qué registrar (presión, glucosa, peso) y ver el peso en kg o lb. El reporte para tu médico agrupa la glucosa por momento (en ayunas, antes o después de comer, al acostarse). Si tienes síntomas, llama al número de emergencia de tu país.
 
 La lectura de recetas con IA es opcional y está apagada hasta que tú la enciendas. Tú revisas cada dato antes de guardarlo.
 

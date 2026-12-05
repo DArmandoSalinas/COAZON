@@ -93,12 +93,28 @@ Tests: pytest **106 passed** on SQLite and **106 passed** on Postgres 16; `tsc -
 
 Known, not fixed: the store screenshot `en/01-today` still shows "Friday, 4 December" from before the date fix; re-take it with the next screenshot pass.
 
+## Phase B: glucose and weight, 5 Dec 2026 (America/Monterrey)
+
+Glucose and weight are now first-class next to blood pressure. Alembic head is now **`f3b9d2c4a1e7`** (adds `users.tracked_metrics` and `users.weight_unit`; the migration is idempotent because boot may already have added the columns).
+
+| Commit | Change |
+|---|---|
+| 5c79864 | API: glucose contexts (fasting, before a meal, after a meal, bedtime, other), plausible-range validation for every reading (BP 50–300 / 20–200 with diastolic below systolic, HR 20–300, glucose 20–600 mg/dL, weight 20–400 kg). Fixed glucose safety thresholds (below 54 or above 400 mg/dL) fire even before limits are confirmed; the message quotes the reading, the person's own limit and the emergency number (911 MX/US), and says to follow the plan the doctor gave. No insulin, dose, or food advice; no AI in alerts. Profile stores tracked metrics (existing users default to blood pressure only) and weight unit. Report adds glucose by time of day and a weight block (first, latest, change, BMI when height is known). |
+| 2aad2fd | App: pick what to track (BP, glucose, weight) and kg/lb in onboarding and Mi perfil (US accounts default to lb). Log form: glucose time-of-day chips, weight entered in the person's unit, BMI preview, client-side ranges that match the API. Today: glucose glance card and "Registrar glucosa / peso" cards when tracked. Métricas opens on the first tracked metric and shows weight in the person's unit, BMI and change. Report screen and PDF: "Glucosa por momento" and "Peso". |
+| a8760b1 | From simulator QA: glucose and weight open at "now" (the after-midnight "last night" default stays for blood pressure only); PDF builder moved to `services/reportHtml.ts` with tests; saving Mi perfil without touching the weight no longer drifts through lb rounding; glance card shows mg/dL beside the value; radio a11y state uses `selected`; Maestro flows `track_all`, `glucose_low`, `weight_lb`. |
+| b26fd9a | Height or weight outside the API range now gets a specific message in onboarding and Mi perfil (it used to come back as a generic "check the data"). My limits shows glucose and weight only once they are tracked. |
+| (docs) | Privacy policy data categories name the glucose time of day, the chosen metrics and the weight unit (DRAFT header kept, no version bump: same categories, clearer wording). Web and App Store drafts mention the fixed glucose safety threshold, kg/lb and the glucose-by-time report. `docs/LEGAL_REVIEW_CHECKLIST.md` item 17 asks counsel and a clinician to confirm the fixed thresholds and wording. |
+
+Simulator checks (iPhone 17 Pro Max, es-MX region, local backend): Maestro `track_all` (ES and EN), `glucose_low` (48 mg/dL fasting → "Señal de alarma" with 911, no "insulina"), `weight_lb` (US demo: lb, BMI on Métricas and the report), `signout`. Onboarding step 2 shows the picker; an MX user saved `["blood_pressure","glucose"]`, kg.
+
+Tests: pytest **141 passed** on SQLite and on Postgres 16; `tsc --noEmit` clean; jest **21 suites, 109 tests** passed.
+
 ## Still yours
 
 1. Sign the processor DPAs. Confirm OpenAI training is off and Railway encryption at rest is on, and write down the date.
 2. Appoint the EU and UK representatives. `[[EU_REPRESENTATIVE]]` and `[[UK_REPRESENTATIVE]]` are still empty. Do not enable those store regions before that.
 3. Professional review of the legal HTML, starting with the SABG July 2026 checkbox point in `docs/LEGAL_REVIEW_CHECKLIST.md`.
-4. Push, then redeploy Railway. Alembic head is `e7a2b4c6d8f1`. Stamp `a762584f3328` first only if that production database was never stamped. Then `alembic upgrade head`.
+4. Push, then redeploy Railway. Alembic head is `f3b9d2c4a1e7`. Stamp `a762584f3328` first only if that production database was never stamped. Then `alembic upgrade head`.
 5. A new EAS build after the API is redeployed. Permission strings and the iOS privacy manifest are native.
 6. App Store submission, after the real app id replaces `000000000` on the site and the demo account placeholders are filled: `[[DEMO_ACCOUNT_EMAIL]]`, `[[DEMO_ACCOUNT_PASSWORD]]`. Also still open: `[[ADDRESS]]`, `[[DPO_OR_PRIVACY_OFFICER]]`.
 

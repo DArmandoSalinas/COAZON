@@ -19,3 +19,4 @@ Ordered by the harm if we get it wrong. Every item is open. Do not mark the prod
 15. **Store forms.** STORE_COMPLIANCE.md must match the final policy word for word on sale, sharing, and health data.
 16. **Age.** v1 is 18 everywhere. Confirm that is the right floor for each store country, including regions that sometimes allow 16.
 17. **Spanish and English parity.** Both languages are in each HTML file. Counsel should read both, not only one.
+17. **Fixed glucose safety thresholds.** `backend/alarms.py` warns below 54 mg/dL and above 400 mg/dL even before limits are confirmed. The message quotes the reading, the person's own limit, the emergency number (911 in MX/US), and "follow the plan your doctor gave you". No insulin, dose, or food advice. Confirm with counsel and a clinician that a fixed, non-personalised threshold keeps the app inside the wellness/logging boundary in REGULATORY_POSITION.md, and that the wording is acceptable.

@@ -43,12 +43,13 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
 
 6. **Schema / Alembic:** boot still calls `create_all` for brand-new databases.
    Alembic revisions, in order: `a762584f3328` (original tables), `c4e8a1b2d3f0`
-   (country, consents, user-set limits), `d5f1a7c3e9b2` (auth_sessions), then
-   **head `e7a2b4c6d8f1`** (rate_limit_hits, login_guards). Run the upgrade on
+   (country, consents, user-set limits), `d5f1a7c3e9b2` (auth_sessions), `e7a2b4c6d8f1`
+   (rate_limit_hits, login_guards), then **head `f3b9d2c4a1e7`** (users.tracked_metrics,
+   users.weight_unit; idempotent, because boot may already have added the columns). Run the upgrade on
    production **before** this app build talks to the API.
 
    The existing Railway database was created by `create_all`, not by Alembic.
-   Do **not** run `alembic stamp head` now. Head is `e7a2b4c6d8f1`, and stamping
+   Do **not** run `alembic stamp head` now. Head is `f3b9d2c4a1e7`, and stamping
    head would mark later migrations as applied without creating their tables.
 
    If this database has never been stamped:
