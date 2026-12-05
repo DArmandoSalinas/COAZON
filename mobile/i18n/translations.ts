@@ -91,7 +91,7 @@ export const es = {
     endsToday: 'Termina hoy',
     endsInDay: 'Termina mañana',
     endsInDays: 'Termina en {n} días',
-    empty: 'Aún no has agregado medicamentos.',
+    empty: 'Aún no has agregado medicamentos. Escanea tu receta o agrégalos a mano para recibir recordatorios.',
   },
   metrics: {
     title: 'Métricas',
@@ -657,7 +657,7 @@ export const en: typeof es = {
     endsToday: 'Ends today',
     endsInDay: 'Ends tomorrow',
     endsInDays: 'Ends in {n} days',
-    empty: "You haven't added any medications yet.",
+    empty: "You haven't added any medications yet. Scan a prescription or add one by hand to get reminders.",
   },
   metrics: {
     title: 'Metrics',

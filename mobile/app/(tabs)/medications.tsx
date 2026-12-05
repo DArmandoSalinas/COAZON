@@ -6,6 +6,7 @@ import { Button, Card, EmptyState, LoadErrorBanner, Pill, Screen } from '@/compo
 import { useLang } from '@/i18n';
 import { apiPaths, getMedications, readCachedGet, type Medication } from '@/services/api';
 import { localISODate } from '@/services/dates';
+import { formatISODay } from '@/services/datetime';
 import { treatmentStatus } from '@/services/schedule';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
@@ -48,7 +49,7 @@ function upcomingDoseChange(med: Medication): { date: string; dose: string } | n
 }
 
 export default function Medications() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [meds, setMeds] = useState<Medication[]>([]);
   const [showArchived, setShowArchived] = useState(false);
@@ -104,7 +105,7 @@ export default function Medications() {
             {med.notes ? <Text style={styles.medNotes} numberOfLines={2}>{med.notes}</Text> : null}
             {change ? (
               <Text style={styles.medChange}>
-                {t('medForm.upcomingDoseChange', { dose: change.dose, date: change.date })}
+                {t('medForm.upcomingDoseChange', { dose: change.dose, date: formatISODay(change.date, lang) })}
               </Text>
             ) : null}
             <View style={styles.tags}>
@@ -137,7 +138,16 @@ export default function Medications() {
 
       <View style={styles.list}>
         {active.length === 0 && !loading && !loadError ? (
-          <Card><EmptyState icon="medical-outline" message={t('meds.empty')} /></Card>
+          <Card>
+            <EmptyState icon="medical-outline" message={t('meds.empty')} />
+            <Button
+              label={t('meds.addMedication')}
+              icon="add"
+              variant="secondary"
+              onPress={() => router.push('/medication-form')}
+              style={styles.emptyCta}
+            />
+          </Card>
         ) : (
           active.map(renderMed)
         )}
@@ -166,6 +176,7 @@ export default function Medications() {
 
 const styles = StyleSheet.create({
   actions: { gap: Spacing.md },
+  emptyCta: { marginTop: Spacing.md },
   list: { marginTop: Spacing.lg, gap: Spacing.md },
   pressed: { opacity: 0.9 },
   medCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },

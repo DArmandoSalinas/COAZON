@@ -35,7 +35,7 @@ import {
   DEFAULT_END_REMINDER,
 } from '@/services/notifications';
 import { addDaysISO, daysUntilISO, inclusiveDurationDays, localISODate, parseISODateLocal } from '@/services/dates';
-import { formatDate } from '@/services/datetime';
+import { formatDate, formatISODay } from '@/services/datetime';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { notifySuccess, tapLight } from '@/services/haptics';
 
@@ -503,7 +503,7 @@ export default function MedicationForm() {
               <View style={styles.logList}>
                 {doseChanges.map((dc) => (
                   <Text key={dc.id} style={styles.logItem}>
-                    {dc.effective_date} · {dc.new_dose}{dc.note ? ` · ${dc.note}` : ''}
+                    {formatISODay(dc.effective_date, lang)} · {dc.new_dose}{dc.note ? ` · ${dc.note}` : ''}
                   </Text>
                 ))}
               </View>

@@ -102,3 +102,18 @@ export function formatDateTime(
   const d = parseServerDate(value);
   return safe(d, lang, (loc) => d.toLocaleString(loc, withDeviceClock(opts)), () => d.toString());
 }
+
+/**
+ * A calendar day stored as "YYYY-MM-DD" (no time, no zone), shown in the app
+ * language. Read as a local day so it never slips to the day before.
+ */
+export function formatISODay(
+  iso: string | null | undefined,
+  lang: AppLang,
+  opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' },
+): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((iso ?? '').trim());
+  if (!m) return iso ?? '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+  return formatDate(d, lang, opts) || iso || '';
+}
