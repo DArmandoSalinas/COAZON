@@ -182,6 +182,9 @@ Legal (DRAFT headers kept): the privacy policy states the territorial scope; EU/
 - App Review demo account: `appreview@coazon.app` in production (US, 3 medications, 13 days of doses, blood pressure, glucose, weight, a contact and an appointment). The password is not in git.
 - **Blocked:** `eas submit` and `eas metadata:push` both return Apple 403 "A required agreement is missing or has expired". The Account Holder (Diego) must accept it at https://appstoreconnect.apple.com/business (and https://developer.apple.com/account if prompted). Then: `eas submit -p ios --profile production --latest` and `eas metadata:push`.
 - In the App Store Connect web UI only (not in the API key flow): App Privacy labels (STORE_COMPLIANCE.md), Price = Free, Availability = Mexico + United States.
+- Retried 5 Dec evening: build 8 (`50857edd`) submission `120ddde0` and `eas metadata:push` still fail with the same Apple agreement 403.
+- App Privacy answers to type into the web UI: `docs/APP_PRIVACY_LABELS.md`.
+- Address: when it arrives run `python3 scripts/set_address.py "<address>" --deploy` (renders, tests, commits, pushes, redeploys Railway, checks the live page).
 - Submit for Review waits on `[[ADDRESS]]`.
 
 ## Still yours
