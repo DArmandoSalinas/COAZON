@@ -1,0 +1,14 @@
+appId: host.exp.Exponent
+name: Sign in with EMAIL / PASSWORD
+---
+- extendedWaitUntil: { visible: "Welcome to COAZON|Bienvenido a COAZON", timeout: 20000 }
+- tapOn: "Email|Correo electrónico"
+- inputText: ${EMAIL}
+- tapOn: "Password|Contraseña"
+- inputText: ${PASSWORD}
+- tapOn: "Welcome to COAZON|Bienvenido a COAZON"
+- tapOn: "^Sign in$|^Iniciar sesión$"
+- waitForAnimationToEnd
+# iOS may offer to save the password; decline if it shows.
+- tapOn: { text: "Ahora no|Not Now", optional: true }
+- extendedWaitUntil: { visible: "Today's doses|Tomas de hoy", timeout: 20000 }

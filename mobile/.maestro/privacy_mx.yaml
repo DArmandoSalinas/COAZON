@@ -1,0 +1,8 @@
+appId: host.exp.Exponent
+name: Privacy center lists the Mexican notice for a Mexican account
+---
+- tapOn: "(Más|More), tab.*"
+- tapOn: "Privacidad y datos|Privacy and data"
+- extendedWaitUntil: { visible: "Aviso de privacidad \\(MX\\)|Mexico privacy notice", timeout: 10000 }
+- assertNotVisible: "Datos de salud del consumidor|Consumer health data"
+- tapOn: "^Atrás$|^Back$"

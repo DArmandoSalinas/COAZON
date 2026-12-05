@@ -1,0 +1,15 @@
+appId: host.exp.Exponent
+name: Today and every tab render
+---
+- tapOn: "(Today|Hoy), tab.*"
+- assertVisible: "Today's doses|Tomas de hoy"
+- tapOn: "(Meds|Medicinas), tab.*"
+- assertVisible: "Scan prescription|Escanear receta"
+- tapOn: "(Metrics|Métricas), tab.*"
+- waitForAnimationToEnd
+- tapOn: "(Report|Reporte), tab.*"
+- waitForAnimationToEnd
+- tapOn: "(More|Más), tab.*"
+- waitForAnimationToEnd
+- tapOn: "(Today|Hoy), tab.*"
+- assertVisible: "Today's doses|Tomas de hoy"

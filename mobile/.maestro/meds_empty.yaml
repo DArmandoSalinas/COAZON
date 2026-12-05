@@ -1,0 +1,6 @@
+appId: host.exp.Exponent
+name: A new account sees what to do next on the Meds tab
+---
+- tapOn: "(Meds|Medicinas), tab.*"
+- extendedWaitUntil: { visible: "You haven't added any medications yet.*|Aún no has agregado medicamentos.*", timeout: 10000 }
+- assertVisible: "Scan a prescription or add one by hand.*|.*Escanea tu receta o agrégalos a mano.*"

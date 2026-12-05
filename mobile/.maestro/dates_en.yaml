@@ -1,0 +1,6 @@
+appId: host.exp.Exponent
+name: English dates read month-first (e.g. "Friday, December 4") whatever the phone region
+---
+- tapOn: "Today, tab.*"
+- assertVisible:
+    text: "^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (January|February|March|April|May|June|July|August|September|October|November|December) \\d{1,2}$"

@@ -1,0 +1,8 @@
+appId: host.exp.Exponent
+name: Privacy center for a US account shows the consumer-health policy, not the Mexican notice
+---
+- tapOn: "(More|Más), tab.*"
+- tapOn: "Privacy and data|Privacidad y datos"
+- extendedWaitUntil: { visible: "Consumer health data|Datos de salud del consumidor", timeout: 10000 }
+- assertNotVisible: "Mexico privacy notice|Aviso de privacidad \\(MX\\)"
+- tapOn: "^Atrás$|^Back$"
