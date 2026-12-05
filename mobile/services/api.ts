@@ -912,3 +912,50 @@ export async function aiSummary(days = 30): Promise<{ summary: string; ai_availa
 export async function aiAsk(question: string): Promise<{ answer: string; ai_available: boolean }> {
   return request('POST', '/ai/ask', { question });
 }
+
+// --- Family / caregiver sharing (read-only, owner-approved) ------------------
+export type ShareScope = 'adherence' | 'readings' | 'alerts';
+
+export interface SharingStatus { enabled: boolean; scopes: ShareScope[]; invite_hours: number }
+export interface CareInvite { id: number; scopes: ShareScope[]; created_at: string; expires_at: string; code?: string; link?: string }
+export interface OwnerShare {
+  id: number; caregiver_name: string; caregiver_email: string; scopes: ShareScope[];
+  status: 'pending' | 'active'; created_at: string; approved_at: string | null;
+}
+export interface FollowedShare {
+  id: number; owner_name: string; scopes: ShareScope[]; status: 'pending' | 'active';
+  notify_missed: boolean; notify_alerts: boolean; created_at: string;
+}
+export interface CareAuditRow { id: number; share_id: number | null; actor: 'owner' | 'caregiver'; action: string; detail: string; created_at: string }
+export interface CareEntry {
+  metric_key: string; value: number; value_secondary: number | null; heart_rate?: number | null;
+  context?: string; measured_at: string;
+}
+export interface CareSummary {
+  share: FollowedShare;
+  period_days: number;
+  read_only: true;
+  adherence?: { taken: number; missed: number; skipped: number; pending: number; recent: { scheduled_for: string; status: string; medication: string }[] };
+  readings?: { latest: Record<string, CareEntry>; recent: CareEntry[] };
+  alerts?: CareEntry[];
+}
+export interface CareNotice { share_id: number; owner_name: string; kind: 'missed' | 'alert'; count: number }
+
+export const getSharingStatus = () => request<SharingStatus>('GET', '/sharing/status');
+export const createCareInvite = (scopes: ShareScope[], consentVersion: string) =>
+  request<CareInvite>('POST', '/sharing/invites', { scopes, consent_accepted: true, consent_version: consentVersion });
+export const listCareInvites = () => request<CareInvite[]>('GET', '/sharing/invites');
+export const cancelCareInvite = (id: number) => request<void>('DELETE', `/sharing/invites/${id}`);
+export const listOwnerShares = () => request<OwnerShare[]>('GET', '/sharing/shares');
+export const approveShare = (id: number) => request<OwnerShare>('POST', `/sharing/shares/${id}/approve`);
+export const updateShareScopes = (id: number, scopes: ShareScope[], consentAccepted = false) =>
+  request<OwnerShare>('PUT', `/sharing/shares/${id}/scopes`, { scopes, consent_accepted: consentAccepted });
+export const revokeShare = (id: number) => request<void>('DELETE', `/sharing/shares/${id}`);
+export const getCareAudit = () => request<CareAuditRow[]>('GET', '/sharing/audit');
+export const acceptCareInvite = (code: string) => request<FollowedShare>('POST', '/sharing/accept', { code });
+export const listFollowing = () => request<FollowedShare[]>('GET', '/sharing/following');
+export const getCareSummary = (id: number) => request<CareSummary>('GET', `/sharing/following/${id}/summary`);
+export const setCareNotifications = (id: number, notifyMissed: boolean, notifyAlerts: boolean) =>
+  request<FollowedShare>('PUT', `/sharing/following/${id}/notifications`, { notify_missed: notifyMissed, notify_alerts: notifyAlerts });
+export const leaveShare = (id: number) => request<void>('DELETE', `/sharing/following/${id}`);
+export const getCareNotices = () => request<CareNotice[]>('GET', '/sharing/notifications');

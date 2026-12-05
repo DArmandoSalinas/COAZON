@@ -226,6 +226,9 @@ function RootLayout() {
                 <Stack.Screen name="profile" />
                 <Stack.Screen name="change-password" />
                 <Stack.Screen name="notifications-settings" />
+                <Stack.Screen name="sharing" />
+                <Stack.Screen name="care-view" />
+                <Stack.Screen name="share" />
                 <Stack.Screen name="emergency" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="medication-form" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="metric-form" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

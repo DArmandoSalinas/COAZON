@@ -34,4 +34,5 @@ export const LegalUrls = {
   consumerHealth: `${base}/consumer-health-data.html`,
   aviso: `${base}/aviso-privacidad.html`,
   deleteAccount: `${base}/delete-account.html`,
+  shareConsent: `${base}/share-consent.html`,
 };

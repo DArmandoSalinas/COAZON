@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, Screen } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useLang, type LangChoice } from '@/i18n';
-import { getMe, getProfile, updatePreferences } from '@/services/api';
+import { getCareNotices, getMe, getProfile, getSharingStatus, updatePreferences } from '@/services/api';
 import { LegalUrls } from '@/constants/legal';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
@@ -17,12 +17,20 @@ export default function More() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [patientName, setPatientName] = useState('');
+  const [sharingOn, setSharingOn] = useState(false);
+  const [notices, setNotices] = useState(0);
 
   useFocusEffect(useCallback(() => {
     getMe().then((me) => setEmail(me.email)).catch(() => {});
     getProfile()
       .then((p) => setPatientName(p.full_name || ''))
       .catch(() => setPatientName(''));
+    getSharingStatus()
+      .then((st) => {
+        setSharingOn(st.enabled);
+        if (st.enabled) getCareNotices().then((n) => setNotices(n.length)).catch(() => setNotices(0));
+      })
+      .catch(() => setSharingOn(false));
   }, []));
 
   const openUrl = (url: string) => {
@@ -33,6 +41,9 @@ export default function More() {
   const careRows: MenuRow[] = [
     { icon: 'alert-circle-outline', label: t('more.emergency'), onPress: () => router.push('/emergency'), danger: true },
     { icon: 'call-outline', label: t('more.contacts'), onPress: () => router.push('/contacts') },
+    ...(sharingOn
+      ? [{ icon: 'people-outline' as const, label: t('care.menu'), onPress: () => router.push('/sharing' as Href), badge: notices || undefined, testID: 'more-sharing' }]
+      : []),
   ];
 
   const toolRows: MenuRow[] = [
@@ -174,7 +185,7 @@ export default function More() {
   );
 }
 
-type MenuRow = { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; danger?: boolean };
+type MenuRow = { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; danger?: boolean; badge?: number; testID?: string };
 
 function Row({ row, last }: { row: MenuRow; last: boolean }) {
   return (
@@ -182,10 +193,12 @@ function Row({ row, last }: { row: MenuRow; last: boolean }) {
       onPress={() => { tapLight(); row.onPress(); }}
       style={({ pressed }) => [styles.row, !last && styles.rowBorder, pressed && styles.rowPressed]}
       accessibilityRole="button"
-      accessibilityLabel={row.label}
+      accessibilityLabel={row.badge ? `${row.label}, ${row.badge}` : row.label}
+      testID={row.testID}
     >
       <Ionicons name={row.icon} size={22} color={row.danger ? Colors.danger : Colors.primary} />
       <Text style={[styles.rowLabel, row.danger && { color: Colors.danger }]}>{row.label}</Text>
+      {row.badge ? <View style={styles.badge}><Text style={styles.badgeText}>{row.badge}</Text></View> : null}
       <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
     </Pressable>
   );
@@ -238,4 +251,6 @@ const styles = StyleSheet.create({
   linkText: { ...Typography.subhead, color: Colors.primary, fontWeight: '700' },
 
   disclaimer: { ...Typography.caption, color: Colors.textTertiary, textAlign: 'center', marginTop: Spacing.lg },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: Colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  badgeText: { color: '#fff', fontSize: 13, fontWeight: '700' },
 });
