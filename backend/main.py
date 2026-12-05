@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+import re
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -181,6 +182,18 @@ async def _consent_required(request: Request, exc: ConsentRequired) -> JSONRespo
         status_code=428,
         content={"code": "consent_required", "missing": exc.missing, "revoked": exc.revoked},
     )
+
+
+_LEGAL_CLEAN = re.compile(r"/legal/([a-z0-9-]+)/?")
+
+
+@app.middleware("http")
+async def legal_clean_urls(request: Request, call_next):
+    """/legal/terms serves terms.html (the site and store listings use both forms)."""
+    m = _LEGAL_CLEAN.fullmatch(request.scope.get("path", ""))
+    if m and _legal_dir is not None and (_legal_dir / f"{m.group(1)}.html").is_file():
+        request.scope["path"] = f"/legal/{m.group(1)}.html"
+    return await call_next(request)
 
 
 @app.middleware("http")
