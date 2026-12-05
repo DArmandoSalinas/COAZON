@@ -1,3 +1,4 @@
+import { formatTimeInput, padTime } from '@/services/timeInput';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -185,7 +186,7 @@ export default function MedicationForm() {
   const removeTime = (i: number) => setTimes((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : prev));
 
   const buildPayload = (): MedicationInput => {
-    let payloadTimes = times.map((x) => x.trim());
+    let payloadTimes = times.map(padTime);
     if (scheduleType === 'daily') payloadTimes = [payloadTimes[0] || '08:00'];
     if (scheduleType === 'weekly') payloadTimes = [payloadTimes[0] || '09:00'];
     if (scheduleType === 'every_x_hours') payloadTimes = [payloadTimes[0] || '08:00'];
@@ -318,7 +319,7 @@ export default function MedicationForm() {
           <Field label={t('medForm.times')}>
             {times.map((time, i) => (
               <View key={i} style={styles.timeRow}>
-                <TextInput accessibilityLabel={t('medForm.times')} style={[styles.input, styles.timeInput]} value={time} onChangeText={(v) => updateTime(i, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
+                <TextInput accessibilityLabel={t('medForm.times')} style={[styles.input, styles.timeInput]} value={time} onChangeText={(v) => updateTime(i, formatTimeInput(v))} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="number-pad" maxLength={5} autoCorrect={false} />
                 {times.length > 1 && (
                   <Pressable onPress={() => removeTime(i)} hitSlop={8} style={styles.removeBtn} accessibilityRole="button" accessibilityLabel={t('common.removeItem', { item: time || t('medForm.times') })}>
                     <Ionicons name="remove-circle-outline" size={24} color={Colors.danger} />
@@ -335,7 +336,7 @@ export default function MedicationForm() {
 
         {scheduleType === 'daily' && (
           <Field label={t('medForm.times')}>
-            <TextInput accessibilityLabel={t('medForm.times')} style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
+            <TextInput accessibilityLabel={t('medForm.times')} style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, formatTimeInput(v))} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="number-pad" maxLength={5} autoCorrect={false} />
           </Field>
         )}
 
@@ -345,7 +346,7 @@ export default function MedicationForm() {
               <TextInput accessibilityLabel={t('medForm.everyHours')} style={styles.input} value={intervalHours} onChangeText={setIntervalHours} keyboardType="number-pad" placeholder="12" placeholderTextColor={Colors.textTertiary} />
             </Field>
             <Field label={t('medForm.times')}>
-              <TextInput accessibilityLabel={t('medForm.times')} style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, v)} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="numbers-and-punctuation" />
+              <TextInput accessibilityLabel={t('medForm.times')} style={styles.input} value={times[0]} onChangeText={(v) => updateTime(0, formatTimeInput(v))} placeholder="08:00" placeholderTextColor={Colors.textTertiary} keyboardType="number-pad" maxLength={5} autoCorrect={false} />
             </Field>
           </>
         )}
