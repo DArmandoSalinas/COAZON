@@ -29,7 +29,7 @@ function unitLabel(unit: string, lang: string): string {
 
 export default function Limits() {
   const { t, lang } = useLang();
-  const { refreshGate } = useAuth();
+  const { refreshGate, gate } = useAuth();
   const router = useRouter();
   const [rows, setRows] = useState<MetricLimitRow[]>([]);
   const [draft, setDraft] = useState<Record<string, { lower: string; upper: string }>>({});
@@ -71,7 +71,11 @@ export default function Limits() {
   };
 
   return (
-    <Screen title={t('launch.limitsTitle')}>
+    <Screen
+      title={t('launch.limitsTitle')}
+      // Opened from "More" once limits exist: give it a way back. As the first-run gate there is nowhere to go back to.
+      onBack={gate?.limitsConfirmed && router.canGoBack() ? () => router.back() : undefined}
+    >
       <Text style={styles.hint}>{t('launch.limitsHint')}</Text>
       {rows.map((row) => (
         <Card key={row.metric_key} style={styles.card}>
