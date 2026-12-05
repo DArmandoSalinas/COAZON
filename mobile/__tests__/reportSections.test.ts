@@ -6,11 +6,13 @@ describe('report glucose rows', () => {
       glucose_by_context: [
         { context: 'fasting', label: 'En ayunas', count: 2, avg: 100.4, min: 95, max: 105 },
         { context: '', label: 'Sin momento indicado', count: 1, avg: 120, min: null, max: null },
+        { context: 'bedtime', label: 'Al acostarse', count: 1, avg: 118, min: 118, max: 118 },
       ],
     });
     expect(rows).toEqual([
       { label: 'En ayunas', avg: '100', range: '95–105', count: 2 },
       { label: 'Sin momento indicado', avg: '120', range: '—', count: 1 },
+      { label: 'Al acostarse', avg: '118', range: '118', count: 1 },
     ]);
     expect(glucoseRows({})).toEqual([]);
   });

@@ -477,8 +477,11 @@ export default function Today() {
             <Pressable accessibilityRole="button" accessibilityLabel={`${t('metrics.glucose')}: ${lastGlucose ? `${Math.round(lastGlucose.value)} mg/dL` : '--'}`} style={styles.glanceWrap} onPress={() => router.push({ pathname: '/metric-form', params: { metric: 'glucose' } })}>
               <Card style={styles.glanceCard}>
                 <Ionicons name="water-outline" size={22} color={Colors.info} />
-                <Text style={styles.glanceValue}>{lastGlucose ? `${Math.round(lastGlucose.value)}` : '--'}</Text>
-                <Text style={styles.glanceLabel}>{t('metrics.glucose')} · mg/dL</Text>
+                <Text style={styles.glanceValue} numberOfLines={1} adjustsFontSizeToFit>
+                  {lastGlucose ? `${Math.round(lastGlucose.value)}` : '--'}
+                  <Text style={styles.glanceUnit}> mg/dL</Text>
+                </Text>
+                <Text style={styles.glanceLabel}>{t('metrics.glucose')}</Text>
               </Card>
             </Pressable>
           ) : null}
@@ -583,6 +586,7 @@ const styles = StyleSheet.create({
   glanceWrap: { flex: 1 },
   glanceCard: { alignItems: 'flex-start', gap: Spacing.xs, ...Shadows.card },
   glanceValue: { ...Typography.title2, marginTop: Spacing.xs },
+  glanceUnit: { ...Typography.caption, color: Colors.textSecondary, fontWeight: '600' },
   glanceLabel: { ...Typography.footnote },
 
   emergencyBtn: {

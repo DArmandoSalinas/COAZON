@@ -39,16 +39,20 @@ export interface WhenState {
 
 /** Smart default when opening the metric form. */
 export function defaultWhenState(
-  opts: { context?: 'am' | 'pm' | ''; date?: string; now?: Date } = {},
+  opts: { context?: 'am' | 'pm' | ''; date?: string; now?: Date; diary?: boolean } = {},
 ): WhenState {
   const now = opts.now ?? new Date();
   const today = localISODate(now);
   const late = isLateNight(now);
+  // Glucose and weight are logged when measured: no AM/PM diary slots, no midnight catch-up.
+  const diary = opts.diary !== false;
 
   if (opts.date && parseISODateLocal(opts.date)) {
     const part: DayPart = opts.context === 'am' ? 'am' : opts.context === 'pm' ? 'pm' : 'pm';
     return { dayISO: opts.date, part, now };
   }
+
+  if (!diary) return { dayISO: today, part: 'now', now };
 
   // Midnight catch-up: evening diary almost always means *yesterday*.
   if (late && (opts.context === 'pm' || !opts.context)) {

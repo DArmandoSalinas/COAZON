@@ -69,7 +69,11 @@ export default function MetricForm() {
   const [alarms, setAlarms] = useState<string[]>([]);
 
   const [when, setWhen] = useState<WhenState>(() =>
-    defaultWhenState({ context: initialContext, date: typeof params.date === 'string' ? params.date : undefined }),
+    defaultWhenState({
+      context: initialContext,
+      date: typeof params.date === 'string' ? params.date : undefined,
+      diary: initial === 'blood_pressure' || initial === 'heart_rate',
+    }),
   );
 
   const [aiAvailable, setAiAvailable] = useState(false);
@@ -83,7 +87,7 @@ export default function MetricForm() {
   }, []);
 
   const dayStrip = useMemo(() => recentDayISOs(14), []);
-  const lateNight = isLateNight();
+  const lateNight = isLateNight() && (metric === 'blood_pressure' || metric === 'heart_rate');
   const measuredPreview = useMemo(() => {
     const iso = resolveMeasuredAt(when);
     return formatDateTime(iso, lang, {
@@ -435,8 +439,9 @@ export default function MetricForm() {
                     onPress={() => { tapLight(); setGlucoseCtx(c); }}
                     style={[styles.ctxChip, active && styles.ctxChipActive]}
                     accessibilityRole="radio"
-                    accessibilityState={{ checked: active }}
+                    accessibilityState={{ selected: active }}
                     accessibilityLabel={t(`metrics.glucoseCtx_${c}`)}
+                    testID={`glucose-ctx-${c}${active ? '-on' : ''}`}
                     hitSlop={4}
                   >
                     <Text style={[styles.ctxChipText, active && styles.ctxChipTextActive]}>{t(`metrics.glucoseCtx_${c}`)}</Text>

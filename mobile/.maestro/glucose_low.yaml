@@ -1,0 +1,27 @@
+appId: host.exp.Exponent
+name: Glucose 48 mg/dL fasting - fixed safety warning with the emergency number
+# Needs glucose tracked (run track_all.yaml first). Writes one glucose reading.
+---
+- tapOn: { text: "^(Cancel|Cancelar)$", optional: true }
+- waitForAnimationToEnd
+- tapOn: "(Today|Hoy), tab.*"
+- scrollUntilVisible: { element: "^(Log glucose|Registrar glucosa)$" }
+- tapOn: "^(Log glucose|Registrar glucosa)$"
+- extendedWaitUntil: { visible: "^(Log a reading|Registrar medición)$", timeout: 10000 }
+- scrollUntilVisible: { element: "^(Fasting|En ayunas)$" }
+- tapOn: "^(Fasting|En ayunas)$"
+- assertVisible: { id: "glucose-ctx-fasting-on" }
+- tapOn: "^(Glucose|Glucosa) \\(mg/dL\\)$"
+- eraseText: 4
+- inputText: "48"
+# The number pad has no return key: drag the sheet to dismiss it (keyboardDismissMode on-drag).
+- swipe: { start: "50%,35%", end: "50%,25%" }
+- waitForAnimationToEnd
+- scrollUntilVisible: { element: "^(Save reading|Guardar medición)$" }
+- tapOn: "^(Save reading|Guardar medición)$"
+- extendedWaitUntil: { visible: "^(Warning sign|Señal de alarma)$", timeout: 10000 }
+- assertVisible: ".*911.*"
+- assertNotVisible: ".*(insulin|insulina).*"
+- scrollUntilVisible: { element: "^(Done|Listo)$" }
+- takeScreenshot: glucose_low
+- tapOn: "^(Done|Listo)$"

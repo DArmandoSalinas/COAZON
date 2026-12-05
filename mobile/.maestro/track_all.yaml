@@ -1,0 +1,15 @@
+appId: host.exp.Exponent
+name: Profile - track glucose and weight too (idempotent)
+---
+- tapOn: "(More|Más), tab.*"
+- tapOn: "Edit profile|Editar perfil"
+- extendedWaitUntil: { visible: "What do you want to track\\?|¿Qué quieres registrar\\?", timeout: 10000 }
+- scrollUntilVisible: { element: "^(Weight unit|Unidad de peso)$" }
+# Only tick the boxes that are still empty (testID carries the state).
+- tapOn: { id: "track-glucose-off", optional: true }
+- tapOn: { id: "track-weight-off", optional: true }
+- assertVisible: { id: "track-glucose-on" }
+- assertVisible: { id: "track-weight-on" }
+- scrollUntilVisible: { element: "^(Save|Guardar)$" }
+- tapOn: "^(Save|Guardar)$"
+- extendedWaitUntil: { visible: "(More|Más), tab.*", timeout: 10000 }

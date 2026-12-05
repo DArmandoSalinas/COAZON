@@ -58,3 +58,13 @@ describe('measuredAt (late-night + backdating)', () => {
     expect(past.getHours()).toBe(20);
   });
 });
+
+describe('defaultWhenState for glucose and weight', () => {
+  it('uses now, even after midnight', () => {
+    const now = new Date(2026, 11, 5, 1, 4);
+    const when = defaultWhenState({ now, diary: false });
+    expect(when.part).toBe('now');
+    expect(when.dayISO).toBe('2026-12-05');
+    expect(defaultWhenState({ now }).dayISO).toBe('2026-12-04');
+  });
+});

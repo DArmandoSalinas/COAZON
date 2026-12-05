@@ -1,0 +1,13 @@
+appId: host.exp.Exponent
+name: US account - weight in pounds with BMI on Metrics and the report
+# demo.en (US, height set, weight readings, track_all.yaml run first).
+---
+- tapOn: "(Metrics|Métricas), tab.*"
+- tapOn: "^(Weight|Peso)$"
+- extendedWaitUntil: { visible: "^(LATEST READING|Latest reading|ÚLTIMO REGISTRO|Último registro)$", timeout: 10000 }
+- assertVisible: "^lb$"
+- assertVisible: "^(Body-mass index|Índice de masa corporal) \\d+\\.\\d$"
+- tapOn: "(Report|Reporte), tab.*"
+- scrollUntilVisible: { element: "^(Change in this period|Cambio en el periodo)$" }
+- scrollUntilVisible: { element: "^(BMI|IMC)$" }
+- assertVisible: ".* kg \\(.* lb\\)$"

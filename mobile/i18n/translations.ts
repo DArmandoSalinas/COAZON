@@ -280,7 +280,7 @@ export const es = {
     birthDateHint: 'Elige tu fecha de nacimiento',
     height: 'Estatura (cm)',
     heightPlaceholder: 'Ej. 170',
-    weight: 'Peso actual (kg)',
+    weight: 'Peso actual',
     weightPlaceholder: 'Ej. 78.5',
     bodyHint: 'El peso se registra como tu primera medición. Puedes omitir lo que no sepas.',
     conditionsTitle: 'Condiciones que te ha indicado tu médico',
@@ -382,7 +382,7 @@ export const es = {
   metricForm: {
     outOfRange: 'Revisa el valor: debe estar entre {min} y {max} {unit}.',
     diastolicHigher: 'La presión diastólica (abajo) debe ser menor que la sistólica (arriba).',
-    glucoseWhen: '¿Cuándo la mediste?',
+    glucoseWhen: 'Momento de la medición',
     title: 'Registrar medición',
     type: 'Tipo',
     systolic: 'Sistólica',
@@ -414,7 +414,7 @@ export const es = {
   },
   tracking: {
     title: '¿Qué quieres registrar?',
-    hint: 'Elige al menos uno. Puedes cambiarlo después en tu perfil.',
+    hint: 'Elige al menos uno. Puedes cambiarlo cuando quieras en Mi perfil.',
     weightUnit: 'Unidad de peso',
     kg: 'Kilogramos',
     lb: 'Libras',
@@ -874,7 +874,7 @@ export const en: typeof es = {
     birthDateHint: 'Choose your date of birth',
     height: 'Height (cm)',
     heightPlaceholder: 'e.g. 170',
-    weight: 'Current weight (kg)',
+    weight: 'Current weight',
     weightPlaceholder: 'e.g. 78.5',
     bodyHint: 'Weight is saved as your first reading. You can skip what you do not know.',
     conditionsTitle: 'Conditions your doctor has told you about',
@@ -976,7 +976,7 @@ export const en: typeof es = {
   metricForm: {
     outOfRange: 'Check the value: it must be between {min} and {max} {unit}.',
     diastolicHigher: 'The diastolic (lower) number must be below the systolic (upper) one.',
-    glucoseWhen: 'When did you measure it?',
+    glucoseWhen: 'Time of the reading',
     title: 'Log a reading',
     type: 'Type',
     systolic: 'Systolic',
@@ -1008,7 +1008,7 @@ export const en: typeof es = {
   },
   tracking: {
     title: 'What do you want to track?',
-    hint: 'Pick at least one. You can change it later in your profile.',
+    hint: 'Pick at least one. You can change this any time in My profile.',
     weightUnit: 'Weight unit',
     kg: 'Kilograms',
     lb: 'Pounds',

@@ -34,6 +34,8 @@ export default function ProfileScreen() {
   const { gate } = useAuth();
   const [tracked, setTracked] = useState<TrackedMetric[]>(['blood_pressure']);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
+  // Stored kg and how it was shown, so saving untouched does not drift through lb rounding.
+  const [savedWeight, setSavedWeight] = useState<{ kg: number; shown: string } | null>(null);
 
   const hydrate = useCallback((p: Profile) => {
     const unit = resolveWeightUnit(p.weight_unit, gate?.country);
@@ -43,7 +45,9 @@ export default function ProfileScreen() {
     setSex((p.sex as Sex) || 'M');
     setBirth(p.birth_date || '');
     setHeight(p.height_cm != null ? String(p.height_cm) : '');
-    setWeight(p.weight_kg != null ? displayWeight(p.weight_kg, unit) : '');
+    const shown = p.weight_kg != null ? displayWeight(p.weight_kg, unit) : '';
+    setWeight(shown);
+    setSavedWeight(p.weight_kg != null ? { kg: p.weight_kg, shown } : null);
     setConditionsText((p.conditions || []).join(', '));
     setAllergies(p.allergies || '');
     setCardiologist(p.cardiologist_name || '');
@@ -55,7 +59,11 @@ export default function ProfileScreen() {
     if (u === weightUnit) return;
     const kg = weight.trim() ? enteredWeightToKg(weight, weightUnit) : null;
     setWeightUnit(u);
-    if (kg != null) setWeight(displayWeight(kg, u));
+    if (kg != null) {
+      const shown = displayWeight(kg, u);
+      setWeight(shown);
+      if (savedWeight && weight === savedWeight.shown) setSavedWeight({ kg: savedWeight.kg, shown });
+    }
   };
 
   useFocusEffect(useCallback(() => {
@@ -93,7 +101,11 @@ export default function ProfileScreen() {
         birth_date: birth.trim() || null,
         language: lang,
         height_cm: parseOptionalNumber(height),
-        weight_kg: weight.trim() ? enteredWeightToKg(weight, weightUnit) : null,
+        weight_kg: !weight.trim()
+          ? null
+          : savedWeight && weight === savedWeight.shown
+            ? savedWeight.kg
+            : enteredWeightToKg(weight, weightUnit),
         tracked_metrics: tracked,
         weight_unit: weightUnit,
         conditions,

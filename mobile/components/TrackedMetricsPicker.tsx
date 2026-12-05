@@ -47,6 +47,7 @@ export function TrackedMetricsPicker({
           return (
             <Pressable
               key={key}
+              testID={`track-${key}-${on ? 'on' : 'off'}`}
               onPress={() => { tapLight(); onChange(toggleTracked(tracked, key)); }}
               style={[styles.row, on && styles.rowOn]}
               accessibilityRole="checkbox"
@@ -67,10 +68,11 @@ export function TrackedMetricsPicker({
           return (
             <Pressable
               key={u}
+              testID={`unit-${u}-${on ? 'on' : 'off'}`}
               onPress={() => { tapLight(); onWeightUnit(u); }}
               style={[styles.segBtn, on && styles.segBtnOn]}
               accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
+              accessibilityState={{ selected: on }}
               accessibilityLabel={u === 'kg' ? t('tracking.kg') : t('tracking.lb')}
             >
               <Text style={[styles.segText, on && styles.segTextOn]}>{u}</Text>

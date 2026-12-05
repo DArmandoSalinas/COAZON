@@ -18,7 +18,9 @@ export function glucoseRows(d: Pick<ReportSummary, 'glucose_by_context'>): Gluco
   return (d.glucose_by_context ?? []).map((g) => ({
     label: g.label,
     avg: fmt0(g.avg),
-    range: g.min == null || g.max == null ? '—' : `${fmt0(g.min)}–${fmt0(g.max)}`,
+    range: g.min == null || g.max == null
+      ? '—'
+      : fmt0(g.min) === fmt0(g.max) ? fmt0(g.min) : `${fmt0(g.min)}–${fmt0(g.max)}`,
     count: g.count,
   }));
 }
