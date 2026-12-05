@@ -170,13 +170,27 @@ Tests: pytest **163 passed** on SQLite and on Postgres 16, both with Python 3.12
 
 To do: drop the snapshot schema once you are happy with the release. It holds a copy of the pre-launch rows, including any account deleted after today: `DROP SCHEMA premigrate_a762584f3328_20261205083104 CASCADE;`
 
+## App Store readiness, 5 Dec 2026 (America/Monterrey)
+
+**Launch scope: Mexico and the United States only.** Diego dropped the EU and UK for v1. Enforced on the server (`LAUNCH_COUNTRIES`, default `MX,US`; every other country gets 403 `region_unavailable`), in the app (sign-up offers MX/US from build 8), and in the store availability. Verified on production after deploy `af0d63f`: `/regions/MX` and `/regions/US` enabled; DE, GB, ES, CA closed; registering with DE returns 403.
+
+Legal (DRAFT headers kept): the privacy policy states the territorial scope; EU/UK representative, Brazil and Quebec sections removed; terms and support aligned; privacy officer is Diego Armando Salinas Lugo (privacy@coazon.app). Document version unchanged (2026-12-05), so no extra re-consent. Live at https://coazon.app/legal/privacy.
+
+- Builds: build 7 (`ae2faeb6`, commit 674b9a7) finished. Build 8 (`50857edd`, commit af0d63f, MX/US-only sign-up) queued.
+- App Store Connect access: the App Store Connect API key stored on EAS (key id 67R7HB4BWA) works for `eas submit` and `eas metadata:push`, with no Apple ID password.
+- Listing: `mobile/store.config.js` (es-MX, en-US): name, subtitle, promo text, description (glucose, weight, family sharing, no medical claims), keywords, URLs, Health & Fitness, 18+ rating, copyright, review contact, review notes, 6.9" screenshots. The demo credentials come from `~/coazon_qa/app_review_demo.txt` at push time.
+- App Review demo account: `appreview@coazon.app` in production (US, 3 medications, 13 days of doses, blood pressure, glucose, weight, a contact and an appointment). The password is not in git.
+- **Blocked:** `eas submit` and `eas metadata:push` both return Apple 403 "A required agreement is missing or has expired". The Account Holder (Diego) must accept it at https://appstoreconnect.apple.com/business (and https://developer.apple.com/account if prompted). Then: `eas submit -p ios --profile production --latest` and `eas metadata:push`.
+- In the App Store Connect web UI only (not in the API key flow): App Privacy labels (STORE_COMPLIANCE.md), Price = Free, Availability = Mexico + United States.
+- Submit for Review waits on `[[ADDRESS]]`.
+
 ## Still yours
 
 1. Sign the processor DPAs. Confirm OpenAI training is off and Railway encryption at rest is on, and write down the date.
-2. Appoint the EU and UK representatives. `[[EU_REPRESENTATIVE]]` and `[[UK_REPRESENTATIVE]]` are still empty. Do not enable those store regions before that.
+2. Not applicable for v1: EU/UK are out of scope (MX and US only). Representatives are only needed if those regions open later.
 3. Professional review of the legal HTML, starting with the SABG July 2026 checkbox point in `docs/LEGAL_REVIEW_CHECKLIST.md`, and the new share consent (items 19 and 20).
 4. Done 5 Dec: Railway redeployed, production at Alembic head `a9c4e6f1b3d5` (see Production deploy above). Left for you: drop the `premigrate_…` snapshot schema when satisfied.
 5. A new EAS build after the API is redeployed. Permission strings and the iOS privacy manifest are native.
-6. App Store submission, after the real app id replaces `000000000` on the site and the demo account placeholders are filled: `[[DEMO_ACCOUNT_EMAIL]]`, `[[DEMO_ACCOUNT_PASSWORD]]`. Also still open: `[[ADDRESS]]`, `[[DPO_OR_PRIVACY_OFFICER]]`.
+6. App Store submission: accept the Apple agreement, give `[[ADDRESS]]`, and set App Privacy, price and availability in App Store Connect (see App Store readiness above). Demo account and privacy officer are filled. The real app id (6793733329) still has to replace `000000000` on the site.
 
 These six are not done.
