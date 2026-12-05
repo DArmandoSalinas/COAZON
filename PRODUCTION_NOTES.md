@@ -24,6 +24,7 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    | `TRUSTED_PROXY_COUNT` | `1` (Railway's proxy) |
    | `EU_REPRESENTATIVE` | unset until counsel appoints one; EU registration stays closed |
    | `UK_REPRESENTATIVE` | unset until counsel appoints one; UK registration stays closed |
+   | `GIT_COMMIT_SHA` | short commit of the uploaded code (`railway up` has no git metadata); shown by `/health` |
    | `FAMILY_SHARING_ENABLED` | unset or `true` (default). Set `false` to switch family sharing off at once: every `/sharing/*` route except `/sharing/status` returns 404 `feature_disabled`, caregivers stop seeing data, and the app hides the menu row. No new build needed |
 
 4. Verify: `GET /health` → 200 and `GET /ready` → 200 (`database: true`).
@@ -42,7 +43,8 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    curl -s https://api-production-5ee0.up.railway.app/legal/versions.json
    ```
 
-6. **Schema / Alembic:** boot still calls `create_all` for brand-new databases.
+6. **Schema / Alembic:** the start command is `sh start.sh` (`railway.json`). It runs `release.py` (stamp an unversioned create_all database at `a762584f3328` after checking the baseline tables, snapshot the tables into a `premigrate_*` schema, then `alembic upgrade head`) and then uvicorn. With the `/health` health check, a failed migration leaves the previous deployment live. Production was migrated this way on 5 Dec 2026, and the steps below are for a manual run only.
+   Boot still calls `create_all` for brand-new databases.
    Alembic revisions, in order: `a762584f3328` (original tables), `c4e8a1b2d3f0`
    (country, consents, user-set limits), `d5f1a7c3e9b2` (auth_sessions), `e7a2b4c6d8f1`
    (rate_limit_hits, login_guards), `f3b9d2c4a1e7` (users.tracked_metrics,

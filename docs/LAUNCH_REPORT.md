@@ -134,12 +134,48 @@ Simulator checks (iPhone 17 Pro Max, local backend, two accounts): the re-consen
 
 Tests: pytest **158 passed** on SQLite and on Postgres 16; `tsc --noEmit` clean; jest **23 suites, 115 tests** passed.
 
+## Production deploy, 5 Dec 2026 (America/Monterrey)
+
+The API on Railway now runs this code. `/health` returns `{"status":"ok","service":"coazon-api","commit":"3210768"}`. Before this it ran a build from 31 Aug 2026.
+
+How the database was moved:
+- **Backup.** No off-site dump was possible. Postgres has only an internal URL, no TCP proxy. The only CLI way in is `railway ssh`, which needs a new SSH key on the account. Instead, the release step copied every table into the schema `premigrate_a762584f3328_20261205083104` in the same database, then migrated. Production held **5 users and 178 rows** in 11 tables. That is pre-launch test data.
+- **Release step.** `backend/start.sh` runs `release.py`, then uvicorn (`railway.json`, with a `/health` health check):
+  - It takes an advisory lock.
+  - If the database has app tables but no `alembic_version`, it checks that every baseline table exists, then stamps `a762584f3328`.
+  - It snapshots the tables, then runs `alembic upgrade head`.
+  - The migrations after the baseline skip anything that already exists (`migration_helpers.py`).
+  - I tested it against an empty Postgres, a database built by the 31 Aug code (`fcd2783`) with a user in it, and a database where the new boot ran before the migration. All three end with the same schema, and `alembic check` is clean.
+- **Result in production:** `stamped … a762584f3328`, then `upgraded a762584f3328 -> a9c4e6f1b3d5`. The next boot logged `already at head`.
+
+| Deployment | Result |
+|---|---|
+| c9894e75 | **Failed at build start, before touching the database.** Railway installed SQLAlchemy 2.1, which makes `postgresql://` use psycopg 3, and we ship psycopg2. The health check kept the 31 Aug deployment live, so there was no downtime. Fixed in 610ae1f: requirements are pinned to the versions the tests use, and the driver is named in the URL. |
+| e5dbedb9 (610ae1f) | Success. Migration ran. |
+| ba3e56dc (3210768) | Success. `/legal/terms`, `/legal/privacy` and the other pages now answer without `.html`. |
+
+Service variables added: `FAMILY_SHARING_ENABLED=true` and `GIT_COMMIT_SHA` (feeds `/health`). No secret changed.
+
+Checks after the deploy:
+- `https://coazon.app/legal/terms`, `/legal/privacy`, `/legal/terms.html` and `/legal/share-consent` return 200 with the DRAFT header.
+- `/legal/versions.json` returns 200 with version 2026-12-05.
+- `/ready` returns 200.
+- Smoke test with a throwaway MX account: register 201, confirm limits 200.
+  - Blood pressure 128/82, glucose 104 fasting and weight 72.4 kg were each 201.
+  - Glucose 48 was 201 with an alarm quoting 911. Glucose 5 was 422.
+  - Report 200. `/sharing/status` enabled. An invite without consent returned 428.
+  - Account delete returned 204, and logging in afterwards returned 401.
+
+Tests: pytest **163 passed** on SQLite and on Postgres 16, both with Python 3.12 and the pinned requirements (same as Railway).
+
+To do: drop the snapshot schema once you are happy with the release. It holds a copy of the pre-launch rows, including any account deleted after today: `DROP SCHEMA premigrate_a762584f3328_20261205083104 CASCADE;`
+
 ## Still yours
 
 1. Sign the processor DPAs. Confirm OpenAI training is off and Railway encryption at rest is on, and write down the date.
 2. Appoint the EU and UK representatives. `[[EU_REPRESENTATIVE]]` and `[[UK_REPRESENTATIVE]]` are still empty. Do not enable those store regions before that.
 3. Professional review of the legal HTML, starting with the SABG July 2026 checkbox point in `docs/LEGAL_REVIEW_CHECKLIST.md`, and the new share consent (items 19 and 20).
-4. Push, then redeploy Railway. Alembic head is `a9c4e6f1b3d5`. Stamp `a762584f3328` first only if that production database was never stamped. Then `alembic upgrade head`.
+4. Done 5 Dec: Railway redeployed, production at Alembic head `a9c4e6f1b3d5` (see Production deploy above). Left for you: drop the `premigrate_…` snapshot schema when satisfied.
 5. A new EAS build after the API is redeployed. Permission strings and the iOS privacy manifest are native.
 6. App Store submission, after the real app id replaces `000000000` on the site and the demo account placeholders are filled: `[[DEMO_ACCOUNT_EMAIL]]`, `[[DEMO_ACCOUNT_PASSWORD]]`. Also still open: `[[ADDRESS]]`, `[[DPO_OR_PRIVACY_OFFICER]]`.
 
