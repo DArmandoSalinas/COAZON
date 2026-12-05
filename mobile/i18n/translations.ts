@@ -9,7 +9,7 @@
 export const es = {
   common: {
     appName: 'COAZON',
-    tagline: 'Tu corazón, cuidado día a día',
+    tagline: 'Tu diario de salud, en orden',
     save: 'Guardar',
     cancel: 'Cancelar',
     delete: 'Eliminar',
@@ -172,7 +172,7 @@ export const es = {
     language: 'Idioma',
     account: 'Cuenta',
     about: 'Acerca de COAZON',
-    aboutBody: 'COAZON te acompaña en el cuidado diario de tu corazón: medicamentos, mediciones, señales de alarma y reportes para tu médico.',
+    aboutBody: 'COAZON es un diario: registras medicamentos y mediciones, recibes recordatorios y llevas un resumen a tu médico. No diagnostica ni sustituye a tu médico.',
     version: 'Versión {v}',
     privacy: 'Política de privacidad',
     terms: 'Términos',
@@ -575,7 +575,7 @@ export const es = {
 export const en: typeof es = {
   common: {
     appName: 'COAZON',
-    tagline: 'Your heart, cared for every day',
+    tagline: 'Your health diary, in order',
     save: 'Save',
     cancel: 'Cancel',
     delete: 'Delete',
@@ -738,7 +738,7 @@ export const en: typeof es = {
     language: 'Language',
     account: 'Account',
     about: 'About COAZON',
-    aboutBody: 'COAZON supports the daily care of your heart: medications, readings, warning signs and reports for your doctor.',
+    aboutBody: 'COAZON is a diary: you record medications and readings, get reminders, and bring a summary to your doctor. It does not diagnose or replace your doctor.',
     version: 'Version {v}',
     privacy: 'Privacy policy',
     terms: 'Terms',

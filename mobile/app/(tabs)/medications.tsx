@@ -138,16 +138,7 @@ export default function Medications() {
 
       <View style={styles.list}>
         {active.length === 0 && !loading && !loadError ? (
-          <Card>
-            <EmptyState icon="medical-outline" message={t('meds.empty')} />
-            <Button
-              label={t('meds.addMedication')}
-              icon="add"
-              variant="secondary"
-              onPress={() => router.push('/medication-form')}
-              style={styles.emptyCta}
-            />
-          </Card>
+          <Card><EmptyState icon="medical-outline" message={t('meds.empty')} /></Card>
         ) : (
           active.map(renderMed)
         )}
@@ -176,7 +167,6 @@ export default function Medications() {
 
 const styles = StyleSheet.create({
   actions: { gap: Spacing.md },
-  emptyCta: { marginTop: Spacing.md },
   list: { marginTop: Spacing.lg, gap: Spacing.md },
   pressed: { opacity: 0.9 },
   medCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
