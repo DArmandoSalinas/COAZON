@@ -1,31 +1,68 @@
 # App Store — español
 
+Source of truth: mobile/store.config.js (EAS Metadata). This file mirrors it for review.
+
 Nombre: COAZON
 
-Subtítulo: Registro y recordatorios
+Subtítulo: Presión, glucosa y medicinas
 
-Texto promocional: Registra presión y medicamentos, recibe recordatorios y prepara un resumen para tu médico.
+Texto promocional: Registra presión, glucosa, peso y medicamentos, recibe recordatorios y lleva a tu consulta un resumen claro. Comparte con tu familia solo si tú quieres.
 
 Descripción:
 
-COAZON ayuda a personas adultas a registrar información de salud, recordar medicamentos y ordenar un resumen de sus registros para llevar a la consulta.
+COAZON ayuda a personas adultas a llevar un registro claro de sus mediciones y medicamentos, y a llegar a la consulta con un resumen ordenado.
 
-Puedes anotar presión, frecuencia cardíaca, glucosa y peso, guardar tus medicamentos y horarios, y revisar los límites que te indicó tu médico. Las alertas comparan tu registro con el límite que tú configuraste; para una glucosa muy baja o muy alta también hay un umbral fijo de seguridad. Puedes elegir qué registrar (presión, glucosa, peso) y ver el peso en kg o lb. El reporte para tu médico agrupa la glucosa por momento (en ayunas, antes o después de comer, al acostarse). Si tienes síntomas, llama al número de emergencia de tu país.
+REGISTRA LO QUE TE IMPORTA
+• Presión arterial y frecuencia cardíaca
+• Glucosa, con el momento que elijas: en ayunas, antes o después de comer, o al acostarte
+• Peso en kg o lb
+Tú eliges qué registrar.
 
-La lectura de recetas con IA es opcional y está apagada hasta que tú la enciendas. Tú revisas cada dato antes de guardarlo.
+LLEVA TUS MEDICAMENTOS AL DÍA
+• Medicamentos con horarios y recordatorios
+• Marca tus tomas y ve cuáles se te pasaron
 
-COAZON no diagnostica, no prescribe y no es un dispositivo médico. No sustituye a tu médico.
+TUS LÍMITES, TUS ALERTAS
+Las alertas comparan cada medición con los límites que configuraste con tu médico. Una glucosa muy baja o muy alta muestra además un aviso fijo de seguridad con el número de emergencia de tu país. Las alertas siguen reglas fijas; ninguna IA las decide.
 
-No vendemos tus datos ni los usamos para anuncios.
+UN RESUMEN PARA TU MÉDICO
+Tus mediciones y tomas de las últimas semanas en un reporte listo para compartir en PDF.
 
-Política de datos de salud del consumidor: https://coazon.app/legal/consumer-health-data.html
+COMPARTIR CON TU FAMILIA (OPCIONAL)
+Invita a un familiar o cuidador a seguir tus tomas, mediciones o alertas. Tú eliges qué ve, solo puede consultar y puedes quitarle el acceso cuando quieras.
 
-Palabras clave: registro,recordatorio,medicamentos,presión,diario,resumen,médico
+IA OPCIONAL
+La lectura de recetas con IA está apagada hasta que tú la enciendas, y revisas cada dato antes de guardarlo. La app funciona completa sin ella.
 
-Novedades: Diario con consentimiento por país, límites que tú confirmas, y un centro de privacidad para exportar o eliminar tus datos.
+PRIVACIDAD
+No vendemos tus datos ni los usamos para anuncios. Exporta o elimina tus datos desde la app cuando quieras.
+
+COAZON no diagnostica, no prescribe y no es un dispositivo médico. No sustituye a tu médico. Si tienes síntomas, llama al número de emergencia de tu país.
+
+Política de datos de salud del consumidor: https://coazon.app/legal/consumer-health-data
+
+Palabras clave: presión arterial,glucosa,peso,medicamentos,recordatorio,pastillas,diario,reporte,familia,cuidador
 
 Categoría: Health & Fitness
 
-Notas para App Review: No es un dispositivo médico. Registro y recordatorios. Las alertas son deterministas y usan el límite que la persona configuró. La IA es opcional y viene apagada. Cuenta de demostración: [[DEMO_ACCOUNT_EMAIL]] / [[DEMO_ACCOUNT_PASSWORD]].
+Precio y disponibilidad: gratis · solo México y Estados Unidos.
 
-Respuestas de privacidad: las de docs/STORE_COMPLIANCE.md, alineadas con docs/PROCESSORS.md. Sentry está apagado (no hay DSN).
+URLs: marketing https://coazon.app · support https://coazon.app/legal/support · privacy https://coazon.app/legal/privacy
+
+Clasificación por edad: 18+ (solo adultos, igual que la edad mínima). Información médica o de tratamiento: poco frecuente/leve; temas de salud o bienestar: sí.
+
+Notas para App Review (en inglés; el correo y la contraseña de demostración se cargan desde un archivo privado al publicar, nunca en git):
+
+Demo account (United States, pre-filled with 14 days of sample data): sign in with the email and password above. New accounts can be created only for Mexico or the United States (the launch scope); pick "United States" at sign-up.
+
+What COAZON is: a personal log and reminder app for adults (18+). It is not a medical device and does not diagnose, prescribe, or recommend doses.
+
+Alerts: deterministic, rule-based comparisons of a reading the person typed against limits the person reviewed and confirmed (reference values are labeled as general and editable). A very low or very high glucose also shows a fixed safety message with the local emergency number (911 in MX/US). No AI is involved in alerts.
+
+AI (optional): off by default. It only transcribes a prescription photo or a typed note into fields the person reviews before saving, after a separate opt-in consent. If the AI service is unavailable the app keeps working and the AI buttons are hidden.
+
+Family sharing (optional): More > Family sharing. The patient creates a one-time code, approves the person who accepted it, chooses what is shared, and can revoke at any time; caregivers have read-only access. Testing acceptance needs a second account.
+
+Account deletion: More > Privacy and data > Delete account. Also on the web: https://coazon.app/legal/delete-account
+
+Health data stays on our server for app functionality only; no tracking, no ads, no data sale.
