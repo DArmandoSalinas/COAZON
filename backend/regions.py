@@ -4,6 +4,12 @@ Country comes from the user's explicit selection at sign-up, never from IP
 geolocation. A profile with ``requires_representative`` stays unavailable
 until the matching env var is set (EU_REPRESENTATIVE or UK_REPRESENTATIVE).
 
+Launch scope (v1): Mexico and the United States only. ``LAUNCH_COUNTRIES``
+(comma-separated ISO-2, default "MX,US") is an outer gate: a country outside
+it is closed even if its catalogue row is enabled and its representative is
+configured. EU/EEA/UK are out of scope for v1 and must not be added to
+LAUNCH_COUNTRIES without updated legal documents.
+
 This module does not claim that any region is fully compliant. It only
 encodes which product rules apply and whether registration is open.
 """
@@ -95,6 +101,15 @@ def normalize_country(code: str | None) -> str:
     return cc
 
 
+DEFAULT_LAUNCH_COUNTRIES = ("MX", "US")
+
+
+def launch_countries() -> set[str]:
+    raw = os.getenv("LAUNCH_COUNTRIES", "")
+    codes = {normalize_country(c) for c in raw.split(",") if c.strip()}
+    return codes or set(DEFAULT_LAUNCH_COUNTRIES)
+
+
 def _representative_configured(cc: str) -> bool:
     if cc == "GB":
         return bool(os.getenv("UK_REPRESENTATIVE", "").strip())
@@ -121,6 +136,8 @@ def public_profile(code: str | None) -> dict:
     needs_rep = bool(raw["requires_representative"])
     rep_ok = _representative_configured(cc) if needs_rep else False
     enabled = bool(raw["enabled"] and (rep_ok or not needs_rep))
+    if cc not in launch_countries():
+        enabled = False
     if raw["country"] == "DEFAULT":
         enabled = False
     return {

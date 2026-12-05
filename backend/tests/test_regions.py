@@ -20,7 +20,25 @@ def test_us_requires_consumer_health_policy_flag(client):
     assert body["emergency_number"] == "911"
 
 
+def test_launch_scope_is_mexico_and_us_only(client, monkeypatch):
+    monkeypatch.delenv("LAUNCH_COUNTRIES", raising=False)
+    monkeypatch.setenv("EU_REPRESENTATIVE", "someone")
+    monkeypatch.setenv("UK_REPRESENTATIVE", "someone")
+    for cc in ("DE", "ES", "FR", "GB", "UK", "CA", "BR", "AR"):
+        assert client.get(f"/regions/{cc}").json()["enabled"] is False, cc
+    for cc in ("MX", "US"):
+        assert client.get(f"/regions/{cc}").json()["enabled"] is True, cc
+
+
+def test_register_outside_launch_scope_is_refused(client, monkeypatch):
+    monkeypatch.delenv("LAUNCH_COUNTRIES", raising=False)
+    monkeypatch.setenv("EU_REPRESENTATIVE", "someone")
+    assert public_profile("DE")["enabled"] is False
+    assert public_profile("GB")["enabled"] is False
+
+
 def test_eu_disabled_until_representative(client, monkeypatch):
+    monkeypatch.setenv("LAUNCH_COUNTRIES", "MX,US,DE,GB")
     monkeypatch.delenv("EU_REPRESENTATIVE", raising=False)
     res = client.get("/regions/DE")
     assert res.json()["enabled"] is False
@@ -34,6 +52,7 @@ def test_eu_disabled_until_representative(client, monkeypatch):
 
 
 def test_uk_uses_its_own_representative(monkeypatch):
+    monkeypatch.setenv("LAUNCH_COUNTRIES", "MX,US,DE,GB")
     monkeypatch.delenv("UK_REPRESENTATIVE", raising=False)
     monkeypatch.setenv("EU_REPRESENTATIVE", "someone")
     assert public_profile("GB")["enabled"] is False
