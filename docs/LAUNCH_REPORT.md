@@ -14,25 +14,63 @@ Welcome copy no longer says the app supports heart care. It says the diary, remi
 
 `docs/ROADMAP.md` ranks later work. Items that need a new consent or a lawyer are listed and were not built.
 
-## Preview URL
+## Launch pass, 4 Dec 2026 (America/Monterrey)
 
-Not deployed. `vercel whoami` returned `login_required` (the saved login expired). A preview, not production, is:
+Local commits only; not pushed. Production (coazon.app) and Railway were not touched. The Maestro flows ran against a local backend (Postgres 16 in Docker, uvicorn on :8000, no OpenAI key, no Sentry DSN), because they include account deletion.
 
-```bash
-cd web
-npx vercel login --scope masdasai
-npx vercel deploy --yes --scope masdasai --project coazon-web
-```
+### Web preview (Vercel)
 
-Do not add `--prod` unless you mean to replace https://coazon.app.
+- Deployment `dpl_DeebKfi7ry67tKhAPzBdT1iFgMbh`, target **preview**, never promoted.
+- URL: https://coazon-nv3g8wsu0-masdas-ai.vercel.app (Vercel Authentication on).
+- Share link (expires 5 Dec 2026, 17:26 CST): https://coazon-nv3g8wsu0-masdas-ai.vercel.app/?_vercel_share=on9qRlwKmRMqMgbg4trnshKqlOfKBHKG
+- Checked: `/` 200, `lang="es"` and the ES/EN switch; CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` present. `/legal/privacy.html` 200 through the rewrite. `/legal/terms.html` 404 because Railway still runs the old build; that is fixed by item 4 below.
 
-## Screenshots
+### Simulator QA (iPhone 17 Pro Max, iOS 26.5, Expo Go 54, Maestro 2.13)
 
-`marketing/screenshots/en/01-welcome.png` is the sign-in screen on iPhone 17 Pro, 1206×2622, status bar 9:41, full battery. Required store sizes and Spanish shots are not done. Maestro flows in `~/coazon_qa` were not re-run in this pass. Expo was not running, and those flows include account deletion, so they should not be pointed at production by accident.
+**English, full pass:** US sign-up with every required consent box (Create stays disabled until all are ticked, including the consumer-health policy), notification permission, disclaimer, limits 140/90, 3-step onboarding, add medication, scan → "Enter manually" with AI off, blood pressure 128/82 (in range) and 165/95 (deterministic warning that quotes the user's own limits and 911), dose marked taken, all tabs, report, consent history with versions, change password (old password 401, new password 200), sign out/in, delete account (204, every related row count back to 0).
 
-## Tests
+**Spanish, full pass:** Mexican sign-up as `qa-r4-es@example.com` (country México). Create stayed disabled until Terms, explicit health consent, and the 18+ box were ticked. The US consumer-health box was not shown. AI stayed off. Disclaimer ("Entiendo"), limits 140/90, onboarding (name Elena Navarro; Continuar stayed disabled until sex was chosen; Femenino). Change password: `Prueba-ES-Segura1!` then 401, `Nueva-ES-Clave#2` then 200. Delete account with the destructive confirmation ("Eliminar para siempre"); login after that was 401; users, consent_records, auth_sessions, limit_confirmations, metric_limits, metric_entries, medications, appointments, studies, emergency_contacts, and privacy_requests for that user id were all 0. After deletion the login screen was in Spanish (language reset to the device). The earlier ES walk-through with the seeded Mexican demo account (tabs, reading form, Mis límites, Privacidad and consent history, sign-out) still stands.
 
-Claims scan includes `web/index.html`, `web/main.js`, and `marketing/`. Re-run `cd backend && .venv/bin/python -m pytest` and `cd mobile && npm run typecheck && npm test` before you treat the tree as green. The claims file passed after the site and the welcome line.
+**Language after the follow-the-account fix:** signing in as the English demo account showed English; signing out returned the login screen to Spanish (device locale es-MX).
+
+Known, not fixed (minor): English dates follow the device region (es-MX shows "4 Dec" instead of "Dec 4"); the Mexico privacy notice link is listed for every country, not only MX.
+
+### Fixes (local commits)
+
+| Commit | Fix |
+|---|---|
+| c5e9c10 | **Would break production:** on Postgres every rate-limited route (register, login, and the rest) returned 500. Bucket keys longer than 64 characters overflowed `VARCHAR(64)`; SQLite tests hid it. Keys are now capped, and pytest also runs on Postgres (`COAZON_TEST_DATABASE_URL`). |
+| 5a77053 | The report blood-pressure diary used the UTC wall clock, so evening readings in Mexico counted for the next day. The client now sends `tz` / `tz_offset`. |
+| 1b46813 | The report showed "100%" next to "Incomplete log"; the headline now uses the weakest track. |
+| 180c0a2 | The "Evening" preset could save a time in the future (clamped to now); maxLength on the vitals fields; accessibility label on the text-fill button. |
+| 2c75767 | Medication-form chips overflowed; past doses showed as "Next up" (now "Pending"); dose-count copy; removed "your heart thanks you" (implied claim); notes placeholder; birth-date wheel starts at 1970. |
+| b4cabfc | The dose-time field accepted stray characters ("21:00? ") and the save failed with a 422; number pad, HH:MM formatting, padded before saving. |
+| 2ae3350 | Lower form fields and Save sat hidden under the keyboard; insets and drag-to-dismiss. |
+| 6d6bbc5 | Account deletion ran on one tap; now a destructive confirmation (ES/EN). |
+| c8bc7b2 | "Mis límites" opened from Más had no way back; a back button shows once limits already exist (the first-run gate keeps none). |
+| 7bc7779 | Language follows the account on sign-in and resets to the device on sign-out. Email and password fields get an error border when those details fail; the generic "Check the highlighted details" line no longer claims highlighting when nothing is marked. Onboarding no longer defaults sex to Male; Continuar stays disabled until a choice is made. |
+
+### Screenshots
+
+`marketing/screenshots/` (see its README): 7 screens each in ES and EN, from the iPhone 17 Pro Max simulator, demo data only, status bar overridden to 9:41 with a full battery and full signal.
+
+- `{es,en}/raw/`: 1320×2868 (6.9"), unedited.
+- `{es,en}/framed/`: 1320×2868, notebook-paper background, heart mark, one headline per screen from `marketing/app-store/listing-*.md`, no medical claims.
+- `{es,en}/framed-6.5/`: 1284×2778, rendered from the same raw shots. No 6.5" simulator runtime is installed, so there are no raw 6.5" captures. App Store Connect accepts the 6.9" set alone for iPhone.
+- ES: 01-hoy, 02-medicinas, 03-metricas, 04-reporte, 05-registro, 06-limites, 07-privacidad.
+- EN: 01-today, 02-medications, 03-metrics, 04-report, 05-log, 06-limits, 07-privacy.
+- `en/01-welcome.png` (1206×2622) is an older iPhone 17 Pro capture and is not a required store size.
+- These shots were not added to the website in this pass, so Lighthouse was not re-run. The earlier local scores on `http://127.0.0.1:8901/` still stand: performance 100, accessibility 100, best practices 100, SEO 100.
+
+### Tests
+
+Run 4 Dec 2026, America/Monterrey, on this tree (including 7bc7779):
+
+- `cd backend && .venv/bin/python -m pytest`: **104 passed** on SQLite, and **104 passed** on Postgres (`COAZON_TEST_DATABASE_URL=postgresql://qa:qa@127.0.0.1:55432/coazon_test`).
+- `cd mobile && npx tsc --noEmit`: clean.
+- `cd mobile && npx jest --ci`: **16 suites, 82 tests**, all passed.
+
+Claims scan still includes `web/index.html`, `web/main.js`, and `marketing/`.
 
 ## Still yours
 
