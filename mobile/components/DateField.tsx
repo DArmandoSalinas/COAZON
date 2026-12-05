@@ -8,7 +8,7 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import { Ionicons } from '@expo/vector-icons';
 import { useLang } from '@/i18n';
 import { localISODate, parseISODateLocal } from '@/services/dates';
-import { formatDate } from '@/services/datetime';
+import { formatDate, intlLocale } from '@/services/datetime';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
@@ -94,7 +94,7 @@ export function DateField({
             onChange={onPick}
             maximumDate={maximumDate}
             minimumDate={minimumDate}
-            locale={lang === 'en' ? 'en-US' : 'es-MX'}
+            locale={intlLocale(lang)}
           />
           {Platform.OS === 'ios' ? (
             <Pressable
