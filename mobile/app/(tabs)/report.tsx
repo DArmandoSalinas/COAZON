@@ -1,3 +1,4 @@
+import { diaryHeadlinePercent } from '@/services/reportCoverage';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -120,11 +121,9 @@ export default function Report() {
   const hasData = data && (data.medications.length > 0 || data.metrics.length > 0 || bpDiary.length > 0);
   const patient = data?.patient;
   const age = ageFromBirth(patient?.birth_date);
-  const coverageHeadline = data
-    ? (data.adherence.coverage_percent
-        ?? data.readiness?.blood_pressure.coverage_percent
-        ?? data.adherence.percent)
-    : null;
+  // Headline = the weakest track (doses or BP protocol), like the readiness
+  // status, so "100%" never sits next to "incomplete log".
+  const coverageHeadline = data ? diaryHeadlinePercent(data) : null;
 
   return (
     <Screen title={t('report.title')}>
