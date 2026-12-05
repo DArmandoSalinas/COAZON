@@ -29,7 +29,11 @@ Data is collected. It is not sold. It is not shared for advertising. Health info
 
 ## Review notes
 
-Not a medical device. Logging and reminders. Alerts are deterministic and use limits the person set. AI is optional and off by default. Demo account: [[DEMO_ACCOUNT_EMAIL]] / [[DEMO_ACCOUNT_PASSWORD]].
+Full text in `mobile/store.config.js` (`review.notes`). Not a medical device. Logging and reminders. Alerts are deterministic and use limits the person set. AI is optional and off by default. Demo account: appreview@coazon.app in production (US, sample data); the password lives only in `~/coazon_qa/app_review_demo.txt` on Diego's Mac and in App Store Connect.
+
+## Availability and price
+
+Free. Mexico and United States only (v1 launch scope, see LAUNCH_REGIONS.md).
 
 Put the consumer health data policy URL in the store description:
 

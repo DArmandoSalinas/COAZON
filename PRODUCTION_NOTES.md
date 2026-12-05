@@ -22,8 +22,9 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    | `LOG_LEVEL` | `INFO` |
    | `OPENAI_API_KEY` | optional — leave unset to run without AI (app fully works manually) |
    | `TRUSTED_PROXY_COUNT` | `1` (Railway's proxy) |
-   | `EU_REPRESENTATIVE` | unset until counsel appoints one; EU registration stays closed |
-   | `UK_REPRESENTATIVE` | unset until counsel appoints one; UK registration stays closed |
+   | `LAUNCH_COUNTRIES` | unset (default `MX,US`). Outer gate: any other country is closed regardless of the variables below |
+   | `EU_REPRESENTATIVE` | unset. EU is out of scope for v1 |
+   | `UK_REPRESENTATIVE` | unset. UK is out of scope for v1 |
    | `GIT_COMMIT_SHA` | short commit of the uploaded code (`railway up` has no git metadata); shown by `/health` |
    | `FAMILY_SHARING_ENABLED` | unset or `true` (default). Set `false` to switch family sharing off at once: every `/sharing/*` route except `/sharing/status` returns 404 `feature_disabled`, caregivers stop seeing data, and the app hides the menu row. No new build needed |
 

@@ -39,8 +39,11 @@ Confirm `eas.json` production/preview both use:
 3. Category: **Health & Fitness**, not Medical. COAZON logs, reminds, and shows limits the person set. It does not diagnose. See `docs/REGULATORY_POSITION.md`.
 4. Age rating / content: health info, no user-generated public content.
 5. Required URLs in ASC:
-   - Privacy Policy → `https://api-production-5ee0.up.railway.app/legal/privacy.html`
-   - Support URL → `https://api-production-5ee0.up.railway.app/legal/support.html`
+   - Privacy Policy → `https://coazon.app/legal/privacy`
+   - Support URL → `https://coazon.app/legal/support`
+   - Marketing URL → `https://coazon.app`
+7. Listing, age rating, review notes and screenshots live in `mobile/store.config.js` (EAS Metadata). Push with `cd mobile && eas metadata:push --profile production` (uses the App Store Connect API key stored on EAS; no Apple ID password). The demo credentials are read from `~/coazon_qa/app_review_demo.txt`, never from git.
+8. Not covered by EAS Metadata (set in the App Store Connect web UI): App Privacy labels (answers in `docs/STORE_COMPLIANCE.md`), Pricing (Free) and Availability (**Mexico and United States only**).
 6. In-app links resolve from the API base via `mobile/constants/legal.ts` (optional env overrides: `EXPO_PUBLIC_PRIVACY_URL` / `EXPO_PUBLIC_SUPPORT_URL`).
 
 ## 3. Build & TestFlight

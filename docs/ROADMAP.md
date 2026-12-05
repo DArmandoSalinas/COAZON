@@ -34,5 +34,5 @@ Anything that needs a new consent, a new processor, or a lawyer stays in the las
 | Apple Health read or write for blood pressure and medications | New health permission and a new disclosure. Confirm it does not make the app a device that monitors a condition. |
 | Push notices to caregivers | Notices are in-app only. A push would put another person's health event on a lock screen. Decide the wording and opt-in with counsel first. |
 | A second PDF path or email-to-doctor | The report share already exists. Sending it ourselves would be a new recipient. |
-| EU or UK availability | Representatives are still placeholders. |
+| EU or UK availability | Out of scope for v1 (Diego, 5 Dec 2026): MX and US only. Needs representatives, restored policy sections and counsel first. |
 | Turning Sentry on | No DSN today. If it is turned on, confirm scrubbing and the DPA first. |

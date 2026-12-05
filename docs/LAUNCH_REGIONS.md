@@ -1,33 +1,22 @@
 # Launch regions
 
+**v1 launch scope: Mexico and the United States only** (Diego, 5 Dec 2026). The EU, the EEA and the United Kingdom are out of scope for v1, not merely waiting: no store availability, no sign-up, no representatives appointed. Other American countries are also closed for v1.
+
 Country is whatever the person picks at sign-up. The API does not use IP geolocation.
 
-`GET /regions/{cc}` returns `enabled: false` when the catalogue is off, or when the region needs a representative and the env var is empty. Registration then returns 403 `region_unavailable` and the app shows "COAZON aún no está disponible en tu país".
+## How the scope is enforced
 
-## Turn on in the stores now
+1. **Server (authoritative).** `backend/regions.py` has an outer gate, `LAUNCH_COUNTRIES` (comma-separated ISO-2, default `MX,US`). A country outside it returns `enabled: false` from `GET /regions/{cc}` and registration returns 403 `region_unavailable`, even if its catalogue row is enabled and a representative env var is set. Tests: `test_launch_scope_is_mexico_and_us_only`, `test_register_outside_launch_scope_is_refused`.
+2. **App.** `mobile/constants/countries.ts` offers only Mexico and the United States at sign-up and re-consent (from build 8). Build 7 still lists 13 countries, but the server refuses every one except MX and US and the app shows "COAZON aún no está disponible en tu país".
+3. **Stores.** App Store Connect availability: Mexico and United States only. Play Console (later): the same two.
 
-App Store Connect and Play Console availability for the first public build:
+Emergency numbers in scope: MX and US 911.
 
-- Mexico, United States, Canada
-- Brazil, Argentina, Colombia, Chile, Peru
-- Uruguay, Paraguay, Bolivia, Ecuador, Venezuela
-- Costa Rica, Panama, Guatemala, Honduras, El Salvador, Nicaragua, Dominican Republic, Puerto Rico
+## Not in v1
 
-Emergency numbers wired in `backend/regions.py` for the ones named in the launch brief: MX/US/CA 911, BR 192, AR 107, CO 123, CL 131, PE 116. Other enabled countries use the label `local emergency number` until a local number is confirmed. Do not guess a number in the store listing.
-
-## Leave off until representatives exist
-
-EU and EEA countries, Spain included, and the United Kingdom (`GB`, alias `UK`).
-
-Their catalogue rows are present, but `enabled` stays false until:
-
-1. Appoint an EU representative and a UK representative (Article 27. A health app is not in the exemption).
-2. Set `EU_REPRESENTATIVE` and `UK_REPRESENTATIVE` on the API to the published contact string. Do not invent the name in code; the value is the placeholder until counsel fills it.
-3. Redeploy the API and confirm `GET /regions/DE` and `GET /regions/GB` return `enabled: true`.
-4. Only then add those countries in App Store Connect and Play Console.
-
-`representative_configured` is true only when the matching env var is non-empty.
+- EU/EEA (Spain included) and the United Kingdom. Opening them later needs, in this order: appointed Article 27 representatives, privacy policy sections rewritten (they were removed for v1), `EU_REPRESENTATIVE` / `UK_REPRESENTATIVE` set, `LAUNCH_COUNTRIES` extended, store availability added.
+- Canada, Brazil and the rest of Latin America. The catalogue rows remain in `regions.py` (emergency numbers, supplements) but `LAUNCH_COUNTRIES` keeps them closed. Brazil (LGPD) and Quebec (Law 25) text was removed from the privacy policy for v1 and must be restored and reviewed before opening them.
 
 ## Minimum age
 
-18 in every profile for v1.
+18 in every profile for v1. The App Store age rating is set to 18+ to match.
