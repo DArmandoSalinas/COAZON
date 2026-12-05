@@ -551,7 +551,7 @@ function ChipRow({
   options,
   value,
   onChange,
-  wrap = false,
+  wrap = true,
 }: {
   options: { key: string; label: string }[];
   value: string;

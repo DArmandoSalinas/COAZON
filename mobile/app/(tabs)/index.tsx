@@ -43,6 +43,11 @@ function daysUntil(iso: string): number {
   return Math.round((t.getTime() - start.getTime()) / 86_400_000);
 }
 
+/** Current local time as HH:MM, comparable with slot times. */
+function nowHM(d: Date = new Date()): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 export default function Today() {
   const { t, lang } = useLang();
   const router = useRouter();
@@ -277,7 +282,7 @@ export default function Today() {
                   <Text style={styles.heroTitle}>{t('today.dosesOf', { taken: takenCount, total: slots.length })}</Text>
                   {nextSlot ? (
                     <Text style={styles.heroSub}>
-                      {t('today.nextUp')}: <Text style={styles.heroNext}>{nextSlot.time} · {nextSlot.name}</Text>
+                      {nextSlot.time < nowHM() ? t('today.pendingDose') : t('today.nextUp')}: <Text style={styles.heroNext}>{nextSlot.time} · {nextSlot.name}</Text>
                     </Text>
                   ) : null}
                 </>

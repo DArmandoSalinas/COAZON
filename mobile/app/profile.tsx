@@ -142,6 +142,7 @@ export default function ProfileScreen() {
               onChange={setBirth}
               placeholder={t('onboarding.birthDateHint')}
               maximumDate={new Date()}
+              initialDate={new Date(1970, 0, 1)}
               optional
             />
           </Field>

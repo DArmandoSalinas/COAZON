@@ -14,6 +14,8 @@ import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/them
 import { tapLight } from '@/services/haptics';
 
 const MEASURE_PREF_KEY = 'coazon.notif.measure';
+/** Birth-date wheel opens on 1 Jan 1970 instead of today, so nobody scrolls back decades. */
+const BIRTH_WHEEL_START = new Date(1970, 0, 1);
 
 type Sex = 'M' | 'F' | 'O';
 type Smoking = '' | 'never' | 'former' | 'current';
@@ -222,6 +224,7 @@ export default function Onboarding() {
             onChange={setBirth}
             placeholder={t('onboarding.birthDateHint')}
             maximumDate={new Date()}
+            initialDate={BIRTH_WHEEL_START}
             optional
           />
         </>

@@ -20,6 +20,8 @@ type Props = {
   minimumDate?: Date;
   /** Allow clearing to empty string (optional birth date). */
   optional?: boolean;
+  /** Where the wheel starts while the field is empty (default: today). */
+  initialDate?: Date;
 };
 
 export function DateField({
@@ -29,11 +31,12 @@ export function DateField({
   maximumDate,
   minimumDate,
   optional = false,
+  initialDate,
 }: Props) {
   const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
 
-  const date = useMemo(() => parseISODateLocal(value) ?? new Date(), [value]);
+  const date = useMemo(() => parseISODateLocal(value) ?? initialDate ?? new Date(), [value, initialDate]);
   const label = useMemo(() => {
     const parsed = parseISODateLocal(value);
     if (!parsed) return placeholder || t('common.pickDate');
