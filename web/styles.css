@@ -297,6 +297,26 @@ figcaption, .sheet-foot, .disclaimer {
   margin-bottom: 0.25rem;
 }
 
+.shots {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.shots[hidden] { display: none; }
+
+.shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 1rem;
+  border: 1px solid var(--rule);
+  background: var(--white);
+}
+
 .plain { display: grid; gap: 0.7rem; padding-left: 1.2rem; }
 
 .faq { display: grid; gap: 0.55rem; }
@@ -353,6 +373,15 @@ figcaption, .sheet-foot, .disclaimer {
   }
   .hero { grid-template-columns: 1fr; padding-left: 1.35rem; }
   .cards { grid-template-columns: 1fr; }
+  .shots {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 68%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 0.5rem;
+  }
+  .shots li { scroll-snap-align: start; }
 }
 
 @media (max-width: 360px) {

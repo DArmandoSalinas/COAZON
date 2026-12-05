@@ -5,6 +5,7 @@
       description: "Registra presión, medicamentos y el resto. Recibe recordatorios. Lleva un resumen a tu médico. COAZON no diagnostica ni es un dispositivo médico.",
       "nav.skip": "Saltar al contenido",
       "nav.features": "Funciones",
+      "nav.screens": "Pantallas",
       "nav.how": "Cómo funciona",
       "nav.privacy": "Privacidad",
       "nav.faq": "Preguntas",
@@ -35,6 +36,9 @@
       "feat.3b": "Las alertas comparan tu registro con el límite que tú confirmaste. Si tienes síntomas, llama al número de emergencia de tu país.",
       "feat.4t": "Resumen para tu médico",
       "feat.4b": "Organiza tus registros y prepara un reporte para la consulta. Tú decides con quién lo compartes.",
+      "shots.eyebrow": "Así se ve",
+      "shots.title": "La app, pantalla por pantalla.",
+      "shots.note": "Capturas reales con una cuenta de demostración. Los nombres y valores son de ejemplo.",
       "how.eyebrow": "Cómo funciona",
       "how.title": "Tres pasos, en este orden.",
       "how.1t": "Eliges tu país",
@@ -80,6 +84,7 @@
       description: "Record blood pressure, medications, and the rest. Get reminders. Bring a summary to your doctor. COAZON does not diagnose and is not a medical device.",
       "nav.skip": "Skip to content",
       "nav.features": "Features",
+      "nav.screens": "Screens",
       "nav.how": "How it works",
       "nav.privacy": "Privacy",
       "nav.faq": "Questions",
@@ -110,6 +115,9 @@
       "feat.3b": "Alerts compare your record with the limit you confirmed. If you have symptoms, call your local emergency number.",
       "feat.4t": "A summary for your doctor",
       "feat.4b": "Organize your records and prepare a report for the visit. You choose who sees it.",
+      "shots.eyebrow": "See it",
+      "shots.title": "The app, screen by screen.",
+      "shots.note": "Real captures from a demo account. Names and values are examples.",
       "how.eyebrow": "How it works",
       "how.title": "Three steps, in this order.",
       "how.1t": "You choose your country",
@@ -175,6 +183,9 @@
     document.querySelectorAll("[data-i18n]").forEach(function (el) {
       var key = el.getAttribute("data-i18n");
       if (key && dict[key] != null) el.textContent = dict[key];
+    });
+    document.querySelectorAll("[data-lang-only]").forEach(function (el) {
+      el.hidden = el.getAttribute("data-lang-only") !== lang;
     });
     buttons.forEach(function (btn) {
       var on = btn.getAttribute("data-lang") === lang;
