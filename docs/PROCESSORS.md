@@ -1,12 +1,14 @@
 # Processors
 
-Draft. Signing the agreements is an owner action. Nothing here is "fully compliant".
+Draft. Signing the agreements is an owner action. Nothing here is "fully compliant". The checked-on-2026-12-05 register, with source URLs and what needs a signature, is in [DPA_REGISTER.md](DPA_REGISTER.md).
 
 | Processor | Role | Data it can receive | Region | Agreement |
 |---|---|---|---|---|
-| Railway | API hosting and Postgres | Account, health logs, consents, files the product stores | The project region in the Railway dashboard | Sign Railway's DPA. Confirm disk encryption at rest on the Postgres service and write down the date you checked |
-| OpenAI | Optional transcription and summaries | Photo or text the person sends. Summaries should not include email, name, or phone | OpenAI API region on the account | Sign the OpenAI DPA. In the API settings, confirm content is not used to train models. The app copy says this is the intended configuration and still needs that check |
-| Sentry | Error reports, only if `SENTRY_DSN` is set | Stack traces. Default personal data is off. A scrubber strips measures and images | The Sentry org region | Turn on data scrubbing in the project. Keep `send_default_pii` false |
+| Railway | API hosting and Postgres | Account, health logs, consents, files the product stores | US East (Virginia), `us-east4-eqdc4a` (checked 2026-12-05). AES-256 encryption at rest is applied by Railway; nothing to enable | Sign Railway's DPA. Confirm disk encryption at rest on the Postgres service and write down the date you checked |
+| OpenAI | Optional transcription and summaries | Photo or text the person sends (emails and phone numbers redacted). Summaries do not include email, name, phone, birth date, allergies, or doctor name | US by default | DPA is incorporated in the OpenAI Services Agreement; a countersigned copy is optional via OpenAI's form. API data is not used for training unless the organization opts in to sharing (confirm no opt-in). Requests send `store=False`. Abuse-monitoring logs are kept up to 30 days; Zero Data Retention needs OpenAI approval |
+| Sentry | Error reports, only if `SENTRY_DSN` is set (not set on Railway as of 2026-12-05, so nothing is sent) | Stack traces without local variables or request bodies. Default personal data is off. A scrubber strips measures, emails and images | US (Iowa) or EU (Frankfurt), chosen at org creation | Only if turned on: accept the DPA in Legal & Compliance, keep server-side scrubbing on, keep `send_default_pii` false |
+| Vercel | Website coazon.app and the `/legal/*` rewrite | Visitor request logs. No health data | US functions by default | Vercel's DPA applies to Pro and Enterprise plans, not Hobby. Check the team plan |
+| ImprovMX | Forwarding of privacy@coazon.app | Sender, subject and body in transit | AWS Paris, plus France and US delivery servers | Countersign ImprovMX's pre-signed DPA |
 | Expo / EAS | Builds and, if used, over-the-air updates | Build artifacts, not the health database | Expo | Review Expo's DPA before relying on updates for a native change. This release needs a new build, not an OTA |
 | Apple / Google | Push delivery | The notification text. Medication names are hidden by default | The person's device vendor | Covered by the store terms. Do not put health values in the notification body |
 
@@ -35,10 +37,10 @@ What it does not cover: data the person shares out of the app (the JSON export, 
 
 ## Owner actions, in order
 
-1. Sign the processor DPAs (OpenAI, Railway, Sentry if used).
+1. Processor DPAs, see DPA_REGISTER.md: Railway (DocuSign form), ImprovMX (countersign), OpenAI (optional countersigned copy; confirm no data-sharing opt-in), Vercel (check plan is Pro), Sentry only if turned on. None is recorded as signed.
 2. Create the privacy mailbox. Address chosen: privacy@coazon.app (in `legal/operator.json` and the rendered pages; MX/SPF for ImprovMX forwarding added in Vercel DNS on 2026-12-04). Pending: ImprovMX account and alias to the owner's inbox, then a test email.
 3. Domain coazon.app is registered (Vercel, MasdasAI team) and `EXPO_PUBLIC_LEGAL_BASE_URL=https://coazon.app/legal/` is set in `eas.json`. Pending: serve https://coazon.app/legal/ (Vercel rewrite to Railway) before the next EAS build.
-4. Appoint EU and UK representatives before enabling those store regions.
+4. Launch is Mexico and the United States only. EU and UK stay off; appoint representatives only if those regions are enabled later.
 5. Send the legal HTML to a professional. Use LEGAL_REVIEW_CHECKLIST.md.
 
 Photos sent to the AI: the prescription import re-encodes the picked photo to JPEG on the phone (expo-image-manipulator), which drops EXIF, and the API strips metadata again before forwarding (`backend/image_meta.py`: EXIF/GPS, XMP, IPTC, comments in JPEG, PNG, WebP; Exif/XMP items inside HEIC). Files that are not JPEG, PNG, WebP, or HEIC are not forwarded. The image is not stored by COAZON.

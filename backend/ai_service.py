@@ -93,6 +93,22 @@ def strip_identifiers(payload: dict) -> dict:
     return walk(payload)
 
 
+def redact_contact_details(text: str) -> str:
+    """Remove emails and phone-like numbers from free text before it goes to the model.
+
+    Blood pressure pairs (130/80) and single readings are untouched: a phone number
+    needs at least ten digits.
+    """
+    import re
+
+    out = re.sub(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", "[correo]", text or "")
+
+    def _phone(m: "re.Match[str]") -> str:
+        return "[teléfono]" if sum(ch.isdigit() for ch in m.group(0)) >= 10 else m.group(0)
+
+    return re.sub(r"\+?\d[\d\s().-]{8,}\d", _phone, out)
+
+
 def is_ai_available() -> bool:
     key = (os.getenv("OPENAI_API_KEY") or "").strip()
     return bool(key and key not in ("your-key-here", "sk-...", "sk-…"))
@@ -144,6 +160,7 @@ def parse_prescription(image_base64: str) -> list[dict[str, Any]]:
     data_url = image_base64 if image_base64.startswith("data:") else f"data:image/jpeg;base64,{image_base64}"
     resp = client.chat.completions.create(
         model=_MODEL,
+        store=False,  # do not keep the response as OpenAI application state
         temperature=0,
         response_format={"type": "json_object"},
         messages=[
@@ -301,11 +318,12 @@ def parse_nl_log(text: str, hint: str | None = None) -> dict[str, Any]:
     client = _client()
     resp = client.chat.completions.create(
         model=_MODEL,
+        store=False,  # do not keep the response as OpenAI application state
         temperature=0,
         response_format={"type": "json_object"},
         messages=[
             {"role": "system", "content": _GUARDRAILS + " " + _NL_INSTRUCTIONS},
-            {"role": "user", "content": text},
+            {"role": "user", "content": redact_contact_details(text)},
         ],
     )
     data = _safe_json(resp.choices[0].message.content or "{}")
@@ -320,6 +338,7 @@ def summarize_report(report_json: str) -> str:
     client = _client()
     resp = client.chat.completions.create(
         model=_MODEL,
+        store=False,  # do not keep the response as OpenAI application state
         temperature=0.2,
         messages=[
             {
@@ -346,6 +365,7 @@ def answer_question(question: str) -> str:
     client = _client()
     resp = client.chat.completions.create(
         model=_MODEL,
+        store=False,  # do not keep the response as OpenAI application state
         temperature=0.2,
         messages=[
             {
@@ -355,7 +375,7 @@ def answer_question(question: str) -> str:
                     "o qué significan términos, en máximo 4 frases. No des dosis ni indicaciones personales."
                 ),
             },
-            {"role": "user", "content": question},
+            {"role": "user", "content": redact_contact_details(question)},
         ],
     )
     text = (resp.choices[0].message.content or "").strip()

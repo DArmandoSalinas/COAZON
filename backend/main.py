@@ -23,14 +23,13 @@ if _SENTRY_DSN:
     try:
         import sentry_sdk
 
-        from log_scrub import sentry_before_send
+        from log_scrub import sentry_init_options
 
         sentry_sdk.init(
             dsn=_SENTRY_DSN,
             environment=(os.getenv("COAZON_ENV") or "development").strip().lower(),
             traces_sample_rate=0.1,
-            send_default_pii=False,  # health data: never attach user PII
-            before_send=sentry_before_send,
+            **sentry_init_options(),  # send_default_pii=False, no locals, no bodies, scrubbed events
         )
     except Exception:  # noqa: BLE001
         logging.getLogger("coazon").warning("Sentry init failed; continuing without it")
