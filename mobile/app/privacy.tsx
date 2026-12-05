@@ -15,6 +15,7 @@ import {
 } from '@/services/api';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { formatDateTime } from '@/services/datetime';
+import { legalLinkKeys, type LegalLinkKey } from '@/services/legalLinks';
 
 const HIDE_KEY = 'coazon.notif.hideMedNames';
 
@@ -40,16 +41,18 @@ export default function PrivacyCenter() {
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const links: Array<{ label: string; url: string }> = [
-    { label: t('more.privacy'), url: LegalUrls.privacyPolicy },
-    { label: t('more.terms'), url: LegalUrls.terms },
-    { label: t('more.healthConsent'), url: LegalUrls.healthConsent },
-    { label: t('more.aiPolicy'), url: LegalUrls.ai },
-    ...(gate?.country === 'US' ? [{ label: t('more.consumerHealth'), url: LegalUrls.consumerHealth }] : []),
-    { label: t('more.mxNotice'), url: LegalUrls.aviso },
-    { label: t('more.support'), url: LegalUrls.support },
-    { label: t('more.deleteOnWeb'), url: LegalUrls.deleteAccount },
-  ];
+  const linkFor: Record<LegalLinkKey, { label: string; url: string }> = {
+    privacy: { label: t('more.privacy'), url: LegalUrls.privacyPolicy },
+    terms: { label: t('more.terms'), url: LegalUrls.terms },
+    healthConsent: { label: t('more.healthConsent'), url: LegalUrls.healthConsent },
+    ai: { label: t('more.aiPolicy'), url: LegalUrls.ai },
+    consumerHealth: { label: t('more.consumerHealth'), url: LegalUrls.consumerHealth },
+    aviso: { label: t('more.mxNotice'), url: LegalUrls.aviso },
+    support: { label: t('more.support'), url: LegalUrls.support },
+    deleteAccount: { label: t('more.deleteOnWeb'), url: LegalUrls.deleteAccount },
+  };
+  // Country-specific notices only where they apply (see services/legalLinks).
+  const links = legalLinkKeys(gate?.country).map((k) => linkFor[k]);
 
   const toggleAi = async (next: boolean) => {
     setAiOn(next);
@@ -67,9 +70,18 @@ export default function PrivacyCenter() {
     await updatePreferences({ hide_med_names: next }).catch(() => {});
   };
 
+  const [exporting, setExporting] = useState(false);
   const exportJson = async () => {
-    const data = await exportAccount();
-    await Share.share({ message: JSON.stringify(data) });
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const data = await exportAccount();
+      await Share.share({ message: JSON.stringify(data, null, 2) });
+    } catch {
+      Alert.alert(t('launch.export'), t('launch.exportError'));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const revoke = () => {
@@ -83,8 +95,12 @@ export default function PrivacyCenter() {
         text: t('launch.revoke'),
         style: 'destructive',
         onPress: async () => {
-          await postConsent({ doc_type: 'health_data_consent', action: 'revoked' });
-          await refreshGate();
+          try {
+            await postConsent({ doc_type: 'health_data_consent', action: 'revoked' });
+            await refreshGate();
+          } catch {
+            Alert.alert(t('launch.revoke'), t('launch.revokeError'));
+          }
         },
       },
     ]);
@@ -166,7 +182,7 @@ export default function PrivacyCenter() {
         })
       )}
 
-      <Button label={t('launch.export')} variant="secondary" onPress={() => { void exportJson(); }} />
+      <Button label={t('launch.export')} variant="secondary" loading={exporting} onPress={() => { void exportJson(); }} />
       <Button label={t('launch.revoke')} variant="secondary" onPress={revoke} />
       <TextInput
         style={styles.input}
