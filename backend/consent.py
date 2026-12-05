@@ -265,6 +265,20 @@ def export_user(db: Session, user: User) -> dict:
             {"id": c.id, "name": c.name, "phone": c.phone, "relationship_label": c.relationship_label}
             for c in contacts
         ],
+        "care_sharing": {
+            "shared_by_me": [
+                {"id": s.id, "scopes": s.scopes, "created_at": _dt(s.created_at), "approved_at": _dt(s.approved_at), "revoked_at": _dt(s.revoked_at)}
+                for s in user.care_shares_owned
+            ],
+            "following": [
+                {"id": s.id, "scopes": s.scopes, "created_at": _dt(s.created_at), "revoked_at": _dt(s.revoked_at)}
+                for s in user.care_shares_following
+            ],
+            "audit": [
+                {"action": a.action, "actor": a.actor, "share_id": a.share_id, "created_at": _dt(a.created_at)}
+                for a in user.care_audit_owned
+            ],
+        },
         "consents": [
             {
                 "doc_type": c.doc_type,

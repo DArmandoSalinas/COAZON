@@ -10,9 +10,9 @@ import hashlib
 from pathlib import Path
 
 # Displayed on every legal page as "Versión" / "Version".
-DOC_VERSION = "2026-12-04"
-LAST_UPDATED_ES = "4 de diciembre de 2026"
-LAST_UPDATED_EN = "4 December 2026"
+DOC_VERSION = "2026-12-05"
+LAST_UPDATED_ES = "5 de diciembre de 2026"
+LAST_UPDATED_EN = "5 December 2026"
 
 CURRENT: dict[str, str] = {
     "privacy_policy": DOC_VERSION,
@@ -39,7 +39,7 @@ FILENAMES: dict[str, str] = {
     "health_data_consent": "health-consent.html",
     "ai_processing": "ai.html",
     "consumer_health_policy": "consumer-health-data.html",
-    "share_consent": "health-consent.html",
+    "share_consent": "share-consent.html",
 }
 
 _BACKEND_DIR = Path(__file__).resolve().parent

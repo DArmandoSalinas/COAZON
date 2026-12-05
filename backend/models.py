@@ -72,6 +72,11 @@ class User(Base):
     limit_confirmations: Mapped[list["LimitConfirmation"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     privacy_requests: Mapped[list["PrivacyRequest"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     sessions: Mapped[list["AuthSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    # Family / caregiver sharing. Rows on both sides go with the account.
+    care_invites: Mapped[list["CareInvite"]] = relationship(cascade="all, delete-orphan", foreign_keys="CareInvite.owner_id")
+    care_shares_owned: Mapped[list["CareShare"]] = relationship(cascade="all, delete-orphan", foreign_keys="CareShare.owner_id")
+    care_shares_following: Mapped[list["CareShare"]] = relationship(cascade="all, delete-orphan", foreign_keys="CareShare.caregiver_id")
+    care_audit_owned: Mapped[list["CareAuditLog"]] = relationship(cascade="all, delete-orphan", foreign_keys="CareAuditLog.owner_id")
 
 
 class Medication(Base):
@@ -405,3 +410,57 @@ class RegionWaitlist(Base):
 @event.listens_for(ConsentRecord, "before_update")
 def _consent_records_are_append_only(mapper, connection, target) -> None:  # noqa: ARG001
     raise ValueError("consent_records are append-only")
+
+
+class CareInvite(Base):
+    """One-time, expiring invitation to follow someone's diary (read-only).
+
+    Only a SHA-256 of the code is stored; the code itself is shown once.
+    """
+
+    __tablename__ = "care_invites"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    scopes: Mapped[str] = mapped_column(Text, default="[]")  # JSON list: adherence|readings|alerts
+    consent_version: Mapped[str] = mapped_column(String(32), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CareShare(Base):
+    """An active (or ended) read-only share from owner to caregiver."""
+
+    __tablename__ = "care_shares"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    caregiver_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    scopes: Mapped[str] = mapped_column(Text, default="[]")
+    consent_version: Mapped[str] = mapped_column(String(32), default="")
+    # Caregiver's own choice; only effective for scopes the owner granted.
+    notify_missed: Mapped[bool] = mapped_column(Boolean, default=False)
+    notify_alerts: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    # Nothing is visible to the caregiver until the owner approves who accepted.
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_by: Mapped[str] = mapped_column(String(12), default="")  # owner|caregiver
+
+
+class CareAuditLog(Base):
+    """What happened to the owner's sharing, visible to the owner. No health values."""
+
+    __tablename__ = "care_audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    share_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    actor: Mapped[str] = mapped_column(String(12), default="owner")  # owner|caregiver
+    action: Mapped[str] = mapped_column(String(32))
+    detail: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+

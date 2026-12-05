@@ -1,6 +1,6 @@
 /** Pure helpers for sign-up, re-consent, alerts, and local wipe. No native modules. */
 
-export const LEGAL_VERSION = '2026-12-04';
+export const LEGAL_VERSION = '2026-12-05';
 
 export const REQUIRED_DOCS = ['privacy_policy', 'terms', 'health_data_consent'] as const;
 

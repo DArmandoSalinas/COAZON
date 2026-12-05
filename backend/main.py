@@ -44,7 +44,7 @@ import models  # noqa: F401 — ensure models are registered before create_all
 from database import Base, engine
 from consent import ConsentRequired
 from log_scrub import install_scrub_filter
-from routes import ai, appointments, auth, consents, medications, metrics, privacy, profile, regions, report, studies
+from routes import ai, appointments, auth, consents, medications, metrics, privacy, profile, regions, report, sharing, studies
 
 log = logging.getLogger("coazon")
 _REPO_ROOT = _BACKEND_DIR.parent
@@ -204,6 +204,8 @@ app.include_router(studies.router)
 app.include_router(appointments.router)
 app.include_router(report.router)
 app.include_router(ai.router)
+app.include_router(sharing.status_router)
+app.include_router(sharing.router)
 
 
 @app.get("/legal/versions.json")
