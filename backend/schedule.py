@@ -7,8 +7,9 @@ doses you remember must not look like a complete, consistent diary.
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Iterable, Literal, Sequence
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from models import Medication, MetricEntry, User
 
@@ -29,6 +30,31 @@ def wall_date_time(dt: datetime) -> tuple[date, str]:
 def wall_hour(dt: datetime) -> int:
     naive = dt.replace(tzinfo=None) if dt.tzinfo is not None else dt
     return naive.hour
+
+
+def client_tz(tz_name: str | None, tz_offset_minutes: int | None) -> tzinfo | None:
+    """The phone's zone for readings. IANA name first, then a fixed offset.
+
+    Dose events are stored as wall clock, but ``measured_at`` is a real instant
+    (the app sends UTC). Without the zone, an 8 p.m. reading in Mexico lands on
+    the next UTC day and fills the wrong diary slot.
+    """
+    if tz_name:
+        try:
+            return ZoneInfo(tz_name.strip())
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    if tz_offset_minutes is not None and -14 * 60 <= tz_offset_minutes <= 14 * 60:
+        return timezone(timedelta(minutes=tz_offset_minutes))
+    return None
+
+
+def reading_local(dt: datetime, tz: tzinfo | None) -> datetime:
+    """A reading's local wall clock (naive). Naive input is taken as UTC."""
+    if tz is None:
+        return dt.replace(tzinfo=None) if dt.tzinfo is not None else dt
+    aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    return aware.astimezone(tz).replace(tzinfo=None)
 
 
 def parse_local_date(raw: str | None) -> date | None:
@@ -106,13 +132,13 @@ def expected_dose_keys(
     return keys
 
 
-def reading_day_part(entry: MetricEntry) -> Literal["am", "pm"] | None:
+def reading_day_part(entry: MetricEntry, tz: tzinfo | None = None) -> Literal["am", "pm"] | None:
     ctx = (entry.context or "").strip().lower()
     if ctx == "am":
         return "am"
     if ctx == "pm":
         return "pm"
-    hour = wall_hour(entry.measured_at)
+    hour = reading_local(entry.measured_at, tz).hour
     if hour in _AM_HOURS:
         return "am"
     if hour >= _PM_HOUR_START:
@@ -184,6 +210,7 @@ def diary_stats(
     period_days: int,
     today: date,
     local_hour: int,
+    tz: tzinfo | None = None,
 ) -> dict:
     created = user.created_at.date() if user.created_at else today
     start = max(today - timedelta(days=period_days - 1), created)
@@ -213,10 +240,10 @@ def diary_stats(
     bp_expected = expected_bp_slots(start, today, local_hour=local_hour)
     filled: set[tuple[date, str]] = set()
     for entry in bp_entries:
-        part = reading_day_part(entry)
+        part = reading_day_part(entry, tz)
         if not part:
             continue
-        day, _ = wall_date_time(entry.measured_at)
+        day = reading_local(entry.measured_at, tz).date()
         slot = (day, part)
         if slot in bp_expected:
             filled.add(slot)

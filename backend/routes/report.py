@@ -22,7 +22,7 @@ from schemas import (
     StudyOut,
 )
 from consent import require_processing
-from schedule import diary_stats, parse_local_date
+from schedule import client_tz, diary_stats, parse_local_date
 from security import get_current_user
 
 router = APIRouter(prefix="/report", tags=["report"], dependencies=[Depends(require_processing)])
@@ -110,6 +110,8 @@ def report_summary(
     local_date: str | None = None,
     local_hour: int | None = None,
     lang: str | None = Query(default=None, pattern="^(es|en)$"),
+    tz: str | None = Query(default=None, max_length=64),
+    tz_offset: int | None = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ReportSummary:
@@ -159,6 +161,7 @@ def report_summary(
         period_days=days,
         today=today,
         local_hour=hour,
+        tz=client_tz(tz, tz_offset),
     )
     adherence = AdherenceSummary(
         taken=stats["taken"],

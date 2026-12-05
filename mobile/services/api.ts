@@ -6,6 +6,7 @@
  * carries the HTTP status so callers can branch (401 -> sign out, 404 -> absent).
  */
 import Constants from 'expo-constants';
+import { getCalendars } from 'expo-localization';
 import * as SecureStore from './secureStore';
 import { cacheGet, cacheSet } from './cache';
 import { localISODate } from './dates';
@@ -810,9 +811,20 @@ export interface ReportSummary {
   disclaimer: string;
 }
 
-function reportClockQuery(days: number): string {
-  const now = new Date();
-  return `days=${days}&local_date=${localISODate(now)}&local_hour=${now.getHours()}`;
+/** The phone's IANA zone (e.g. America/Monterrey), if the OS reports one. */
+function deviceTimeZone(): string | null {
+  try {
+    return getCalendars()[0]?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Local day/hour plus zone, so the server files UTC readings into local AM/PM slots. */
+export function reportClockQuery(days: number, now: Date = new Date(), tz: string | null = deviceTimeZone()): string {
+  const zone = tz ? `&tz=${encodeURIComponent(tz)}` : '';
+  return `days=${days}&local_date=${localISODate(now)}&local_hour=${now.getHours()}`
+    + `${zone}&tz_offset=${-now.getTimezoneOffset()}`;
 }
 
 export async function getReportSummary(days = 30, lang?: 'es' | 'en'): Promise<ReportSummary> {

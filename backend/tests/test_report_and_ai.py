@@ -234,3 +234,25 @@ def test_report_schedule_text_in_english(auth_client):
     es = auth_client.get("/report/summary?days=30&lang=es").json()["medications"]
     assert en[0]["schedule"] == "every 12 hours"
     assert es[0]["schedule"] == "cada 12 horas"
+
+
+def test_bp_diary_slots_use_the_phone_time_zone(patient):
+    """The app sends measured_at in UTC. 8 p.m. in Monterrey is 02:00Z the next day
+    and 7:30 a.m. is 13:30Z; with the phone's zone both fill the right slots."""
+    for value, at in ((128, "2026-08-26T13:30:00Z"), (131, "2026-08-27T02:00:00Z")):
+        patient.post("/metrics/entries", json={
+            "metric_key": "blood_pressure", "value": value, "value_secondary": 82,
+            "measured_at": at,
+        })
+    _backdate_account(datetime(2026, 8, 26, tzinfo=timezone.utc))
+
+    q = "/report/summary?days=1&local_date=2026-08-26&local_hour=21"
+    zoned = patient.get(q + "&tz=America/Monterrey").json()["readiness"]["blood_pressure"]
+    assert (zoned["expected_slots"], zoned["filled_slots"]) == (2, 2)
+    offset = patient.get(q + "&tz_offset=-360").json()["readiness"]["blood_pressure"]
+    assert offset["filled_slots"] == 2
+    # Old app builds send no zone: unchanged behaviour (UTC wall clock).
+    legacy = patient.get(q).json()["readiness"]["blood_pressure"]
+    assert legacy["filled_slots"] == 0
+    bad = patient.get(q + "&tz=Not/AZone").json()["readiness"]["blood_pressure"]
+    assert bad["filled_slots"] == 0

@@ -6,7 +6,7 @@ import base64
 import json
 import logging
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 import ai_service
@@ -157,6 +157,8 @@ def ai_summary(
     days: int = 30,
     local_date: str | None = None,
     local_hour: int | None = None,
+    tz: str | None = Query(default=None, max_length=64),
+    tz_offset: int | None = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> SummaryResponse:
@@ -166,7 +168,8 @@ def ai_summary(
         return SummaryResponse(summary="", ai_available=False)
     enforce_ip(request, "ai-summary", limit=30, window_seconds=3600)
     summary = report_summary(
-        days=days, local_date=local_date, local_hour=local_hour, user=user, db=db,
+        days=days, local_date=local_date, local_hour=local_hour, lang=None,
+        tz=tz, tz_offset=tz_offset, user=user, db=db,
     )
     payload = ai_service.strip_identifiers(summary.model_dump(mode="json", exclude={"disclaimer"}))
     try:
