@@ -230,7 +230,7 @@ export default function MetricForm() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
         {lateNight ? (
           <Pressable onPress={useLastNight} style={styles.lateBanner} accessibilityRole="button" accessibilityLabel={`${t('metricForm.lateNightTitle')}. ${t('metricForm.lateNightCta')}`}>
             <Ionicons name="moon" size={20} color={Colors.info} />

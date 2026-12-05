@@ -186,7 +186,7 @@ export default function MedicationForm() {
   const removeTime = (i: number) => setTimes((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : prev));
 
   const buildPayload = (): MedicationInput => {
-    let payloadTimes = times.map(padTime);
+    let payloadTimes = times.map((x) => padTime(formatTimeInput(x)));
     if (scheduleType === 'daily') payloadTimes = [payloadTimes[0] || '08:00'];
     if (scheduleType === 'weekly') payloadTimes = [payloadTimes[0] || '09:00'];
     if (scheduleType === 'every_x_hours') payloadTimes = [payloadTimes[0] || '08:00'];
@@ -282,7 +282,7 @@ export default function MedicationForm() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
         <Field label={t('medForm.name')}>
           <TextInput accessibilityLabel={t('medForm.name')} style={styles.input} value={name} onChangeText={setName} placeholder={t('medForm.namePlaceholder')} placeholderTextColor={Colors.textTertiary} />
         </Field>

@@ -84,7 +84,7 @@ function ReconsentForm() {
 
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen">
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
         <Text style={styles.title}>{t('launch.reconsentTitle')}</Text>
         <Text style={styles.body}>{healthRevoked ? t('launch.revokeBody') : t('launch.reconsentBody')}</Text>
         {(gate?.missing ?? []).includes('country') ? (
