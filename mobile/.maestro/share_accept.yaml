@@ -1,0 +1,13 @@
+appId: host.exp.Exponent
+name: Family sharing - caregiver accepts a code (CODE) and waits for the owner's approval
+---
+- tapOn: "(More|Más), tab.*"
+- tapOn: { id: "more-sharing" }
+- extendedWaitUntil: { visible: "Share with family|Compartir con familia", timeout: 10000 }
+- scrollUntilVisible: { element: "^(I have a code|Tengo un código)$" }
+- tapOn: "ABCD-2345"
+- inputText: ${CODE}
+- tapOn: "^(I have a code|Tengo un código)$"
+- tapOn: { id: "share-accept" }
+- extendedWaitUntil: { visible: ".*(has to approve you|tiene que aprobarte).*", timeout: 10000 }
+- scrollUntilVisible: { element: "^(Waiting for approval|Esperando aprobación)$" }

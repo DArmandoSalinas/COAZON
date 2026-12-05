@@ -1,0 +1,14 @@
+appId: host.exp.Exponent
+name: Family sharing - owner creates a one-time invite (consent required)
+---
+- tapOn: "(More|Más), tab.*"
+- tapOn: { id: "more-sharing" }
+- extendedWaitUntil: { visible: "Share with family|Compartir con familia", timeout: 10000 }
+- scrollUntilVisible: { element: { id: "scope-readings-off" } }
+- tapOn: { id: "scope-readings-off" }
+- assertVisible: { id: "scope-readings-on" }
+- scrollUntilVisible: { element: { id: "share-consent-off" } }
+- tapOn: { id: "share-consent-off" }
+- assertVisible: { id: "share-consent-on" }
+- tapOn: { id: "share-create" }
+- extendedWaitUntil: { visible: { id: "share-code" }, timeout: 10000 }

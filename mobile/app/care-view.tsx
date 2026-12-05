@@ -4,7 +4,7 @@ import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, LoadErrorBanner, Pill, Screen, SectionHeader } from '@/components/ui';
 import { useLang } from '@/i18n';
-import { getCareSummary, leaveShare, setCareNotifications, type CareSummary } from '@/services/api';
+import { getCareSummary, getProfile, leaveShare, setCareNotifications, type CareSummary } from '@/services/api';
 import { CARE_METRIC_LABEL_KEY, CARE_METRIC_ORDER, careValueText } from '@/services/careFormat';
 import { formatDateTime } from '@/services/datetime';
 import { Colors, Spacing, Typography } from '@/constants/theme';
@@ -17,11 +17,13 @@ export default function CareViewScreen() {
   const shareId = Number(id);
   const [data, setData] = useState<CareSummary | null>(null);
   const [failed, setFailed] = useState(false);
+  const [unit, setUnit] = useState<'kg' | 'lb'>('kg');
   const l = lang === 'en' ? 'en' : 'es';
 
   const load = useCallback(() => {
     setFailed(false);
     getCareSummary(shareId).then(setData).catch(() => setFailed(true));
+    getProfile().then((p) => setUnit(p.weight_unit === 'lb' ? 'lb' : 'kg')).catch(() => {});
   }, [shareId]);
   useFocusEffect(load);
 
@@ -86,7 +88,7 @@ export default function CareViewScreen() {
                   return (
                     <View key={k} style={styles.line}>
                       <Text style={styles.lineMain}>{t(CARE_METRIC_LABEL_KEY[k])}</Text>
-                      <Text style={styles.lineValue}>{careValueText(e)}</Text>
+                      <Text style={styles.lineValue}>{careValueText(e, unit)}</Text>
                       <Text style={styles.lineSub}>{formatDateTime(e.measured_at, l)}</Text>
                     </View>
                   );
@@ -103,7 +105,7 @@ export default function CareViewScreen() {
                 {data.alerts.slice(0, 10).map((e, i) => (
                   <View key={i} style={styles.line}>
                     <Text style={styles.lineMain}>{t(CARE_METRIC_LABEL_KEY[e.metric_key] ?? 'metrics.title')}</Text>
-                    <Text style={[styles.lineValue, { color: Colors.danger }]}>{careValueText(e)}</Text>
+                    <Text style={[styles.lineValue, { color: Colors.danger }]}>{careValueText(e, unit)}</Text>
                     <Text style={styles.lineSub}>{formatDateTime(e.measured_at, l)}</Text>
                   </View>
                 ))}

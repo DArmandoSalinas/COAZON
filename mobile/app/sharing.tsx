@@ -2,7 +2,7 @@
  * Family sharing: invite (owner), approve, change or remove access, activity;
  * and "I have a code" / diaries I follow (caregiver). Read-only by design.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,6 +47,11 @@ export default function SharingScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [followMsg, setFollowMsg] = useState<string | null>(null);
+
+  const fromLink = typeof params.code === 'string' && params.code.length > 0;
+  useEffect(() => {
+    if (typeof params.code === 'string' && params.code) setCode(formatInviteCode(params.code));
+  }, [params.code]);
 
   const load = useCallback(() => {
     getSharingStatus()
@@ -145,6 +150,47 @@ export default function SharingScreen() {
   const active = shares.filter((s) => s.status === 'active');
   const scopeLabel = (list: ShareScope[]) => list.map((s) => t(`care.scope_${s}`)).join(' · ');
 
+  const followSection = (
+    <>
+        <SectionHeader title={t('care.followTitle')} />
+        {notices.map((n, i) => (
+          <Card key={`n${i}`} style={[styles.card, styles.notice]}>
+            <Text style={styles.noticeText} accessibilityRole="alert">
+              {t(`care.notice_${n.kind}${n.count === 1 ? '_one' : ''}`, { name: n.owner_name || t('care.unnamed'), count: n.count })}
+            </Text>
+          </Card>
+        ))}
+        <Card style={styles.card}>
+          <Text style={styles.label}>{t('care.haveCode')}</Text>
+          <TextInput
+            style={styles.input}
+            value={code}
+            onChangeText={(v) => setCode(formatInviteCode(v))}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            placeholder={t('care.codePlaceholder')}
+            placeholderTextColor={Colors.textTertiary}
+            accessibilityLabel={t('care.haveCode')}
+            maxLength={9}
+          />
+          {followMsg ? <Text style={styles.hint} accessibilityRole="alert">{followMsg}</Text> : null}
+          <Button testID="share-accept" label={t('care.accept')} onPress={accept} loading={busy} disabled={!isCompleteCode(code)} />
+        </Card>
+        {following.map((f) => (
+          <Card key={f.id} style={styles.card}>
+            <Text style={styles.name}>{f.owner_name || t('care.unnamed')}</Text>
+            <Text style={styles.sub}>{f.status === 'pending' ? t('care.waiting') : f.scopes.map((sc) => t(`care.scope_${sc}`)).join(' · ')}</Text>
+            <View style={styles.row2}>
+              <Button label={t('care.leave')} variant="secondary" onPress={() => confirmLeave(f)} style={styles.flex} />
+              {f.status === 'active' ? (
+                <Button label={t('care.view')} onPress={() => router.push({ pathname: '/care-view', params: { id: String(f.id) } } as unknown as Href)} style={styles.flex} />
+              ) : null}
+            </View>
+          </Card>
+        ))}
+    </>
+  );
+
   return (
     <Screen title={t('care.title')} onBack={() => router.back()}>
       <Text style={styles.body}>{t('care.intro')}</Text>
@@ -165,6 +211,8 @@ export default function SharingScreen() {
           ))}
         </>
       ) : null}
+
+      {following.length > 0 || fromLink ? followSection : null}
 
       <SectionHeader title={t('care.peopleTitle')} />
       {active.length === 0 ? <Text style={styles.hint}>{t('care.none')}</Text> : null}
@@ -192,40 +240,42 @@ export default function SharingScreen() {
         </Card>
       ))}
 
+      <SectionHeader title={t('care.inviteTitle')} />
       {newInvite?.code ? (
         <Card style={[styles.card, styles.codeCard]}>
           <Text style={styles.label}>{t('care.codeTitle')}</Text>
-          <Text style={styles.code} selectable accessibilityLabel={newInvite.code.split('').join(' ')}>{newInvite.code}</Text>
+          <Text testID="share-code" style={styles.code} selectable accessibilityLabel={newInvite.code.split('').join(' ')}>{newInvite.code}</Text>
           <Text style={styles.hint}>{t('care.codeHint', { hours: hoursLeft(newInvite.expires_at) })}</Text>
           <Button label={t('care.shareCode')} icon="share-outline" onPress={() => shareCode(newInvite)} />
+          <Button label={t('care.another')} variant="ghost" onPress={() => setNewInvite(null)} />
         </Card>
-      ) : null}
+      ) : (
+        <Card style={styles.card}>
+          <Text style={styles.label}>{t('care.howTitle')}</Text>
+          {(['how1', 'how2', 'how3', 'how4'] as const).map((k, i) => (
+            <Text key={k} style={styles.how}>{i + 1}. {t(`care.${k}`, { hours })}</Text>
+          ))}
+          <Text style={[styles.label, { marginTop: Spacing.md }]}>{t('care.scopeTitle')}</Text>
+          <ScopePicker value={scopes} onChange={setScopes} />
+          <Pressable
+            testID={`share-consent-${consent ? 'on' : 'off'}`}
+            onPress={() => { tapLight(); setConsent((c) => !c); }}
+            style={styles.consentRow}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: consent }}
+            accessibilityLabel={t('care.consent')}
+          >
+            <Ionicons name={consent ? 'checkbox' : 'square-outline'} size={24} color={consent ? Colors.primary : Colors.textTertiary} />
+            <Text style={styles.consentText}>{t('care.consent')}</Text>
+          </Pressable>
+          <Pressable onPress={() => { void Linking.openURL(LegalUrls.shareConsent); }} accessibilityRole="link">
+            <Text style={styles.link}>{t('care.readConsent')}</Text>
+          </Pressable>
+          {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+          <Button testID="share-create" label={t('care.createInvite')} onPress={create} loading={busy} disabled={!consent || !scopes.length} />
+        </Card>
+      )}
 
-      <SectionHeader title={t('care.createInvite')} />
-      <Card style={styles.card}>
-        <Text style={styles.label}>{t('care.howTitle')}</Text>
-        {(['how1', 'how2', 'how3', 'how4'] as const).map((k, i) => (
-          <Text key={k} style={styles.how}>{i + 1}. {t(`care.${k}`, { hours })}</Text>
-        ))}
-        <Text style={[styles.label, { marginTop: Spacing.md }]}>{t('care.scopeTitle')}</Text>
-        <ScopePicker value={scopes} onChange={setScopes} />
-        <Pressable
-          testID={`share-consent-${consent ? 'on' : 'off'}`}
-          onPress={() => { tapLight(); setConsent((c) => !c); }}
-          style={styles.consentRow}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: consent }}
-          accessibilityLabel={t('care.consent')}
-        >
-          <Ionicons name={consent ? 'checkbox' : 'square-outline'} size={24} color={consent ? Colors.primary : Colors.textTertiary} />
-          <Text style={styles.consentText}>{t('care.consent')}</Text>
-        </Pressable>
-        <Pressable onPress={() => { void Linking.openURL(LegalUrls.shareConsent); }} accessibilityRole="link">
-          <Text style={styles.link}>{t('care.readConsent')}</Text>
-        </Pressable>
-        {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
-        <Button label={t('care.createInvite')} onPress={create} loading={busy} disabled={!consent || !scopes.length} />
-      </Card>
 
       {invites.length > 0 ? (
         <>
@@ -239,42 +289,7 @@ export default function SharingScreen() {
         </>
       ) : null}
 
-      <SectionHeader title={t('care.followTitle')} />
-      {notices.map((n, i) => (
-        <Card key={`n${i}`} style={[styles.card, styles.notice]}>
-          <Text style={styles.noticeText} accessibilityRole="alert">
-            {t(n.kind === 'missed' ? 'care.notice_missed' : 'care.notice_alert', { name: n.owner_name || t('care.unnamed'), count: n.count })}
-          </Text>
-        </Card>
-      ))}
-      <Card style={styles.card}>
-        <Text style={styles.label}>{t('care.haveCode')}</Text>
-        <TextInput
-          style={styles.input}
-          value={code}
-          onChangeText={(v) => setCode(formatInviteCode(v))}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          placeholder={t('care.codePlaceholder')}
-          placeholderTextColor={Colors.textTertiary}
-          accessibilityLabel={t('care.haveCode')}
-          maxLength={9}
-        />
-        {followMsg ? <Text style={styles.hint} accessibilityRole="alert">{followMsg}</Text> : null}
-        <Button label={t('care.accept')} onPress={accept} loading={busy} disabled={!isCompleteCode(code)} />
-      </Card>
-      {following.map((f) => (
-        <Card key={f.id} style={styles.card}>
-          <Text style={styles.name}>{f.owner_name || t('care.unnamed')}</Text>
-          <Text style={styles.sub}>{f.status === 'pending' ? t('care.waiting') : f.scopes.map((sc) => t(`care.scope_${sc}`)).join(' · ')}</Text>
-          <View style={styles.row2}>
-            <Button label={t('care.leave')} variant="secondary" onPress={() => confirmLeave(f)} style={styles.flex} />
-            {f.status === 'active' ? (
-              <Button label={t('care.view')} onPress={() => router.push({ pathname: '/care-view', params: { id: String(f.id) } } as unknown as Href)} style={styles.flex} />
-            ) : null}
-          </View>
-        </Card>
-      ))}
+      {following.length === 0 && !fromLink ? followSection : null}
 
       {audit.length > 0 ? (
         <>

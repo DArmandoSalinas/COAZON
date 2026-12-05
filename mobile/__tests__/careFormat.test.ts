@@ -8,5 +8,6 @@ describe('careValueText', () => {
     expect(careValueText({ ...base, metric_key: 'heart_rate', value: 71 })).toBe('71 bpm');
     expect(careValueText({ ...base, metric_key: 'glucose', value: 48 })).toBe('48 mg/dL');
     expect(careValueText({ ...base, metric_key: 'weight', value: 72.456 })).toBe('72.5 kg');
+    expect(careValueText({ ...base, metric_key: 'weight', value: 80 }, 'lb')).toBe('80.0 kg (176.4 lb)');
   });
 });

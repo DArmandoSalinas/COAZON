@@ -14,4 +14,15 @@ maestro test .maestro/privacy_us.yaml     # US account: consumer-health policy, 
 maestro test .maestro/dates_en.yaml       # English dates month-first ("Friday, December 4") on an es-MX phone
 ```
 
+Family sharing (needs two accounts; `FAMILY_SHARING_ENABLED` unset or true on the local backend):
+
+```sh
+# signed in as the owner
+maestro test .maestro/share_invite.yaml        # consent box required, then a one-time code is shown
+# get the code from the screen (or POST /sharing/invites as the owner), sign in as the caregiver
+maestro test -e CODE=ABCD-2345 .maestro/share_accept.yaml   # shows "waiting for approval"
+# approve as the owner in the app, then as the caregiver
+maestro test .maestro/share_caregiver_view.yaml  # read-only view, alert notices on
+```
+
 Each flow accepts both Spanish and English labels where it can, so it works in either app language. Passwords come from `-e`, never from the file.

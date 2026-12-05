@@ -1,0 +1,13 @@
+appId: host.exp.Exponent
+name: Family sharing - caregiver opens a read-only shared diary and turns on alert notices
+---
+- tapOn: "(More|Más), tab.*"
+- tapOn: { id: "more-sharing" }
+- extendedWaitUntil: { visible: "Share with family|Compartir con familia", timeout: 10000 }
+- scrollUntilVisible: { element: "^(View|Ver)$" }
+- tapOn: "^(View|Ver)$"
+- extendedWaitUntil: { visible: "^(Read-only|Solo lectura).*", timeout: 10000 }
+- assertNotVisible: "^(Log a reading|Registrar medición)$"
+- scrollUntilVisible: { element: { id: "care-notify-alerts" } }
+- tapOn: { id: "care-notify-alerts" }
+- waitForAnimationToEnd

@@ -117,8 +117,10 @@ export function Button({
   loading = false,
   disabled = false,
   style,
+  testID,
 }: {
   label: string;
+  testID?: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   icon?: keyof typeof Ionicons.glyphMap;
@@ -138,6 +140,7 @@ export function Button({
   return (
     <Pressable
       onPress={() => { if (!disabled && !loading) { tapLight(); onPress(); } }}
+      testID={testID}
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={label}
