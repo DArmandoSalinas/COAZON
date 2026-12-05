@@ -10,9 +10,9 @@ Anything that needs a new consent, a new processor, or a lawyer stays in the las
 |---|---|---|---|---|
 | 1 | Welcome line says what the app is: a diary, reminders, and a summary. Done in the copy change next to this note. | Medium | Low | Low. Removes "heart care" wording. |
 | 2 | App Store screenshots at 1320×2868 and 1284×2778, ES and EN, with a demo account already past consent and limits. The booted iPhone 17 Pro captures 1206×2622, which is not a required size. | High for review | Medium | Low if the shots show logging, not a clinical judgment. |
-| 3 | Empty states on Today, medications, and metrics that name the next action in one sentence. | Medium | Low | Low |
+| 3 | Empty states on Today, medications, and metrics that name the next action in one sentence. Done 5 Dec (Today and metrics already had a button; medications copy now names the next step). | Medium | Low | Low |
 | 4 | Ask for an App Store review only after a person has saved a record and a reminder, using StoreKit. No new data leaves the phone beyond Apple, which is already the store. | Medium | Low | Low. Still a new native call, so it needs the EAS build. |
-| 5 | Offline queue already exists. Show a quiet "se enviará cuando haya red" when a save is waiting, and clear it on logout (already cleared). | Medium | Low | Low |
+| 5 | Offline queue already exists. Show a quiet "se enviará cuando haya red" when a save is waiting, and clear it on logout (already cleared). Done 5 Dec for doses. | Medium | Low | Low |
 
 ## Later, still no new processor
 

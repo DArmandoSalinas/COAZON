@@ -72,6 +72,27 @@ Run 4 Dec 2026, America/Monterrey, on this tree (including 7bc7779):
 
 Claims scan still includes `web/index.html`, `web/main.js`, and `marketing/`.
 
+## Improvements pass, 5 Dec 2026 (America/Monterrey)
+
+Small, low-risk fixes from the audit of the roadmap, the launch report's known issues, and a walk through the app. No new processor, secret, consent, or legal entity data. Alembic head unchanged (`e7a2b4c6d8f1`).
+
+| Commit | Change |
+|---|---|
+| 51b92a9 | English dates on a Mexican phone now read month-first ("Saturday, December 5", not "5 December"). The phone region is used only when it is a region of the app language; times keep the phone's 12/24-hour setting. Date pickers use the same locale. |
+| 3f432a8 | Privacy center lists the Mexican "Aviso de privacidad" only for Mexican accounts (or when the country is not known yet); the US consumer-health policy stays US-only. Data export shows progress and an error message instead of failing silently; a failed consent withdrawal is reported. |
+| c47511c | Today shows a quiet note when doses marked offline are still waiting on the phone ("Tomas guardadas en este teléfono: 1. Se enviarán cuando haya conexión."). Pull-to-refresh sends the queue first. Roadmap item 5. |
+| c60c40d | Dose-change dates show as readable local days (no slip to the day before from UTC parsing). |
+| a0809ad | `GET /health` returns `commit` (short `RAILWAY_GIT_COMMIT_SHA`, or null), so a redeploy can be confirmed from outside. |
+| 4c26c3d | Website: "Así se ve / See it" section with four real app screens per language (WebP 360/720 px, lazy, alt text from the store headlines, swaps with ES/EN). Local Lighthouse: 100/100/100/100. |
+| 3a8075d | About text and tagline describe a diary instead of "the daily care of your heart"; the empty medications list names the next step. |
+| 4b6c145 | `mobile/.maestro/`: repo smoke flows (sign-in, tabs, privacy links MX/US, English dates, empty meds, sign-out) and a README. |
+
+Simulator checks (iPhone 17 Pro Max, phone region es-MX, local backend): Maestro `login`, `today_tabs`, `privacy_mx` (ES demo, MX), `privacy_us`, `dates_en` (EN demo, US), `meds_empty` (new empty MX account), `signout` all passed. Offline note checked by stopping the local API, marking a dose (note appeared, count 1), restarting the API and pulling to refresh (note cleared, dose synced).
+
+Tests: pytest **106 passed** on SQLite and **106 passed** on Postgres 16; `tsc --noEmit` clean; jest **18 suites, 94 tests** passed.
+
+Known, not fixed: the store screenshot `en/01-today` still shows "Friday, 4 December" from before the date fix; re-take it with the next screenshot pass.
+
 ## Still yours
 
 1. Sign the processor DPAs. Confirm OpenAI training is off and Railway encryption at rest is on, and write down the date.
