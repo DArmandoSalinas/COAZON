@@ -10,6 +10,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
+import migration_helpers as mh  # idempotent: create_all may have built these first
+
 revision: str = "c4e8a1b2d3f0"
 down_revision: Union[str, Sequence[str], None] = "a762584f3328"
 branch_labels: Union[str, Sequence[str], None] = None
@@ -17,12 +19,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column("users", sa.Column("country", sa.String(length=2), nullable=True))
-    op.add_column("users", sa.Column("locale", sa.String(length=8), nullable=False, server_default="es"))
-    op.add_column("users", sa.Column("disclaimer_acknowledged_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column("users", sa.Column("hide_med_names", sa.Boolean(), nullable=False, server_default=sa.true()))
+    mh.add_column("users", sa.Column("country", sa.String(length=2), nullable=True))
+    mh.add_column("users", sa.Column("locale", sa.String(length=8), nullable=False, server_default="es"))
+    mh.add_column("users", sa.Column("disclaimer_acknowledged_at", sa.DateTime(timezone=True), nullable=True))
+    mh.add_column("users", sa.Column("hide_med_names", sa.Boolean(), nullable=False, server_default=sa.true()))
 
-    op.create_table(
+    mh.create_table(
         "consent_records",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=False),
@@ -41,9 +43,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_consent_records_user_id", "consent_records", ["user_id"])
+    mh.create_index("ix_consent_records_user_id", "consent_records", ["user_id"])
 
-    op.create_table(
+    mh.create_table(
         "metric_limits",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=False),
@@ -58,9 +60,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_metric_limits_user_id", "metric_limits", ["user_id"])
+    mh.create_index("ix_metric_limits_user_id", "metric_limits", ["user_id"])
 
-    op.create_table(
+    mh.create_table(
         "limit_confirmations",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=False),
@@ -69,9 +71,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_limit_confirmations_user_id", "limit_confirmations", ["user_id"])
+    mh.create_index("ix_limit_confirmations_user_id", "limit_confirmations", ["user_id"])
 
-    op.create_table(
+    mh.create_table(
         "privacy_requests",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=True),
@@ -83,18 +85,18 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_privacy_requests_user_id", "privacy_requests", ["user_id"])
+    mh.create_index("ix_privacy_requests_user_id", "privacy_requests", ["user_id"])
 
-    op.create_table(
+    mh.create_table(
         "deletion_receipts",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("user_id_hash", sa.String(length=64), nullable=False),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_deletion_receipts_user_id_hash", "deletion_receipts", ["user_id_hash"])
+    mh.create_index("ix_deletion_receipts_user_id_hash", "deletion_receipts", ["user_id_hash"])
 
-    op.create_table(
+    mh.create_table(
         "region_waitlist",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("email", sa.String(length=255), nullable=False),
@@ -103,7 +105,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_region_waitlist_email", "region_waitlist", ["email"])
+    mh.create_index("ix_region_waitlist_email", "region_waitlist", ["email"])
 
 
 def downgrade() -> None:

@@ -17,7 +17,7 @@ load_dotenv()
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Import models so metadata is fully populated.
 import models  # noqa: F401, E402
@@ -26,7 +26,8 @@ from database import Base, DATABASE_URL  # noqa: E402
 target_metadata = Base.metadata
 
 # Prefer the live app URL over whatever is in alembic.ini.
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+# release.py passes its URL in config.attributes; "%" is escaped for configparser.
+config.set_main_option("sqlalchemy.url", (config.attributes.get("sqlalchemy.url") or DATABASE_URL).replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:

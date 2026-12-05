@@ -10,6 +10,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
+import migration_helpers as mh  # idempotent: create_all may have built these first
+
 revision: str = "e7a2b4c6d8f1"
 down_revision: Union[str, Sequence[str], None] = "d5f1a7c3e9b2"
 branch_labels: Union[str, Sequence[str], None] = None
@@ -17,17 +19,17 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    mh.create_table(
         "rate_limit_hits",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("bucket", sa.String(length=64), nullable=False),
         sa.Column("at", sa.Float(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_rate_limit_hits_bucket", "rate_limit_hits", ["bucket"])
-    op.create_index("ix_rate_limit_hits_at", "rate_limit_hits", ["at"])
+    mh.create_index("ix_rate_limit_hits_bucket", "rate_limit_hits", ["bucket"])
+    mh.create_index("ix_rate_limit_hits_at", "rate_limit_hits", ["at"])
 
-    op.create_table(
+    mh.create_table(
         "login_guards",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("scope", sa.String(length=32), nullable=False),

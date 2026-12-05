@@ -10,6 +10,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
+import migration_helpers as mh  # idempotent: create_all may have built these first
+
 revision: str = "d5f1a7c3e9b2"
 down_revision: Union[str, Sequence[str], None] = "c4e8a1b2d3f0"
 branch_labels: Union[str, Sequence[str], None] = None
@@ -17,7 +19,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    mh.create_table(
         "auth_sessions",
         sa.Column("id", sa.String(length=32), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=False),
@@ -31,9 +33,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_auth_sessions_user_id", "auth_sessions", ["user_id"])
-    op.create_index("ix_auth_sessions_refresh_hash", "auth_sessions", ["refresh_hash"], unique=True)
-    op.create_index("ix_auth_sessions_prev_refresh_hash", "auth_sessions", ["prev_refresh_hash"])
+    mh.create_index("ix_auth_sessions_user_id", "auth_sessions", ["user_id"])
+    mh.create_index("ix_auth_sessions_refresh_hash", "auth_sessions", ["refresh_hash"], unique=True)
+    mh.create_index("ix_auth_sessions_prev_refresh_hash", "auth_sessions", ["prev_refresh_hash"])
 
 
 def downgrade() -> None:
