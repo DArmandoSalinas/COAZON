@@ -32,6 +32,9 @@ if not _raw_url:
 
 # Railway/Heroku export postgres:// but SQLAlchemy 2 requires postgresql://
 DATABASE_URL = _raw_url.replace("postgres://", "postgresql://", 1)
+# Name the driver: SQLAlchemy 2.1 made psycopg 3 the default for postgresql://, and we ship psycopg2.
+if DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len("postgresql://"):]
 
 _connect_args = (
     {"check_same_thread": False}
