@@ -4,7 +4,7 @@ name: Sign out from More (with the confirmation alert)
 - tapOn: "(More|Más), tab.*"
 - scrollUntilVisible: { element: "^(Sign out|Cerrar sesión)$" }
 - tapOn: "^(Sign out|Cerrar sesión)$"
-- extendedWaitUntil: { visible: "^(Sign out\\?|¿Cerrar tu sesión\\?)$", timeout: 5000 }
+- extendedWaitUntil: { visible: "^(Sign out of your account\\?|¿Cerrar tu sesión\\?)$", timeout: 5000 }
 # The alert repeats the label three times; tap its right-hand (destructive) button.
 - waitForAnimationToEnd
 - tapOn: { point: "67%,55%" }
