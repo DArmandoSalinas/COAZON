@@ -638,6 +638,22 @@ class ParsedMedication(BaseModel):
     presentation: str = ""
     source_kind: str = ""  # prescription | package | ""
 
+    @model_validator(mode="before")
+    @classmethod
+    def _defaults_for_blank_enums(cls, data):
+        """The model sometimes returns "" or null for enum-like fields (e.g. a box with no schedule)."""
+        if isinstance(data, dict):
+            data = dict(data)
+            for key, default in (("schedule_type", "daily"), ("course_type", "continuous"), ("form", "tablet")):
+                if data.get(key) in ("", None):
+                    data[key] = default
+            for key in ("name", "brand", "dose", "notes", "active_ingredient", "strength", "presentation", "source_kind"):
+                if data.get(key) is None:
+                    data[key] = ""
+            if not isinstance(data.get("times"), list):
+                data["times"] = []
+        return data
+
 
 class ParsePrescriptionRequest(BaseModel):
     # ~6 MB of base64 ≈ a 4.5 MB image — far above what the app sends after
