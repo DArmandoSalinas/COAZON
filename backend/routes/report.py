@@ -9,13 +9,15 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Appointment, DoseEvent, Medication, MetricEntry, MetricType, Study, User
+from models import Appointment, DoseEvent, DoseNote, Medication, MetricEntry, MetricType, Study, User
 from schemas import (
     AdherenceSummary,
     AppointmentOut,
     BpLoggingSummary,
     DiaryReadiness,
     GlucoseContextSummary,
+    MedicationAdherence,
+    ReportDoseNote,
     WeightSummary,
     MetricSummary,
     ReportMedication,
@@ -24,7 +26,7 @@ from schemas import (
     StudyOut,
 )
 from consent import require_processing
-from schedule import client_tz, diary_stats, parse_local_date
+from schedule import client_tz, diary_stats, parse_local_date, per_medication_stats
 from security import get_current_user
 from routes.profile import tracked_metrics
 
@@ -222,6 +224,29 @@ def report_summary(
         local_hour=hour,
         tz=client_tz(tz, tz_offset),
     )
+    per_med = [
+        MedicationAdherence(**row)
+        for row in per_medication_stats(
+            user=user, meds=meds, events=events, period_days=days, today=today, local_hour=hour,
+        )
+    ]
+    med_names = {m.id: m.name + (f" ({m.brand})" if m.brand else "") for m in meds}
+    note_rows = (
+        db.query(DoseNote)
+        .filter(DoseNote.user_id == user.id, DoseNote.noted_at >= since)
+        .order_by(DoseNote.noted_at.desc())
+        .limit(60)
+        .all()
+    )
+    dose_notes = []
+    for n in note_rows:
+        try:
+            tags = [t for t in json.loads(n.tags or "[]") if isinstance(t, str)]
+        except ValueError:
+            tags = []
+        dose_notes.append(ReportDoseNote(
+            medication=med_names.get(n.medication_id, ""), noted_at=n.noted_at, tags=tags, note=n.note or "",
+        ))
     adherence = AdherenceSummary(
         taken=stats["taken"],
         missed=stats["missed"],
@@ -298,5 +323,7 @@ def report_summary(
         glucose_by_context=glucose_by_context(by_key.get("glucose", []), report_lang),
         weight=weight_summary(by_key.get("weight", []), user.height_cm),
         tracked_metrics=tracked_metrics(user),
+        medication_adherence=per_med,
+        dose_notes=dose_notes,
         disclaimer=DISCLAIMER[report_lang],
     )

@@ -171,7 +171,7 @@ def ai_summary(
         days=days, local_date=local_date, local_hour=local_hour, lang=None,
         tz=tz, tz_offset=tz_offset, user=user, db=db,
     )
-    payload = ai_service.strip_identifiers(summary.model_dump(mode="json", exclude={"disclaimer"}))
+    payload = ai_service.strip_identifiers(summary.model_dump(mode="json", exclude={"disclaimer", "dose_notes"}))
     try:
         text = ai_service.filter_ai_output(
             ai_service.summarize_report(json.dumps(payload, ensure_ascii=False))

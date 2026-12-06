@@ -136,9 +136,11 @@ def _safe_json(text: str) -> dict[str, Any]:
 # --- Prescription OCR --------------------------------------------------------
 
 _OCR_INSTRUCTIONS = (
-    "Lee la receta médica de la imagen y extrae ÚNICAMENTE lo que está escrito, sin inventar ni "
-    "sugerir nada. Devuelve JSON con la forma: {\"medications\": [{"
+    "La imagen es una receta médica o la caja/etiqueta de un medicamento. Extrae ÚNICAMENTE lo que "
+    "está escrito, sin inventar ni sugerir nada. Devuelve JSON con la forma: {\"medications\": [{"
     "\"name\": str, \"brand\": str, \"dose\": str, "
+    "\"active_ingredient\": str, \"strength\": str, \"presentation\": str, "
+    "\"source_kind\": one of ['prescription','package'], "
     "\"form\": one of ['tablet','capsule','injection','drops','other'], "
     "\"schedule_type\": one of ['fixed_times','every_x_hours','daily','weekly'], "
     "\"times\": [\"HH:MM\"], \"interval_hours\": int|null, \"weekday\": int|null (0=lunes..6=domingo), "
@@ -150,7 +152,14 @@ _OCR_INSTRUCTIONS = (
     "No dejes la fracción solo en notes. "
     "Horarios en lenguaje natural: mañana≈08:00, mediodía≈14:00, tarde≈18:00, noche/al acostarse≈21:00. "
     "Nunca uses 00:00 salvo que la receta diga medianoche. "
-    "Si un dato no aparece, usa valores vacíos o null. No agregues medicamentos que no estén en la receta."
+    "name: el nombre tal como aparece (marca o genérico). brand: la marca comercial si aparece. "
+    "active_ingredient: el principio activo o sustancia (ej. 'losartán potásico'). "
+    "strength: la concentración por unidad tal como está impresa (ej. '50 mg'). "
+    "presentation: forma y contenido del envase (ej. 'caja con 30 tabletas'); si lo dice, "
+    "quantity es ese número de unidades. "
+    "Una caja sin indicaciones no tiene horario: deja times vacío, no lo inventes. "
+    "Ignora y nunca copies datos personales (nombre del paciente o del médico, cédula, dirección, teléfono). "
+    "Si un dato no aparece, usa valores vacíos o null. No agregues medicamentos que no estén en la imagen."
 )
 
 

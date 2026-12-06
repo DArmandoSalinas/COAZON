@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 import legal_versions
 from database import get_db
 from models import (
+    DoseNote,
     Appointment,
     ConsentRecord,
     DeletionReceipt,
@@ -153,6 +154,7 @@ def export_user(db: Session, user: User) -> dict:
     injections = (
         db.query(InjectionLog).filter(InjectionLog.medication_id.in_(med_ids)).all() if med_ids else []
     )
+    dose_notes = db.query(DoseNote).filter(DoseNote.user_id == user.id).all()
     limits = db.query(MetricLimit).filter(MetricLimit.user_id == user.id).all()
     confirmations = db.query(LimitConfirmation).filter(LimitConfirmation.user_id == user.id).all()
     entries = db.query(MetricEntry).filter(MetricEntry.user_id == user.id).all()
@@ -216,6 +218,10 @@ def export_user(db: Session, user: User) -> dict:
         "dose_events": [
             {"id": e.id, "medication_id": e.medication_id, "scheduled_for": _dt(e.scheduled_for), "status": e.status, "acted_at": _dt(e.acted_at)}
             for e in dose_events
+        ],
+        "dose_notes": [
+            {"id": n.id, "medication_id": n.medication_id, "scheduled_for": _dt(n.scheduled_for), "noted_at": _dt(n.noted_at), "tags": n.tags, "note": n.note}
+            for n in dose_notes
         ],
         "injection_logs": [
             {"id": i.id, "medication_id": i.medication_id, "applied_at": _dt(i.applied_at), "site": i.site, "note": i.note}

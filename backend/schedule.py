@@ -281,3 +281,48 @@ def diary_stats(
         "elapsed_days": elapsed_days,
         "window_start": start.isoformat(),
     }
+
+
+def per_medication_stats(
+    *,
+    user: User,
+    meds: Sequence[Medication],
+    events: Iterable,
+    period_days: int,
+    today: date,
+    local_hour: int,
+) -> list[dict]:
+    """Expected vs. marked doses per medication, same rules as ``diary_stats``.
+
+    Counts only what the person marked. ``percent`` is taken / expected and is
+    None until at least one dose was expected.
+    """
+    created = user.created_at.date() if user.created_at else today
+    start = max(today - timedelta(days=period_days - 1), created)
+    if start > today:
+        start = today
+    now_hm = f"{max(0, min(local_hour, 23)):02d}:59"
+    expected = expected_dose_keys(meds, start, today, now_hm=now_hm)
+    by_med: dict[int, dict] = {
+        m.id: {"medication_id": m.id, "name": m.name, "expected": 0, "taken": 0, "missed": 0, "skipped": 0}
+        for m in meds
+    }
+    for med_id, _day, _hm in expected:
+        if med_id in by_med:
+            by_med[med_id]["expected"] += 1
+    seen: set[tuple[int, date, str]] = set()
+    for ev in events:
+        key = (ev.medication_id, *wall_date_time(ev.scheduled_for))
+        if key not in expected or key in seen or ev.medication_id not in by_med:
+            continue
+        seen.add(key)
+        if ev.status in ("taken", "missed", "skipped"):
+            by_med[ev.medication_id][ev.status] += 1
+    out = []
+    for m in meds:
+        row = by_med[m.id]
+        recorded = row["taken"] + row["missed"] + row["skipped"]
+        row["unrecorded"] = max(0, row["expected"] - recorded)
+        row["percent"] = _pct(row["taken"], row["expected"])
+        out.append(row)
+    return out

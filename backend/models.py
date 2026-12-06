@@ -123,6 +123,7 @@ class Medication(Base):
     dose_changes: Mapped[list["DoseChange"]] = relationship(back_populates="medication", cascade="all, delete-orphan")
     dose_events: Mapped[list["DoseEvent"]] = relationship(back_populates="medication", cascade="all, delete-orphan")
     injection_logs: Mapped[list["InjectionLog"]] = relationship(back_populates="medication", cascade="all, delete-orphan")
+    dose_notes: Mapped[list["DoseNote"]] = relationship(back_populates="medication", cascade="all, delete-orphan")
 
 
 class DoseChange(Base):
@@ -152,6 +153,26 @@ class DoseEvent(Base):
     acted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     medication: Mapped["Medication"] = relationship(back_populates="dose_events")
+
+
+class DoseNote(Base):
+    """Something the person noticed around a dose (e.g. dizziness), in their words.
+
+    Tags are fixed keys so the doctor report can group them; the free text is
+    optional. Never sent to the AI provider. Deleted with the medication/account.
+    """
+
+    __tablename__ = "dose_notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    medication_id: Mapped[int] = mapped_column(ForeignKey("medications.id", ondelete="CASCADE"), index=True)
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    noted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
+    tags: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of DOSE_NOTE_TAGS keys
+    note: Mapped[str] = mapped_column(Text, default="")
+
+    medication: Mapped["Medication"] = relationship(back_populates="dose_notes")
 
 
 class InjectionLog(Base):

@@ -321,6 +321,40 @@ class DoseEventIn(BaseModel):
     status: Literal["taken", "missed", "skipped"] = "taken"
 
 
+DOSE_NOTE_TAGS = ("dizziness", "nausea", "headache", "fatigue", "cough", "swelling", "stomach", "sleep", "other")
+DoseNoteTag = Literal["dizziness", "nausea", "headache", "fatigue", "cough", "swelling", "stomach", "sleep", "other"]
+
+
+class DoseNoteIn(BaseModel):
+    medication_id: int
+    scheduled_for: Optional[datetime] = None
+    noted_at: Optional[datetime] = None
+    tags: list[DoseNoteTag] = Field(default_factory=list, max_length=len(DOSE_NOTE_TAGS))
+    note: str = Field(default="", max_length=500)
+
+
+class DoseNoteOut(BaseModel):
+    id: int
+    medication_id: int
+    scheduled_for: Optional[UTCDateTime] = None
+    noted_at: UTCDateTime
+    tags: list[str]
+    note: str
+
+
+class MedicationAdherence(BaseModel):
+    """Doses marked for one medication over the period. Counts only, no judgement."""
+
+    medication_id: int
+    name: str = ""
+    expected: int = 0
+    taken: int = 0
+    missed: int = 0
+    skipped: int = 0
+    unrecorded: int = 0
+    percent: Optional[int] = None
+
+
 class DoseEventOut(BaseModel):
     id: int
     medication_id: int
@@ -567,7 +601,20 @@ class ReportSummary(BaseModel):
     glucose_by_context: list[GlucoseContextSummary] = Field(default_factory=list)
     weight: Optional[WeightSummary] = None
     tracked_metrics: list[str] = Field(default_factory=lambda: ["blood_pressure"])
+    # 1.1 additions (older apps ignore them)
+    medication_adherence: list[MedicationAdherence] = Field(default_factory=list)
+    dose_notes: list["ReportDoseNote"] = Field(default_factory=list)
     disclaimer: str
+
+
+class ReportDoseNote(BaseModel):
+    medication: str
+    noted_at: UTCDateTime
+    tags: list[str]
+    note: str
+
+
+ReportSummary.model_rebuild()
 
 
 # --- AI (bounded; never diagnostic) -----------------------------------------
@@ -585,6 +632,11 @@ class ParsedMedication(BaseModel):
     quantity: Optional[int] = None
     notes: str = ""
     is_injection: bool = False
+    # 1.1 additions (older apps ignore them): what the label says, split out.
+    active_ingredient: str = ""
+    strength: str = ""
+    presentation: str = ""
+    source_kind: str = ""  # prescription | package | ""
 
 
 class ParsePrescriptionRequest(BaseModel):
