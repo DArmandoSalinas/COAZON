@@ -8,7 +8,7 @@ name: (1.1) note on a taken dose shows on the medication and in the report
 - tapOn: "Losartán.*|Lisinopril.*"
 - scrollUntilVisible: { element: "Anotar algo sobre este medicamento|Add a note about this medication", direction: DOWN }
 - tapOn: "Anotar algo sobre este medicamento|Add a note about this medication"
-- assertVisible: "Anotar algo|Note something"
+- assertVisible: "Anotar algo|Add a note"
 - tapOn: { id: "dose-note-tag-headache" }
 - tapOn: { id: "dose-note-text" }
 - inputText: "QA nota"

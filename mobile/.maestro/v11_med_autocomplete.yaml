@@ -7,11 +7,11 @@ name: (1.1) manual entry with offline drug-name suggestions and strength chips
 - inputText: "amlodi"
 - extendedWaitUntil: { visible: { id: "drug-suggestion-0" }, timeout: 5000 }
 - assertVisible: "Amlodipin.*"
-- assertVisible: ".*Compendio Nacional de Insumos.*RxNorm.*"
+- assertVisible: ".*(Compendio Nacional de Insumos.*RxNorm|RxNorm.*Compendio Nacional de Insumos).*"
 - tapOn: { id: "drug-suggestion-0" }
 - hideKeyboard
 # Strength chips come from the bundled list; tapping one fills the dose.
-- assertVisible: "Concentraciones registradas.*|Registered strengths.*"
+- assertVisible: "Concentraciones registradas.*|Listed strengths.*"
 - tapOn: "5 mg"
 - assertVisible: { id: "med-dose", text: "5 mg" }
 # Free text is always allowed: a name not in the list still saves.
