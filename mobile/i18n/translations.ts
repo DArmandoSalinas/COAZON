@@ -635,7 +635,8 @@ export const es = {
     notTaken: '{n} marcadas como no tomadas',
     notTakenOne: '1 marcada como no tomada',
     reportTitle: 'Tomas por medicamento',
-    reportRow: '{taken} de {expected} marcadas como tomadas ({percent}%) · {notTaken} no tomadas · {unrecorded} sin registrar',
+    reportRow: '{taken} de {expected} marcadas como tomadas ({percent}%) · {unrecorded} sin registrar',
+    reportRowNotTaken: '{taken} de {expected} marcadas como tomadas ({percent}%) · {notTaken} no tomadas · {unrecorded} sin registrar',
     reportNote: 'Cuenta solo lo que el paciente marcó en la app.',
   },
   assistant: {
@@ -1377,7 +1378,8 @@ export const en: typeof es = {
     notTaken: '{n} marked not taken',
     notTakenOne: '1 marked not taken',
     reportTitle: 'Doses by medication',
-    reportRow: '{taken} of {expected} marked taken ({percent}%) · {notTaken} not taken · {unrecorded} not logged',
+    reportRow: '{taken} of {expected} marked taken ({percent}%) · {unrecorded} not logged',
+    reportRowNotTaken: '{taken} of {expected} marked taken ({percent}%) · {notTaken} not taken · {unrecorded} not logged',
     reportNote: 'Counts only what the patient marked in the app.',
   },
   assistant: {

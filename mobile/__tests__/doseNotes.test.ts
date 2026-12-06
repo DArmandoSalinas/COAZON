@@ -1,4 +1,4 @@
-import { adherenceLine, buildDoseNote, MIN_EXPECTED_FOR_PERCENT } from '../services/doseNotes';
+import { adherenceLine, buildDoseNote, MIN_EXPECTED_FOR_PERCENT, reportRowKey } from '../services/doseNotes';
 import { buildHtml } from '../services/reportHtml';
 import { en, es } from '../i18n/translations';
 import type { MedicationAdherence, ReportSummary } from '../services/api';
@@ -77,4 +77,16 @@ describe('doctor PDF with 1.1 sections', () => {
 it('the card line also counts doses marked not taken (found in QA: 4 missed were hidden)', () => {
   const l = adherenceLine({ medication_id: 2, name: 'Metformina', expected: 60, taken: 54, missed: 3, skipped: 1, unrecorded: 2, percent: 90 } as any);
   expect(l).toMatchObject({ kind: 'counts', notTaken: 4, unrecorded: 2 });
+});
+
+describe('report line hides "0 not taken"', () => {
+  it('uses the short line when nothing was marked not taken', () => {
+    expect(reportRowKey({ missed: 0, skipped: 0 })).toBe('adherence.reportRow');
+    expect(reportRowKey({ missed: 1, skipped: 0 })).toBe('adherence.reportRowNotTaken');
+    expect(reportRowKey({ missed: 0, skipped: 2 })).toBe('adherence.reportRowNotTaken');
+    for (const dict of [es, en]) {
+      expect(dict.adherence.reportRow).not.toMatch(/notTaken/);
+      expect(dict.adherence.reportRowNotTaken).toMatch(/\{notTaken\}/);
+    }
+  });
 });

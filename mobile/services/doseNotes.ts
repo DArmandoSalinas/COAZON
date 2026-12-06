@@ -26,3 +26,8 @@ export function adherenceLine(row: MedicationAdherence | undefined): AdherenceLi
   }
   return { kind: 'counts', taken: row.taken, expected: row.expected, percent: row.percent, unrecorded: row.unrecorded, notTaken: (row.missed || 0) + (row.skipped || 0) };
 }
+
+/** Report line key: the "not taken" part only appears when there is at least one. */
+export function reportRowKey(row: { missed?: number; skipped?: number }): 'adherence.reportRow' | 'adherence.reportRowNotTaken' {
+  return (row.missed || 0) + (row.skipped || 0) > 0 ? 'adherence.reportRowNotTaken' : 'adherence.reportRow';
+}
