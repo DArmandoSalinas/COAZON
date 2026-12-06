@@ -55,7 +55,7 @@ function AdherenceRow({ row, t }: { row: MedicationAdherence | undefined; t: (k:
       {line.unrecorded > 0 || line.notTaken > 0 ? (
         <Text style={styles.adhSub}>
           {[
-            line.notTaken > 0 ? t('adherence.notTaken', { n: line.notTaken }) : '',
+            line.notTaken > 0 ? t(line.notTaken === 1 ? 'adherence.notTakenOne' : 'adherence.notTaken', { n: line.notTaken }) : '',
             line.unrecorded > 0 ? t('adherence.unrecorded', { n: line.unrecorded }) : '',
           ].filter(Boolean).join(' · ')}
         </Text>
