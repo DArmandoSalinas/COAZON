@@ -136,6 +136,8 @@ def _safe_json(text: str) -> dict[str, Any]:
 # --- Prescription OCR --------------------------------------------------------
 
 _OCR_INSTRUCTIONS = (
+    "LANGUAGE RULE: copy text fields (dose, presentation, notes) in the language printed on the image. "
+    "An English label gives English values ('1 tablet', '30 tablets', 'at bedtime'); never translate them to Spanish. "
     "La imagen es una receta médica o la caja/etiqueta de un medicamento. Extrae ÚNICAMENTE lo que "
     "está escrito, sin inventar ni sugerir nada. Devuelve JSON con la forma: {\"medications\": [{"
     "\"name\": str, \"brand\": str, \"dose\": str, "
@@ -180,7 +182,7 @@ def parse_prescription(image_base64: str) -> list[dict[str, Any]]:
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": "Extrae los medicamentos de esta receta."},
+                    {"type": "text", "text": "Extract the medications from this image, keeping the label's language. / Extrae los medicamentos de esta imagen, en el idioma de la etiqueta."},
                     {"type": "image_url", "image_url": {"url": data_url}},
                 ],
             },
