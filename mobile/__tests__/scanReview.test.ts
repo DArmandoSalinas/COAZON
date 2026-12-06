@@ -141,3 +141,21 @@ describe('times returned as words (live gpt-4o-mini, receta-es)', () => {
     expect(wordToTime('25:00')).toBeNull();
   });
 });
+
+describe('generic name on a box is not a brand (live gpt-4o-mini, caja-es)', () => {
+  it('leaves brand empty when the name read is the generic of the ingredient', () => {
+    const [m] = prepareForReview([
+      { name: 'Losartán', brand: '', dose: '1 tableta', form: 'tablet', schedule_type: 'daily', times: [], course_type: 'continuous', notes: '', quantity: 30, active_ingredient: 'Losartán potásico', strength: '50 mg', presentation: 'Caja con 30 tabletas', source_kind: 'package' } as any,
+    ]);
+    expect(m.name).toBe('Losartán');
+    expect(m.brand).toBe('');
+    expect(m.scheduleMissing).toBe(true);
+  });
+  it('still splits a real brand out', () => {
+    const [m] = prepareForReview([
+      { name: 'Cozaar', brand: '', dose: '1 tableta', form: 'tablet', schedule_type: 'daily', times: [], course_type: 'continuous', notes: '', active_ingredient: 'Losartán potásico', strength: '50 mg', presentation: '', source_kind: 'package' } as any,
+    ]);
+    expect(m.brand).toBe('Cozaar');
+    expect(m.name).toBe('Losartán');
+  });
+});
