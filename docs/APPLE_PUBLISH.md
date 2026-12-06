@@ -78,3 +78,10 @@ Smoke-test on device:
 
 - State clearly: **not a medical device**; does not diagnose or prescribe.
 - Screenshots: Today, Meds, Metrics, Report, Emergency — large type, Spanish primary if Mexico/LATAM first.
+
+
+## EAS Metadata notes (5 Dec 2026)
+
+`mobile/store.config.js` is the source of truth for version 1.0.0 (es-MX and en-US). It includes `socialMedia: false` and `socialMediaAgeRestricted: false` (required by the App Store Connect API since Sep 2026; COAZON has no social feed). eas-cli 28.2.0's schema and `@expo/apple-utils` do not send those fields yet; a one-time patched 28.2.0 was used for the successful `metadata:push`. Re-push after a CLI update, or patch `getAgeRating` / `AgeRatingDeclaration.updateAsync` the same way.
+
+Not set by EAS Metadata (web UI still required): App Privacy (`docs/APP_PRIVACY_LABELS.md`), Price (Free), Availability (Mexico and United States only), selecting build 8 on version 1.0.0, and Submit for Review (waits on `[[ADDRESS]]`).

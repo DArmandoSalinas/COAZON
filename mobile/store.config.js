@@ -109,6 +109,7 @@ Health data stays on our server for app functionality only; no tracking, no ads,
 module.exports = {
   configVersion: 0,
   apple: {
+    version: '1.0.0',
     copyright: '2026 Diego Armando Salinas Lugo',
     categories: ['HEALTH_AND_FITNESS'],
     advisory: {
@@ -134,6 +135,10 @@ module.exports = {
       messagingAndChat: false,
       parentalControls: false,
       userGeneratedContent: false,
+      // Required by App Store Connect API since Sep 2026 (AgeRatingDeclaration).
+      // COAZON has no social feed or content amplification; family sharing is invite-only and read-only.
+      socialMedia: false,
+      socialMediaAgeRestricted: false,
       kidsAgeBand: null,
       ageRatingOverride: 'SEVENTEEN_PLUS',
       koreaAgeRatingOverride: 'NONE',
