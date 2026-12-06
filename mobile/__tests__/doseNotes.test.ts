@@ -29,7 +29,7 @@ describe('per-medication line', () => {
   });
 
   it('shows counts and percentage with enough data', () => {
-    expect(adherenceLine(row())).toEqual({ kind: 'counts', taken: 26, expected: 30, percent: 87, unrecorded: 3 });
+    expect(adherenceLine(row())).toEqual({ kind: 'counts', taken: 26, expected: 30, percent: 87, unrecorded: 3, notTaken: 1 });
   });
 
   it('copy counts marks, never judges, in both languages', () => {
