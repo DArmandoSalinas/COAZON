@@ -1,0 +1,22 @@
+appId: com.coazon.app
+name: (1.1) note on a taken dose shows on the medication and in the report
+# On Today the link sits inside the dose row (one VoiceOver element, offered as a row action),
+# so this flow opens the same screen from the medication.
+---
+- tapOn: { text: "Cerrar|Close", optional: true }
+- tapOn: "Medicinas, tab.*|Meds, tab.*"
+- tapOn: "Losartán.*|Lisinopril.*"
+- scrollUntilVisible: { element: "Anotar algo sobre este medicamento|Add a note about this medication", direction: DOWN }
+- tapOn: "Anotar algo sobre este medicamento|Add a note about this medication"
+- assertVisible: "Anotar algo|Note something"
+- tapOn: { id: "dose-note-tag-headache" }
+- tapOn: { id: "dose-note-text" }
+- inputText: "QA nota"
+- hideKeyboard
+- tapOn: { id: "dose-note-save" }
+- waitForAnimationToEnd
+- scrollUntilVisible: { element: ".*QA nota.*", direction: DOWN }
+- tapOn: { text: "Cerrar|Close", optional: true }
+- tapOn: "Reporte, tab.*|Report, tab.*"
+- scrollUntilVisible: { element: ".*QA nota.*", direction: DOWN }
+- assertVisible: ".*(Dolor de cabeza|Headache).*QA nota.*"

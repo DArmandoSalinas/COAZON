@@ -26,3 +26,16 @@ maestro test .maestro/share_caregiver_view.yaml  # read-only view, alert notices
 ```
 
 Each flow accepts both Spanish and English labels where it can, so it works in either app language. Passwords come from `-e`, never from the file.
+
+## 1.1 flows (dev build `com.coazon.app`, local backend)
+
+Run the 1.1 dev build on the simulator (`npx expo run:ios`, Metro with `EXPO_PUBLIC_API_URL=http://127.0.0.1:8000`) against a seeded local backend.
+
+```sh
+maestro test -e EMAIL=demo.es@example.com -e PASSWORD='…' .maestro/v11_login_dev.yaml
+maestro test .maestro/v11_med_autocomplete.yaml   # offline name suggestions, strength chip fills the dose, free text still allowed
+maestro test .maestro/v11_dose_note.yaml          # tag + text note on a medication, shown in the report
+maestro test .maestro/v11_scan_ai_off.yaml        # photo-to-log without AI (or AI consent off) offers manual entry
+```
+
+The confirmation gate (nothing saves without an explicit tap on "Guardar medicamentos") is covered by unit tests in `__tests__/scanReview.test.ts`; the AI path needs the production key, so it was checked by hand on the simulator with sample images.

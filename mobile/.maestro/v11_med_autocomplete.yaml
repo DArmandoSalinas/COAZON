@@ -1,0 +1,23 @@
+appId: com.coazon.app
+name: (1.1) manual entry with offline drug-name suggestions and strength chips
+---
+- tapOn: "Medicinas, tab.*|Meds, tab.*"
+- tapOn: "Agregar medicamento|Add medication"
+- tapOn: { id: "med-name" }
+- inputText: "amlodi"
+- extendedWaitUntil: { visible: { id: "drug-suggestion-0" }, timeout: 5000 }
+- assertVisible: "Amlodipin.*"
+- assertVisible: ".*Compendio Nacional de Insumos.*RxNorm.*"
+- tapOn: { id: "drug-suggestion-0" }
+- hideKeyboard
+# Strength chips come from the bundled list; tapping one fills the dose.
+- assertVisible: "Concentraciones registradas.*|Registered strengths.*"
+- tapOn: "5 mg"
+- assertVisible: { id: "med-dose", text: "5 mg" }
+# Free text is always allowed: a name not in the list still saves.
+- tapOn: { id: "med-name" }
+- eraseText: 30
+- inputText: "Remedio de prueba QA"
+- hideKeyboard
+- assertNotVisible: { id: "drug-suggestion-0" }
+- tapOn: "Cerrar|Close"

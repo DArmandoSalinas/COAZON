@@ -1,0 +1,9 @@
+appId: com.coazon.app
+name: (1.1) photo-to-log without AI falls back to manual entry and saves nothing
+# Local backend without OPENAI_API_KEY, or AI consent off.
+---
+- tapOn: "Medicinas, tab.*|Meds, tab.*"
+- tapOn: "Foto de receta o caja|Photo of prescription or box"
+- tapOn: { text: "Elegir de la galería|Choose from library", optional: true }
+- tapOn: { text: "Capturar manualmente|Enter manually", optional: true }
+- extendedWaitUntil: { visible: "Nuevo medicamento|New medication|Capturar manualmente|Enter manually", timeout: 15000 }

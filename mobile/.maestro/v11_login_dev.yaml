@@ -1,0 +1,17 @@
+appId: com.coazon.app
+name: (1.1, dev build) sign in with EMAIL / PASSWORD
+---
+- extendedWaitUntil: { visible: "Welcome to COAZON|Bienvenido a COAZON", timeout: 30000 }
+- tapOn: "Email|Correo electrónico"
+- eraseText: 200
+- inputText: ${EMAIL}
+- tapOn: "Password|Contraseña"
+- eraseText: 200
+- inputText: ${PASSWORD}
+- tapOn: "Welcome to COAZON|Bienvenido a COAZON"
+- tapOn: "^Sign in$|^Iniciar sesión$"
+- waitForAnimationToEnd
+- tapOn: { text: "Ahora no|Not Now", optional: true }
+- tapOn: { text: "Permitir|Allow", optional: true }
+- tapOn: { text: "Entiendo|I understand", optional: true }
+- extendedWaitUntil: { visible: "Today's doses|Tomas de hoy", timeout: 30000 }
