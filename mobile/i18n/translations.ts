@@ -632,8 +632,9 @@ export const es = {
     counts: 'Últimos 30 días: {taken} de {expected} tomas marcadas ({percent}%)',
     a11y: 'Últimos 30 días, {taken} de {expected} tomas marcadas como tomadas, {percent} por ciento',
     unrecorded: '{n} sin registrar',
+    notTaken: '{n} marcadas como no tomadas',
     reportTitle: 'Tomas por medicamento',
-    reportRow: '{taken} de {expected} marcadas como tomadas ({percent}%) · {unrecorded} sin registrar',
+    reportRow: '{taken} de {expected} marcadas como tomadas ({percent}%) · {notTaken} no tomadas · {unrecorded} sin registrar',
     reportNote: 'Cuenta solo lo que el paciente marcó en la app.',
   },
   assistant: {
@@ -1372,8 +1373,9 @@ export const en: typeof es = {
     counts: 'Last 30 days: {taken} of {expected} doses marked ({percent}%)',
     a11y: 'Last 30 days, {taken} of {expected} doses marked as taken, {percent} percent',
     unrecorded: '{n} not logged',
+    notTaken: '{n} marked not taken',
     reportTitle: 'Doses by medication',
-    reportRow: '{taken} of {expected} marked taken ({percent}%) · {unrecorded} not logged',
+    reportRow: '{taken} of {expected} marked taken ({percent}%) · {notTaken} not taken · {unrecorded} not logged',
     reportNote: 'Counts only what the patient marked in the app.',
   },
   assistant: {

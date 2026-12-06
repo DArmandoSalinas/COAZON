@@ -319,7 +319,7 @@ export default function Report() {
                   <View key={r.medication_id} style={styles.medRow}>
                     <Text style={styles.medName}>{r.name}</Text>
                     <Text style={styles.medSub}>
-                      {t('adherence.reportRow', { taken: r.taken, expected: r.expected, percent: r.percent ?? 0, unrecorded: r.unrecorded })}
+                      {t('adherence.reportRow', { taken: r.taken, expected: r.expected, percent: r.percent ?? 0, unrecorded: r.unrecorded, notTaken: (r.missed || 0) + (r.skipped || 0) })}
                     </Text>
                   </View>
                 ))}

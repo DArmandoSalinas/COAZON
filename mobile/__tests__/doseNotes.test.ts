@@ -73,3 +73,8 @@ describe('doctor PDF with 1.1 sections', () => {
     expect(html).not.toContain('What the patient noted');
   });
 });
+
+it('the card line also counts doses marked not taken (found in QA: 4 missed were hidden)', () => {
+  const l = adherenceLine({ medication_id: 2, name: 'Metformina', expected: 60, taken: 54, missed: 3, skipped: 1, unrecorded: 2, percent: 90 } as any);
+  expect(l).toMatchObject({ kind: 'counts', notTaken: 4, unrecorded: 2 });
+});

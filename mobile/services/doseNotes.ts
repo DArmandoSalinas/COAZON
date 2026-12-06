@@ -16,7 +16,7 @@ export const MIN_EXPECTED_FOR_PERCENT = 7;
 export type AdherenceLine =
   | { kind: 'none' }
   | { kind: 'early'; taken: number; expected: number }
-  | { kind: 'counts'; taken: number; expected: number; percent: number; unrecorded: number };
+  | { kind: 'counts'; taken: number; expected: number; percent: number; unrecorded: number; notTaken: number };
 
 /** What the medication card says. Counts what was marked; never a judgement. */
 export function adherenceLine(row: MedicationAdherence | undefined): AdherenceLine {
@@ -24,5 +24,5 @@ export function adherenceLine(row: MedicationAdherence | undefined): AdherenceLi
   if (row.expected < MIN_EXPECTED_FOR_PERCENT || row.percent == null) {
     return { kind: 'early', taken: row.taken, expected: row.expected };
   }
-  return { kind: 'counts', taken: row.taken, expected: row.expected, percent: row.percent, unrecorded: row.unrecorded };
+  return { kind: 'counts', taken: row.taken, expected: row.expected, percent: row.percent, unrecorded: row.unrecorded, notTaken: (row.missed || 0) + (row.skipped || 0) };
 }
