@@ -112,7 +112,10 @@ export function prepareForReview(raw: ParsedMedication[], prefer: DrugSource = '
     let name = readName;
     let brand = (m.brand || '').trim();
     if (ingredient) {
-      name = match && match.kind === 'generic' ? match.name : ingredient.charAt(0).toUpperCase() + ingredient.slice(1);
+      // Keep the salt when the label prints one ("Metoprolol succinate" and "tartrate" are different products).
+      name = match && match.kind === 'generic' && fold(match.name) === fold(ingredient)
+        ? match.name
+        : ingredient.charAt(0).toUpperCase() + ingredient.slice(1);
       // "Losartán" read off a box whose ingredient is "Losartán potásico" is the generic name, not a brand.
       const isGeneric = (label: string) =>
         fold(label) === fold(ingredient)
@@ -194,4 +197,13 @@ export async function saveApproved(
   const chosen = selectedForSave(meds, selected);
   for (const m of chosen) await opts.create(toMedicationInput(m));
   return chosen.length;
+}
+
+/** Notice in the app's language (the server's text is Spanish-only). */
+export function scanNotice(
+  res: { ai_available: boolean; medications: unknown[] },
+  t: (key: string) => string,
+): string {
+  if (!res.ai_available) return t('scan.unavailable');
+  return res.medications.length > 0 ? t('scan.readWarning') : t('scan.noMeds');
 }

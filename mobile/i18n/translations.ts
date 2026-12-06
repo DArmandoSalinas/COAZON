@@ -594,6 +594,7 @@ export const es = {
     presentationPlaceholder: 'Ej. caja con 30 tabletas',
     doseHowMuch: 'Cuánto tomar',
     scheduleMissing: 'La caja no dice a qué hora tomarlo. Escribe el horario que te indicó tu médico.',
+    readWarning: 'Revisa y confirma cada medicamento antes de guardar. La lectura automática puede tener errores.',
   },
   drugdb: {
     brandOf: 'Marca · {ingredient}',
@@ -1333,6 +1334,7 @@ export const en: typeof es = {
     presentationPlaceholder: 'e.g. box of 30 tablets',
     doseHowMuch: 'How much to take',
     scheduleMissing: 'The box does not say when to take it. Enter the schedule your doctor gave you.',
+    readWarning: 'Review and confirm each medication before saving. Automatic reading can make mistakes.',
   },
   drugdb: {
     brandOf: 'Brand · {ingredient}',

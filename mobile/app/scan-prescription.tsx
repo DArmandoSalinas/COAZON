@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Screen } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { createMedication, getConsents, parsePrescription, postConsent, type CourseType, type MedForm, type ParsedMedication, type ScheduleType } from '@/services/api';
-import { prepareForReview, saveApproved, type ReviewMed } from '@/services/scanReview';
+import { prepareForReview, saveApproved, scanNotice, type ReviewMed } from '@/services/scanReview';
 import { shouldGatePrescriptionScan } from '@/services/consentFlow';
 import { syncMedicationReminders } from '@/services/notifications';
 import { getMedications } from '@/services/api';
@@ -47,7 +47,7 @@ export default function ScanPrescription() {
         { compress: 0.6, format: ImageManipulator.SaveFormat.JPEG, base64: true },
       );
       const res = await parsePrescription(manipulated.base64 || '');
-      setNotice(res.notice);
+      setNotice(scanNotice(res, t));
       if (!res.ai_available) {
         setMeds([]);
         setPhase('review');

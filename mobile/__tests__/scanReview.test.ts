@@ -1,6 +1,7 @@
 import type { ParsedMedication } from '../services/api';
 import {
   doseWithStrength,
+  scanNotice,
   wordToTime,
   NotApprovedError,
   normalizeParsedMed,
@@ -21,7 +22,7 @@ describe('extraction parsing', () => {
       name: 'Cozaar', active_ingredient: 'losartán potásico', strength: '50 mg',
       presentation: 'Caja con 30 tabletas', quantity: 30, source_kind: 'package',
     })]);
-    expect(m.name).toBe('Losartán');
+    expect(m.name).toBe('Losartán potásico');
     expect(m.brand).toBe('Cozaar');
     expect(m.strength).toBe('50 mg');
     expect(m.match?.source).toBe('mx');
@@ -147,7 +148,7 @@ describe('generic name on a box is not a brand (live gpt-4o-mini, caja-es)', () 
     const [m] = prepareForReview([
       { name: 'Losartán', brand: '', dose: '1 tableta', form: 'tablet', schedule_type: 'daily', times: [], course_type: 'continuous', notes: '', quantity: 30, active_ingredient: 'Losartán potásico', strength: '50 mg', presentation: 'Caja con 30 tabletas', source_kind: 'package' } as any,
     ]);
-    expect(m.name).toBe('Losartán');
+    expect(m.name).toBe('Losartán potásico');
     expect(m.brand).toBe('');
     expect(m.scheduleMissing).toBe(true);
   });
@@ -156,7 +157,7 @@ describe('generic name on a box is not a brand (live gpt-4o-mini, caja-es)', () 
       { name: 'Cozaar', brand: '', dose: '1 tableta', form: 'tablet', schedule_type: 'daily', times: [], course_type: 'continuous', notes: '', active_ingredient: 'Losartán potásico', strength: '50 mg', presentation: '', source_kind: 'package' } as any,
     ]);
     expect(m.brand).toBe('Cozaar');
-    expect(m.name).toBe('Losartán');
+    expect(m.name).toBe('Losartán potásico');
   });
 });
 
@@ -165,4 +166,20 @@ it('clears a brand the model filled with the generic name', () => {
     { name: 'Losartán', brand: 'Losartán', dose: '1 tableta', form: 'tablet', schedule_type: 'daily', times: [], course_type: 'continuous', notes: '', active_ingredient: 'Losartán potásico', strength: '50 mg', presentation: '', source_kind: 'package' } as any,
   ]);
   expect(m.brand).toBe('');
+});
+
+describe('found on the English sample (live gpt-4o-mini)', () => {
+  it('keeps the salt so succinate and tartrate are not merged', () => {
+    const [m] = prepareForReview([
+      { name: 'Metoprolol', brand: '', dose: '1 tablet', form: 'tablet', schedule_type: 'daily', times: ['08:00'], course_type: 'continuous', notes: '', active_ingredient: 'Metoprolol succinate', strength: '25 mg', presentation: '', source_kind: 'prescription' } as any,
+    ], 'us');
+    expect(m.name).toBe('Metoprolol succinate');
+    expect(m.brand).toBe('');
+  });
+  it('shows the review notice in the app language, not the server text', () => {
+    const t = (k: string) => k;
+    expect(scanNotice({ ai_available: true, medications: [{}] }, t)).toBe('scan.readWarning');
+    expect(scanNotice({ ai_available: true, medications: [] }, t)).toBe('scan.noMeds');
+    expect(scanNotice({ ai_available: false, medications: [] }, t)).toBe('scan.unavailable');
+  });
 });
