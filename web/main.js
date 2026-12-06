@@ -10,6 +10,13 @@
     try { return localStorage.getItem(KEY); } catch (e) { return null; }
   }
 
+  // Language links carry ?lang= so they never hit a stale cached redirect. Keep the choice, tidy the address bar.
+  var m = /[?&]lang=(es|en)(?:&|$)/.exec(location.search);
+  if (m) {
+    save(m[1]);
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* ignore */ }
+  }
+
   // Remember an explicit language choice.
   document.querySelectorAll('a[data-lang]').forEach(function (a) {
     a.addEventListener('click', function () { save(a.getAttribute('data-lang')); });

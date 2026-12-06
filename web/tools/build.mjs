@@ -17,6 +17,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
 const LANGS = ['es', 'en'];
 const PATHS = { es: '/', en: '/en/' };
+// In-page links use URLs that never had a redirect, so a browser that cached an old
+// permanent redirect for / or /en/ still lands on the right page. Canonical and hreflang keep PATHS.
+const SWITCH = { es: '/?lang=es', en: '/en/?lang=en' };
 const LIVE = typeof APP_STORE_ID === 'string' && /^\d{6,}$/.test(APP_STORE_ID);
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -127,7 +130,7 @@ ${noindex ? '' : `  <script type="application/ld+json">${jsonLd(lang, t)}</scrip
 }
 
 function brand(lang) {
-  return `<a class="brand" href="${PATHS[lang]}" aria-label="COAZON">
+  return `<a class="brand" href="${SWITCH[lang]}" aria-label="COAZON">
       <svg class="mark" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true" focusable="false"><path fill="#771617" d="${HEART}" /></svg>
       <span class="wordmark">COAZON</span>
     </a>`;
@@ -135,7 +138,7 @@ function brand(lang) {
 
 function langSwitch(lang, t) {
   return `<nav class="lang" aria-label="${esc(t.langLabel)}">
-        ${LANGS.map((l) => `<a class="lang-btn" href="${PATHS[l]}" hreflang="${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="page"' : ''}>${l.toUpperCase()}</a>`).join('\n        ')}
+        ${LANGS.map((l) => `<a class="lang-btn" href="${SWITCH[l]}" hreflang="${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="page"' : ''}>${l.toUpperCase()}</a>`).join('\n        ')}
       </nav>`;
 }
 
@@ -296,7 +299,7 @@ function page(lang) {
 
   const suggest = `<div class="suggest" id="lang-suggest" data-for="${other}" hidden>
     <p lang="${other}">${esc(COPY[other].langSuggest)}</p>
-    <a class="pill pill--dark" href="${PATHS[other]}" hreflang="${other}" lang="${other}" data-lang="${other}">${esc(COPY[other].langSuggestCta)}</a>
+    <a class="pill pill--dark" href="${SWITCH[other]}" hreflang="${other}" lang="${other}" data-lang="${other}">${esc(COPY[other].langSuggestCta)}</a>
     <button type="button" class="round round--sm" data-dismiss aria-label="${esc(COPY[other].langSuggestClose)}"><span aria-hidden="true">×</span></button>
   </div>`;
 
@@ -332,7 +335,7 @@ function notFound() {
     <h1>${esc(es.nfTitle)}</h1>
     <p>${esc(es.nfBody)}</p>
     <p class="nf-en" lang="en"><strong>${esc(en.nfTitle)}.</strong> ${esc(en.nfBody)}</p>
-    <p class="nf-links"><a class="pill pill--dark" href="/">${esc(es.nfHome)}</a> <a class="pill" href="/en/" lang="en" hreflang="en">${esc(en.nfHome)}</a></p>
+    <p class="nf-links"><a class="pill pill--dark" href="${SWITCH.es}">${esc(es.nfHome)}</a> <a class="pill" href="${SWITCH.en}" lang="en" hreflang="en">${esc(en.nfHome)}</a></p>
   </main>
 </body>
 </html>
