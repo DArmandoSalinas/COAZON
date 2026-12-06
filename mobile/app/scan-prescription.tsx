@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -232,7 +232,7 @@ export default function ScanPrescription() {
                             {m.match.strengths.slice(0, 6).map((st) => (
                               <Pressable
                                 key={st}
-                                onPress={() => { tapLight(); updateMed(i, 'strength', st); }}
+                                onPress={() => { tapLight(); Keyboard.dismiss(); updateMed(i, 'strength', st); }}
                                 style={[styles.chip, m.strength === st && styles.chipOn]}
                                 accessibilityRole="button"
                                 accessibilityLabel={`${t('scan.strength')} ${st}`}

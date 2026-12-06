@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLang } from '@/i18n';
 import { searchDrugs, type DrugSuggestion } from '@/services/drugSearch';
@@ -91,7 +91,7 @@ export function StrengthChips({ strengths, value, onPick }: { strengths: string[
           return (
             <Pressable
               key={s}
-              onPress={() => { tapLight(); onPick(s); }}
+              onPress={() => { tapLight(); Keyboard.dismiss(); onPick(s); }}
               style={[styles.chip, on && styles.chipOn]}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
