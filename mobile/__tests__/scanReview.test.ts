@@ -1,6 +1,7 @@
 import type { ParsedMedication } from '../services/api';
 import {
   doseWithStrength,
+  wordToTime,
   NotApprovedError,
   normalizeParsedMed,
   prepareForReview,
@@ -120,5 +121,23 @@ describe('what the live model returned on the sample photos (5 Dec 2026)', () =>
     expect(m.course_type).toBe('continuous');
     expect(m.scheduleMissing).toBe(true);
     expect(toMedicationInput(m).dose).toBe('1 tableta de 50 mg');
+  });
+});
+
+describe('times returned as words (live gpt-4o-mini, receta-es)', () => {
+  it('maps meal words to clock times and keeps the schedule', () => {
+    const [m] = prepareForReview([
+      { name: 'Metformina', brand: '', dose: '1 tableta', form: 'tablet', schedule_type: 'fixed_times', times: ['desayuno', 'cena'], course_type: 'continuous', notes: '', active_ingredient: 'Metformina', strength: '850 mg', presentation: '', source_kind: 'prescription' } as any,
+    ]);
+    expect(m.times).toEqual(['08:00', '20:00']);
+    expect(m.scheduleMissing).toBe(false);
+  });
+  it('converts 12-hour text and drops what it cannot read', () => {
+    expect(wordToTime('8 pm')).toBe('20:00');
+    expect(wordToTime('7:30 a.m.')).toBe('07:30');
+    expect(wordToTime('12 am')).toBe('00:00');
+    expect(wordToTime('al acostarse')).toBe('21:00');
+    expect(wordToTime('cuando duela')).toBeNull();
+    expect(wordToTime('25:00')).toBeNull();
   });
 });

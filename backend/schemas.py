@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal, Optional
 
@@ -619,6 +621,36 @@ ReportSummary.model_rebuild()
 
 # --- AI (bounded; never diagnostic) -----------------------------------------
 
+_MEAL_WORDS: tuple[tuple[str, str], ...] = (
+    (r"desayuno|breakfast", "08:00"),
+    (r"comida|almuerzo|lunch", "14:00"),
+    (r"cena|dinner|supper", "20:00"),
+    (r"acostarse|dormir|bedtime|noche|night", "21:00"),
+    (r"ma[nñ]ana|morning|ayunas", "08:00"),
+    (r"tarde|afternoon|evening", "18:00"),
+)
+
+
+def _word_to_time(raw: str) -> Optional[str]:
+    """Vision output sometimes uses words ("desayuno") or 12-hour text for times; keep only HH:MM."""
+    t = raw.strip().lower()
+    m = re.match(r"^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?$", t)
+    if m and (m.group(2) or m.group(3)):
+        h, mm = int(m.group(1)), int(m.group(2) or 0)
+        ap = (m.group(3) or "").replace(".", "")
+        if ap == "pm" and h < 12:
+            h += 12
+        if ap == "am" and h == 12:
+            h = 0
+        if h > 23 or mm > 59:
+            return None
+        return f"{h:02d}:{mm:02d}"
+    for pattern, value in _MEAL_WORDS:
+        if re.search(pattern, t):
+            return value
+    return None
+
+
 class ParsedMedication(BaseModel):
     name: str = ""
     brand: str = ""
@@ -652,6 +684,12 @@ class ParsedMedication(BaseModel):
                     data[key] = ""
             if not isinstance(data.get("times"), list):
                 data["times"] = []
+            out: list[str] = []
+            for t in data["times"]:
+                v = _word_to_time(str(t or ""))
+                if v and v not in out:
+                    out.append(v)
+            data["times"] = out
         return data
 
 

@@ -166,3 +166,12 @@ def test_blank_enum_fields_from_the_model_get_safe_defaults():
 
     m = ParsedMedication(**{"name": "Losartán", "schedule_type": "", "course_type": "", "form": None, "times": None, "brand": None})
     assert (m.schedule_type, m.course_type, m.form, m.times, m.brand) == ("daily", "continuous", "tablet", [], "")
+
+
+def test_parsed_medication_times_words_become_clock_times():
+    from schemas import ParsedMedication
+
+    m = ParsedMedication(name="Metformina", times=["desayuno", "cena", "08:00", "8 pm", "cuando duela"])
+    assert m.times == ["08:00", "20:00"]
+    m2 = ParsedMedication(name="X", times=["7:30 a.m.", "12 am", "25:00", "21:00"])
+    assert m2.times == ["07:30", "00:00", "21:00"]

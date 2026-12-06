@@ -16,6 +16,28 @@ export interface ReviewMed extends ParsedMedication {
 
 const HHMM = /^\d{1,2}:\d{2}$/;
 
+/** The model sometimes returns words ("desayuno", "noche") instead of HH:MM. */
+export function wordToTime(raw: string): string | null {
+  const t = raw.trim().toLowerCase();
+  const hm = t.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?$/);
+  if (hm && (hm[2] || hm[3])) {
+    let h = Number(hm[1]);
+    const mm = hm[2] ? Number(hm[2]) : 0;
+    const ap = hm[3]?.replace(/\./g, '');
+    if (ap === 'pm' && h < 12) h += 12;
+    if (ap === 'am' && h === 12) h = 0;
+    if (h > 23 || mm > 59) return null;
+    return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  }
+  if (/desayuno|breakfast/.test(t)) return '08:00';
+  if (/comida|almuerzo|lunch/.test(t)) return '14:00';
+  if (/cena|dinner|supper/.test(t)) return '20:00';
+  if (/acostarse|dormir|bedtime|noche|night/.test(t)) return '21:00';
+  if (/ma[nñ]ana|morning|ayunas/.test(t)) return '08:00';
+  if (/tarde|afternoon|evening/.test(t)) return '18:00';
+  return null;
+}
+
 /**
  * Post-OCR cleanup: AI often puts "1/4" / "por la noche" only in notes and
  * leaves dose as the tablet strength ("3 mg") with time 00:00. Promote the
@@ -27,7 +49,10 @@ export function normalizeParsedMed(m: ParsedMedication): ParsedMedication {
   const notesLower = notes.toLowerCase();
   let nextDose = dose;
   let nextNotes = notes;
-  let nextTimes = Array.isArray(m.times) ? [...m.times] : [];
+  let nextTimes = (Array.isArray(m.times) ? m.times : [])
+    .map((t) => wordToTime(String(t ?? '')))
+    .filter((t): t is string => !!t);
+  nextTimes = nextTimes.filter((t, i) => nextTimes.indexOf(t) === i);
 
   const fraction =
     notes.match(/\b(\d+\s*\/\s*\d+)\b/)?.[1]?.replace(/\s+/g, '')
@@ -72,7 +97,7 @@ export function normalizeParsedMed(m: ParsedMedication): ParsedMedication {
 /** Cards shown after extraction. Builds on normalizeParsedMed; changes nothing on the server. */
 export function prepareForReview(raw: ParsedMedication[], prefer: DrugSource = 'mx'): ReviewMed[] {
   return raw.map((r) => {
-    const hadTimes = Array.isArray(r.times) && r.times.some((t) => HHMM.test(t) && t !== '00:00');
+    const hadTimes = Array.isArray(r.times) && r.times.some((t) => { const v = wordToTime(String(t ?? '')); return !!v && v !== '00:00'; });
     const m = normalizeParsedMed({
       ...r,
       active_ingredient: (r.active_ingredient || '').trim(),
