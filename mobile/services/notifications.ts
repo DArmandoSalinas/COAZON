@@ -357,8 +357,12 @@ export async function refreshReminderWindow(meds?: ReminderMed[], t?: Translator
     );
     const measurePlans = planMeasurementReminders(measurePrefs, translator, now);
 
+    // Development builds only: fire the running-low reminder N seconds from now
+    // so the real notification path can be checked without waiting for 10:00.
+    const qaRefillSec = __DEV__ ? Number(process.env.EXPO_PUBLIC_QA_REFILL_IN_SEC || 0) : 0;
     const refill = planRefillReminders(_lastMeds, await readRefillLog(), {
       now,
+      atMs: qaRefillSec > 0 ? now.getTime() + qaRefillSec * 1000 : undefined,
       title: translator ? translator('notif.refillTitle') : 'Quedan pocas dosis',
       bodyFor: (med, left) => {
         if (hideNames) return translator ? translator('notif.refillBodyPrivate') : 'Uno de tus medicamentos está por terminarse, según tus registros.';

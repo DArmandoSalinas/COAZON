@@ -64,6 +64,13 @@ export function buildHtml(
   const medsHtml = d.medications.map((m) =>
     `<li><strong>${esc(m.name)}</strong> — ${esc([m.dose, m.schedule].filter(Boolean).join(' · '))}</li>`
   ).join('');
+  // 1.1: per-medication counts and notes around doses (absent on older servers).
+  const perMedHtml = (d.medication_adherence ?? []).filter((r) => r.expected > 0).map((r) =>
+    `<tr><td>${esc(r.name)}</td><td>${r.taken}/${r.expected}</td><td>${r.percent ?? '—'}${r.percent != null ? '%' : ''}</td><td>${r.missed}</td><td>${r.skipped}</td><td>${r.unrecorded}</td></tr>`
+  ).join('');
+  const notesHtml = (d.dose_notes ?? []).map((n) =>
+    `<tr><td>${formatDateTime(n.noted_at, appLang(lang))}</td><td>${esc(n.medication)}</td><td>${esc([...n.tags.map((tag) => t(`doseNote.tag_${tag}`)), n.note].filter(Boolean).join(', '))}</td></tr>`
+  ).join('');
   const statusEs: Record<string, string> = { requested: 'solicitado', scheduled: 'agendado', done: 'realizado' };
   const studiesHtml = d.studies.map((s) => `<li>${esc(s.name)} — ${esc(es ? (statusEs[s.status] ?? s.status) : s.status)}</li>`).join('');
   const apptsHtml = (d.appointments ?? []).map((a) =>
@@ -132,6 +139,8 @@ export function buildHtml(
     ${weightHtml ? rows(t('report.weightSection'), weightHtml) : ''}
     ${diaryHtml ? rows(es ? 'Diario de presión' : 'Blood pressure diary', `<table><tr><th>${es ? 'Fecha' : 'Date'}</th><th>${es ? 'Momento' : 'When'}</th><th>SYS/DIA</th><th>${es ? 'Pulso' : 'Pulse'}</th></tr>${diaryHtml}</table>`) : ''}
     ${d.medications.length ? rows(es ? 'Medicamentos' : 'Medications', `<ul>${medsHtml}</ul>`) : ''}
+    ${perMedHtml ? rows(t('adherence.reportTitle'), `<table><tr><th>${es ? 'Medicamento' : 'Medication'}</th><th>${es ? 'Marcadas como tomadas' : 'Marked taken'}</th><th>%</th><th>${es ? 'No tomadas' : 'Missed'}</th><th>${es ? 'Omitidas' : 'Skipped'}</th><th>${es ? 'Sin registrar' : 'Not logged'}</th></tr>${perMedHtml}</table><p class="muted">${esc(t('adherence.reportNote'))}</p>`) : ''}
+    ${notesHtml ? rows(t('doseNote.reportTitle'), `<table><tr><th>${es ? 'Fecha' : 'Date'}</th><th>${es ? 'Medicamento' : 'Medication'}</th><th>${es ? 'Lo que anotó' : 'What they noted'}</th></tr>${notesHtml}</table><p class="muted">${esc(t('doseNote.reportNote'))}</p>`) : ''}
     ${d.studies.length ? rows(es ? 'Estudios' : 'Studies', `<ul>${studiesHtml}</ul>`) : ''}
     ${apptsHtml ? rows(es ? 'Próximas citas' : 'Upcoming appointments', `<ul>${apptsHtml}</ul>`) : ''}
     <div class="disclaimer">${esc(d.disclaimer)}</div>

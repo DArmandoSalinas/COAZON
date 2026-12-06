@@ -4,7 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, LoadErrorBanner, Pill, Screen } from '@/components/ui';
 import { useLang } from '@/i18n';
-import { apiPaths, getMedications, readCachedGet, type Medication } from '@/services/api';
+import { apiPaths, getMedicationAdherence, getMedications, readCachedGet, type Medication, type MedicationAdherence } from '@/services/api';
+import { adherenceLine } from '@/services/doseNotes';
 import { localISODate } from '@/services/dates';
 import { formatISODay } from '@/services/datetime';
 import { treatmentStatus } from '@/services/schedule';
@@ -37,6 +38,25 @@ function upcomingDoseChange(med: Medication): { date: string; dose: string } | n
   return future[0] ? { date: future[0].effective_date, dose: future[0].new_dose } : null;
 }
 
+function AdherenceRow({ row, t }: { row: MedicationAdherence | undefined; t: (k: string, v?: Record<string, string | number>) => string }) {
+  const line = adherenceLine(row);
+  if (line.kind === 'none') return null;
+  if (line.kind === 'early') {
+    return <Text style={styles.adh}>{t('adherence.early', { taken: line.taken, expected: line.expected })}</Text>;
+  }
+  return (
+    <View style={styles.adhWrap} accessible accessibilityLabel={t('adherence.a11y', { taken: line.taken, expected: line.expected, percent: line.percent })}>
+      <Text style={styles.adh}>
+        {t('adherence.counts', { taken: line.taken, expected: line.expected, percent: line.percent })}
+      </Text>
+      <View style={styles.adhBar}>
+        <View style={[styles.adhFill, { width: `${Math.max(2, Math.min(100, line.percent))}%` }]} />
+      </View>
+      {line.unrecorded > 0 ? <Text style={styles.adhSub}>{t('adherence.unrecorded', { n: line.unrecorded })}</Text> : null}
+    </View>
+  );
+}
+
 export default function Medications() {
   const { t, lang } = useLang();
   const router = useRouter();
@@ -46,8 +66,13 @@ export default function Medications() {
   const [loadError, setLoadError] = useState(false);
 
   const networkLanded = useRef(false);
+  const [adherence, setAdherence] = useState<Record<number, MedicationAdherence>>({});
 
   const load = useCallback(() => {
+    // Older servers do not have this endpoint: the cards simply show no line.
+    getMedicationAdherence(30)
+      .then((rows) => setAdherence(Object.fromEntries(rows.map((r) => [r.medication_id, r]))))
+      .catch(() => {});
     getMedications(true)
       .then((m) => { networkLanded.current = true; setMeds(m); setLoadError(false); })
       .catch(() => setLoadError(true))
@@ -92,6 +117,7 @@ export default function Medications() {
             <Text style={styles.medName}>{med.name}{med.dose ? ` · ${med.dose}` : ''}</Text>
             <Text style={styles.medSchedule}>{scheduleSummary(med, t)}</Text>
             {med.notes ? <Text style={styles.medNotes} numberOfLines={2}>{med.notes}</Text> : null}
+            {!med.archived ? <AdherenceRow row={adherence[med.id]} t={t} /> : null}
             {change ? (
               <Text style={styles.medChange}>
                 {t('medForm.upcomingDoseChange', { dose: change.dose, date: formatISODay(change.date, lang) })}
@@ -155,6 +181,11 @@ export default function Medications() {
 }
 
 const styles = StyleSheet.create({
+  adhWrap: { marginTop: 6, gap: 4 },
+  adh: { ...Typography.footnote, color: Colors.textSecondary, marginTop: 4 },
+  adhSub: { ...Typography.caption, color: Colors.textTertiary },
+  adhBar: { height: 6, borderRadius: 3, backgroundColor: Colors.surfaceSunken, overflow: 'hidden' },
+  adhFill: { height: 6, borderRadius: 3, backgroundColor: Colors.primary },
   actions: { gap: Spacing.md },
   list: { marginTop: Spacing.lg, gap: Spacing.md },
   pressed: { opacity: 0.9 },

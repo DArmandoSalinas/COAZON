@@ -6,7 +6,8 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Screen } from '@/components/ui';
 import { useLang } from '@/i18n';
-import { createMedication, getConsents, parsePrescription, postConsent, type CourseType, type MedForm, type MedicationInput, type ParsedMedication, type ScheduleType } from '@/services/api';
+import { createMedication, getConsents, parsePrescription, postConsent, type CourseType, type MedForm, type ParsedMedication, type ScheduleType } from '@/services/api';
+import { prepareForReview, saveApproved, type ReviewMed } from '@/services/scanReview';
 import { shouldGatePrescriptionScan } from '@/services/consentFlow';
 import { syncMedicationReminders } from '@/services/notifications';
 import { getMedications } from '@/services/api';
@@ -22,67 +23,15 @@ function parseTimesInput(raw: string): string[] {
     .filter((t) => /^\d{1,2}:\d{2}$/.test(t));
 }
 
-/**
- * Post-OCR cleanup: AI often puts "1/4" / "por la noche" only in notes and
- * leaves dose as the tablet strength ("3 mg") with time 00:00. Promote the
- * take-amount into dose and map night language to a sensible clock time.
- */
-function normalizeParsedMed(m: ParsedMedication): ParsedMedication {
-  const notes = (m.notes || '').trim();
-  const dose = (m.dose || '').trim();
-  const notesLower = notes.toLowerCase();
-  let nextDose = dose;
-  let nextNotes = notes;
-  let nextTimes = Array.isArray(m.times) ? [...m.times] : [];
-
-  const fraction =
-    notes.match(/\b(\d+\s*\/\s*\d+)\b/)?.[1]?.replace(/\s+/g, '')
-    || notes.match(/\b(media|½)\b/i)?.[1];
-
-  const hasFractionInDose = /\d+\s*\/\s*\d+|media|½/i.test(dose);
-  if (fraction && !hasFractionInDose) {
-    const strength = dose || '';
-    nextDose = strength
-      ? `${fraction} tableta (${strength})`
-      : `${fraction} tableta`;
-    // Drop the redundant "tomar 1/4…" phrase from notes if we promoted it.
-    nextNotes = notes
-      .replace(/\btomar\s+\d+\s*\/\s*\d+(\s*(de\s+)?tableta)?/gi, '')
-      .replace(/\s{2,}/g, ' ')
-      .replace(/^[\s·,.-]+|[\s·,.-]+$/g, '')
-      .trim();
-  }
-
-  const looksMidnight = nextTimes.length === 0 || nextTimes.every((t) => t === '00:00' || t === '0:00');
-  if (looksMidnight) {
-    if (/noche|acostarse|antes de dormir|bedtime|night/i.test(notesLower) || /noche|night/i.test(dose.toLowerCase())) {
-      nextTimes = ['21:00'];
-    } else if (/mañana|morning|ayunas/i.test(notesLower)) {
-      nextTimes = ['08:00'];
-    } else if (/tarde|afternoon|evening/i.test(notesLower)) {
-      nextTimes = ['18:00'];
-    } else if (nextTimes.length === 0) {
-      nextTimes = ['08:00'];
-    }
-  }
-
-  return {
-    ...m,
-    dose: nextDose,
-    notes: nextNotes,
-    times: nextTimes,
-  };
-}
-
 export default function ScanPrescription() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>('pick');
-  const [meds, setMeds] = useState<ParsedMedication[]>([]);
+  const [meds, setMeds] = useState<ReviewMed[]>([]);
   const [selected, setSelected] = useState<Record<number, boolean>>({});
   const [notice, setNotice] = useState('');
 
-  const updateMed = <K extends keyof ParsedMedication>(index: number, key: K, value: ParsedMedication[K]) => {
+  const updateMed = <K extends keyof ReviewMed>(index: number, key: K, value: ReviewMed[K]) => {
     setMeds((prev) => prev.map((m, i) => (i === index ? { ...m, [key]: value } : m)));
   };
 
@@ -104,7 +53,7 @@ export default function ScanPrescription() {
         setPhase('review');
         return;
       }
-      setMeds(res.medications.map(normalizeParsedMed));
+      setMeds(prepareForReview(res.medications, lang === 'en' ? 'us' : 'mx'));
       setSelected(Object.fromEntries(res.medications.map((_, i) => [i, true])));
       setPhase('review');
     } catch {
@@ -162,41 +111,11 @@ export default function ScanPrescription() {
     });
   };
 
-  const toParsedInput = (m: ParsedMedication): MedicationInput => {
-    // Normalize incomplete AI-parsed schedules so they pass server validation:
-    // an "every X hours" schedule needs an interval, weekly needs a weekday,
-    // fixed times need at least one time. Otherwise fall back to once-daily.
-    let scheduleType = m.schedule_type || 'daily';
-    const times = Array.isArray(m.times) ? m.times.filter((x) => /^\d{1,2}:\d{2}$/.test(x)) : [];
-    if (scheduleType === 'every_x_hours' && !m.interval_hours) scheduleType = 'daily';
-    if (scheduleType === 'fixed_times' && times.length === 0) scheduleType = 'daily';
-
-    return {
-      name: m.name.trim(),
-      brand: (m.brand || '').trim(),
-      form: m.form || 'tablet',
-      dose: (m.dose || '').trim(),
-      notes: (m.notes || '').trim(),
-      schedule_type: scheduleType,
-      times,
-      interval_hours: scheduleType === 'every_x_hours' ? m.interval_hours : null,
-      weekday: scheduleType === 'weekly' ? (m.weekday ?? 0) : null,
-      course_type: m.course_type || 'continuous',
-      start_date: null,
-      end_date: null,
-      quantity: m.quantity ?? null,
-      refill_threshold: null,
-      is_injection: !!m.is_injection || m.form === 'injection',
-    };
-  };
-
   const confirm = async () => {
     setPhase('saving');
     try {
-      const chosen = meds.filter((_, i) => selected[i] && meds[i].name.trim());
-      for (const m of chosen) {
-        await createMedication(toParsedInput(m));
-      }
+      // The confirm button is the only caller: approval is explicit.
+      await saveApproved(meds, selected, { approved: true, create: createMedication });
       const all = await getMedications();
       await syncMedicationReminders(all, t);
       notifySuccess();
@@ -235,12 +154,14 @@ export default function ScanPrescription() {
           {meds.length === 0 ? (
             <>
               <Card><EmptyState icon="document-outline" message={t('scan.noMeds')} /></Card>
+              <Button label={t('scan.manualEntry')} icon="create-outline" onPress={() => router.replace('/medication-form')} style={styles.btn} />
               <Button label={t('scan.pickImage')} icon="image-outline" variant="secondary" onPress={() => setPhase('pick')} style={styles.btn} />
             </>
           ) : (
             <>
               <Text style={styles.reviewTitle}>{t('scan.reviewTitle')}</Text>
               <Text style={styles.reviewNote}>{t('scan.reviewNote')}</Text>
+              <Text style={styles.photoNote}>{t('scan.photoNotKept')}</Text>
               <View style={styles.list}>
                 {meds.map((m, i) => {
                   const on = !!selected[i];
@@ -275,7 +196,68 @@ export default function ScanPrescription() {
                         />
                       </Field>
 
-                      <Field label={t('medForm.dose')}>
+                      {m.match ? (
+                        <View style={styles.matchRow}>
+                          <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
+                          <Text style={styles.matchText}>
+                            {t(m.match.source === 'mx' ? 'scan.matchMx' : 'scan.matchUs', { name: m.match.name })}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      <Field label={t('scan.activeIngredient')}>
+                        <TextInput
+                          style={styles.input}
+                          value={m.active_ingredient || ''}
+                          accessibilityLabel={t('scan.activeIngredient')}
+                          onChangeText={(v) => updateMed(i, 'active_ingredient', v)}
+                          placeholder={t('scan.activeIngredientPlaceholder')}
+                          placeholderTextColor={Colors.textTertiary}
+                          editable={phase === 'review'}
+                        />
+                      </Field>
+
+                      <Field label={t('scan.strength')}>
+                        <TextInput
+                          style={styles.input}
+                          value={m.strength || ''}
+                          accessibilityLabel={t('scan.strength')}
+                          onChangeText={(v) => updateMed(i, 'strength', v)}
+                          placeholder="50 mg"
+                          placeholderTextColor={Colors.textTertiary}
+                          editable={phase === 'review'}
+                        />
+                        {m.match && m.match.strengths.length > 0 ? (
+                          <View style={styles.chips}>
+                            {m.match.strengths.slice(0, 6).map((st) => (
+                              <Pressable
+                                key={st}
+                                onPress={() => { tapLight(); updateMed(i, 'strength', st); }}
+                                style={[styles.chip, m.strength === st && styles.chipOn]}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${t('scan.strength')} ${st}`}
+                                disabled={phase !== 'review'}
+                              >
+                                <Text style={[styles.chipText, m.strength === st && styles.chipTextOn]}>{st}</Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                        ) : null}
+                      </Field>
+
+                      <Field label={t('scan.presentation')}>
+                        <TextInput
+                          style={styles.input}
+                          value={m.presentation || ''}
+                          accessibilityLabel={t('scan.presentation')}
+                          onChangeText={(v) => updateMed(i, 'presentation', v)}
+                          placeholder={t('scan.presentationPlaceholder')}
+                          placeholderTextColor={Colors.textTertiary}
+                          editable={phase === 'review'}
+                        />
+                      </Field>
+
+                      <Field label={t('scan.doseHowMuch')}>
                         <TextInput
                           style={[styles.input, styles.doseInput]}
                           value={m.dose}
@@ -299,6 +281,9 @@ export default function ScanPrescription() {
                         />
                       </Field>
 
+                      {m.scheduleMissing ? (
+                        <Text style={styles.missing}>{t('scan.scheduleMissing')}</Text>
+                      ) : null}
                       <Field label={t('scan.timesHint')}>
                         <TextInput
                           style={styles.input}
@@ -505,7 +490,16 @@ const styles = StyleSheet.create({
   noticeCard: { backgroundColor: Colors.warningSoft, marginBottom: Spacing.md },
   notice: { ...Typography.footnote, color: Colors.text },
   reviewTitle: { ...Typography.title3, marginBottom: Spacing.xs },
-  reviewNote: { ...Typography.footnote, marginBottom: Spacing.md },
+  reviewNote: { ...Typography.footnote, marginBottom: Spacing.xs },
+  photoNote: { ...Typography.caption, color: Colors.textTertiary, marginBottom: Spacing.md },
+  matchRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  matchText: { ...Typography.caption, color: Colors.textSecondary, flex: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: Radius.full, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
+  chipOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  chipText: { ...Typography.footnote, color: Colors.text },
+  chipTextOn: { color: Colors.textOnPrimary, fontWeight: '700' },
+  missing: { ...Typography.footnote, color: Colors.text, fontWeight: '600', backgroundColor: Colors.warningSoft, borderRadius: Radius.md, padding: Spacing.sm },
   list: { gap: Spacing.md },
   medCard: { gap: Spacing.sm },
   medCardOff: { opacity: 0.55 },

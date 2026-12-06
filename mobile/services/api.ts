@@ -626,6 +626,52 @@ export async function addDoseChange(medId: number, input: {
   return request<DoseChange>('POST', `/medications/${medId}/dose-changes`, input);
 }
 
+// --- 1.1 tracking: notes around a dose, per-medication counts ---------------
+export const DOSE_NOTE_TAGS = ['dizziness', 'nausea', 'headache', 'fatigue', 'cough', 'swelling', 'stomach', 'sleep', 'other'] as const;
+export type DoseNoteTag = (typeof DOSE_NOTE_TAGS)[number];
+
+export interface DoseNote {
+  id: number;
+  medication_id: number;
+  scheduled_for: string | null;
+  noted_at: string;
+  tags: DoseNoteTag[];
+  note: string;
+}
+
+export async function addDoseNote(input: {
+  medication_id: number;
+  scheduled_for?: string | null;
+  tags: DoseNoteTag[];
+  note?: string;
+}): Promise<DoseNote> {
+  return request<DoseNote>('POST', '/tracking/dose-notes', input);
+}
+
+export async function getDoseNotes(days = 90, medicationId?: number): Promise<DoseNote[]> {
+  const med = medicationId != null ? `&medication_id=${medicationId}` : '';
+  return request<DoseNote[]>('GET', `/tracking/dose-notes?days=${days}${med}`);
+}
+
+export async function deleteDoseNote(id: number): Promise<void> {
+  await request<void>('DELETE', `/tracking/dose-notes/${id}`);
+}
+
+export interface MedicationAdherence {
+  medication_id: number;
+  name: string;
+  expected: number;
+  taken: number;
+  missed: number;
+  skipped: number;
+  unrecorded: number;
+  percent: number | null;
+}
+
+export async function getMedicationAdherence(days = 30): Promise<MedicationAdherence[]> {
+  return request<MedicationAdherence[]>('GET', `/tracking/adherence?${reportClockQuery(days)}`);
+}
+
 // --- Metrics -----------------------------------------------------------------
 export interface MetricType {
   id: number;
@@ -823,6 +869,9 @@ export interface ReportSummary {
   glucose_by_context?: GlucoseContextSummary[];
   weight?: WeightSummary | null;
   tracked_metrics?: TrackedMetric[];
+  /** 1.1 additions; absent on older servers. */
+  medication_adherence?: MedicationAdherence[];
+  dose_notes?: { medication: string; noted_at: string; tags: string[]; note: string }[];
   disclaimer: string;
 }
 
@@ -879,6 +928,11 @@ export interface ParsedMedication {
   quantity: number | null;
   notes: string;
   is_injection: boolean;
+  /** 1.1: label fields split out by the server (absent on older servers). */
+  active_ingredient?: string;
+  strength?: string;
+  presentation?: string;
+  source_kind?: 'prescription' | 'package' | '';
 }
 
 export async function getAiStatus(): Promise<{ ai_available: boolean }> {

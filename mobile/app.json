@@ -2,7 +2,7 @@
   "expo": {
     "name": "COAZON",
     "slug": "coazon",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "coazon",
@@ -23,11 +23,11 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "COAZON uses the camera to photograph a prescription. You review every field before saving. / COAZON usa la cámara para fotografiar una receta. Tú revisas cada dato antes de guardarlo.",
+        "NSCameraUsageDescription": "COAZON uses the camera to photograph a prescription or a medicine box and read the text. You review every field before saving, and the photo is not kept. / COAZON usa la cámara para fotografiar una receta o la caja de un medicamento y leer el texto. Tú revisas cada dato antes de guardarlo, y la foto no se guarda.",
         "NSPhotoLibraryUsageDescription": "COAZON only receives the photo you choose, to import a prescription. It does not see the rest of your library. / COAZON solo recibe la foto que tú eliges para importar una receta. No ve el resto de tus fotos.",
         "NSUserNotificationsUsageDescription": "COAZON sends reminders for medication doses and blood-pressure readings. / COAZON envía recordatorios de tomas y mediciones de presión."
       },
-      "runtimeVersion": "1.0.0",
+      "runtimeVersion": "1.1.0",
       "privacyManifests": {
         "NSPrivacyTracking": false,
         "NSPrivacyTrackingDomains": [],
@@ -94,8 +94,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "COAZON only receives the photo you choose, to import a prescription. It does not see the rest of your library. / COAZON solo recibe la foto que tú eliges para importar una receta. No ve el resto de tus fotos.",
-          "cameraPermission": "COAZON uses the camera to photograph a prescription. You review every field before saving. / COAZON usa la cámara para fotografiar una receta. Tú revisas cada dato antes de guardarlo.",
+          "photosPermission": "COAZON only receives the photo you choose of a prescription or a box. It does not see the rest of your library. / COAZON solo recibe la foto que tú eliges de una receta o una caja. No ve el resto de tus fotos.",
+          "cameraPermission": "COAZON uses the camera to photograph a prescription or a medicine box and read the text. You review every field before saving, and the photo is not kept. / COAZON usa la cámara para fotografiar una receta o la caja de un medicamento y leer el texto. Tú revisas cada dato antes de guardarlo, y la foto no se guarda.",
           "microphonePermission": false
         }
       ],

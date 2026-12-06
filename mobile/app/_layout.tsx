@@ -233,6 +233,7 @@ function RootLayout() {
                 <Stack.Screen name="medication-form" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="metric-form" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="scan-prescription" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="dose-note" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="assistant" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
               </Stack>
             </ProfileProvider>

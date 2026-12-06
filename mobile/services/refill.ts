@@ -47,7 +47,7 @@ function nextRefillSlot(now: Date): number {
 export function planRefillReminders(
   meds: RefillMed[],
   log: RefillLog,
-  opts: { now: Date; title: string; bodyFor: (med: RefillMed, left: number) => string },
+  opts: { now: Date; title: string; bodyFor: (med: RefillMed, left: number) => string; atMs?: number },
 ): { plans: PlannedReminder[]; log: RefillLog } {
   const next: RefillLog = {};
   const plans: PlannedReminder[] = [];
@@ -61,7 +61,7 @@ export function planRefillReminders(
       next[key] = prev; // already delivered for this stock level
       continue;
     }
-    const at = sameStock ? prev.at : nextRefillSlot(opts.now);
+    const at = sameStock ? prev.at : (opts.atMs ?? nextRefillSlot(opts.now));
     next[key] = { q: med.quantity, at };
     plans.push({
       id: `${REFILL_PREFIX}-${med.id}`,

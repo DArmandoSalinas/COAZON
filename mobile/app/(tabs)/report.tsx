@@ -311,6 +311,39 @@ export default function Report() {
             </>
           ) : null}
 
+          {(data.medication_adherence ?? []).some((r) => r.expected > 0) ? (
+            <>
+              <SectionHeader title={t('adherence.reportTitle')} />
+              <Card style={styles.list}>
+                {(data.medication_adherence ?? []).filter((r) => r.expected > 0).map((r) => (
+                  <View key={r.medication_id} style={styles.medRow}>
+                    <Text style={styles.medName}>{r.name}</Text>
+                    <Text style={styles.medSub}>
+                      {t('adherence.reportRow', { taken: r.taken, expected: r.expected, percent: r.percent ?? 0, unrecorded: r.unrecorded })}
+                    </Text>
+                  </View>
+                ))}
+                <Text style={styles.medSub}>{t('adherence.reportNote')}</Text>
+              </Card>
+            </>
+          ) : null}
+
+          {(data.dose_notes ?? []).length > 0 ? (
+            <>
+              <SectionHeader title={t('doseNote.reportTitle')} />
+              <Card style={styles.list}>
+                {(data.dose_notes ?? []).slice(0, 12).map((n, i) => (
+                  <View key={i} style={styles.medRow}>
+                    <Text style={styles.medName}>{n.medication}</Text>
+                    <Text style={styles.medSub}>
+                      {formatDateTime(n.noted_at, lang)} · {[...n.tags.map((tag) => t(`doseNote.tag_${tag}`)), n.note].filter(Boolean).join(', ')}
+                    </Text>
+                  </View>
+                ))}
+              </Card>
+            </>
+          ) : null}
+
           {data.studies.length > 0 ? (
             <>
               <SectionHeader title={t('report.studiesSection')} />

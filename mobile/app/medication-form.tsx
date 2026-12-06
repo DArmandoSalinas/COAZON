@@ -1,11 +1,13 @@
 import { formatTimeInput, padTime } from '@/services/timeInput';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/ui';
 import { DateField } from '@/components/DateField';
+import { DrugNameField, StrengthChips } from '@/components/DrugNameField';
+import { applySuggestion, matchDrugName, type DrugSuggestion } from '@/services/drugSearch';
 import { useLang } from '@/i18n';
 import {
   ApiError,
@@ -13,6 +15,9 @@ import {
   archiveMedication,
   createMedication,
   deleteMedication,
+  deleteDoseNote,
+  getDoseNotes,
+  type DoseNote,
   getInjections,
   getMedications,
   logInjection,
@@ -75,6 +80,8 @@ export default function MedicationForm() {
   const [withFood, setWithFood] = useState(false);
   const [archived, setArchived] = useState(false);
 
+  const [picked, setPicked] = useState<DrugSuggestion | null>(null);
+  const [doseNotes, setDoseNotes] = useState<DoseNote[]>([]);
   const [doseChanges, setDoseChanges] = useState<DoseChange[]>([]);
   const [injections, setInjections] = useState<InjectionLog[]>([]);
   const [dcDose, setDcDose] = useState('');
@@ -93,6 +100,7 @@ export default function MedicationForm() {
         const med = meds.find((m) => m.id === editId);
         if (med) { hydrate(med); setDoseChanges(med.dose_changes || []); }
         setInjections(await getInjections(editId).catch(() => []));
+        setDoseNotes(await getDoseNotes(90, editId).catch(() => []));
         const pref = await getEndReminderPref(editId).catch(() => DEFAULT_END_REMINDER);
         setEndRemind(pref.remind);
         setEndLeadDays(pref.leadDays);
@@ -116,6 +124,30 @@ export default function MedicationForm() {
     const d = parseISODateLocal(endDate);
     return d ? formatDate(d, lang, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : '';
   }, [endDate, lang]);
+
+  useFocusEffect(useCallback(() => {
+    if (!editId) return;
+    getDoseNotes(90, editId).then(setDoseNotes).catch(() => {});
+  }, [editId]));
+
+  // Strengths printed in the bundled source for what was picked (or typed).
+  const strengthOptions = useMemo(
+    () => (picked ? picked.strengths : matchDrugName(name, lang === 'en' ? 'us' : 'mx')?.strengths ?? []),
+    [picked, name, lang],
+  );
+
+  const removeDoseNote = (n: DoseNote) => {
+    Alert.alert(t('doseNote.deleteTitle'), '', [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          try { await deleteDoseNote(n.id); setDoseNotes((prev) => prev.filter((x) => x.id !== n.id)); } catch { /* keep */ }
+        },
+      },
+    ]);
+  };
 
   const extendBy = (delta: number) => {
     tapLight();
@@ -286,13 +318,27 @@ export default function MedicationForm() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
         <Field label={t('medForm.name')}>
-          <TextInput accessibilityLabel={t('medForm.name')} style={styles.input} value={name} onChangeText={setName} placeholder={t('medForm.namePlaceholder')} placeholderTextColor={Colors.textTertiary} />
+          <DrugNameField
+            testID="med-name"
+            value={name}
+            onChangeText={(v) => { setName(v); setPicked(null); }}
+            onPick={(s) => {
+              const f = applySuggestion(s);
+              setPicked(s);
+              setName(f.name);
+              if (f.brand) setBrand(f.brand);
+              if (f.form) setForm(f.form);
+            }}
+            inputStyle={styles.input}
+            placeholder={t('medForm.namePlaceholder')}
+          />
         </Field>
         <Field label={t('medForm.brand')}>
           <TextInput accessibilityLabel={t('medForm.brand')} style={styles.input} value={brand} onChangeText={setBrand} placeholder={t('medForm.brand')} placeholderTextColor={Colors.textTertiary} />
         </Field>
         <Field label={t('medForm.dose')}>
-          <TextInput accessibilityLabel={t('medForm.dose')} style={styles.input} value={dose} onChangeText={setDose} placeholder={t('medForm.dosePlaceholder')} placeholderTextColor={Colors.textTertiary} />
+          <TextInput testID="med-dose" accessibilityLabel={t('medForm.dose')} style={styles.input} value={dose} onChangeText={setDose} placeholder={t('medForm.dosePlaceholder')} placeholderTextColor={Colors.textTertiary} />
+          <StrengthChips strengths={strengthOptions} value={dose} onPick={setDose} />
         </Field>
 
         <Field label={t('medForm.form')}>
@@ -523,6 +569,39 @@ export default function MedicationForm() {
           </View>
         ) : null}
 
+        {editId ? (
+          <View style={styles.detailSection}>
+            <Text style={styles.detailTitle}>{t('doseNote.section')}</Text>
+            {doseNotes.length === 0 ? (
+              <Text style={styles.detailHint}>{t('doseNote.none')}</Text>
+            ) : (
+              <View style={styles.logList}>
+                {doseNotes.slice(0, 10).map((n) => (
+                  <View key={n.id} style={styles.noteRow}>
+                    <Text style={[styles.logItem, styles.noteText]}>
+                      {formatDate(new Date(n.noted_at), lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      {' · '}
+                      {[...n.tags.map((tag) => t(`doseNote.tag_${tag}`)), n.note].filter(Boolean).join(', ')}
+                    </Text>
+                    <Pressable onPress={() => removeDoseNote(n)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('doseNote.deleteTitle')}>
+                      <Ionicons name="trash-outline" size={18} color={Colors.textTertiary} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
+            <Pressable
+              onPress={() => router.push({ pathname: '/dose-note', params: { medId: String(editId), name } })}
+              style={styles.addRow}
+              accessibilityRole="button"
+              accessibilityLabel={t('doseNote.add')}
+            >
+              <Ionicons name="create-outline" size={20} color={Colors.primary} />
+              <Text style={styles.addText}>{t('doseNote.add')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {error ? <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
 
         <Button label={t('medForm.save')} onPress={save} loading={saving} disabled={!name.trim() || loading} style={styles.save} />
@@ -582,6 +661,8 @@ function ChipRow({
 }
 
 const styles = StyleSheet.create({
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  noteText: { flex: 1 },
   container: { flex: 1, backgroundColor: Colors.background },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
   topTitle: { ...Typography.title3 },

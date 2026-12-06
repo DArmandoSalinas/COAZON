@@ -33,7 +33,7 @@ import { formatDate, parseServerDate } from '@/services/datetime';
 import { isLateNight } from '@/services/measuredAt';
 import { protocolSlotsForDay } from '@/services/bpProtocol';
 import { todaysSlots, wallClockFromScheduledFor, type DoseSlot } from '@/services/schedule';
-import { notifySuccess, tapMedium } from '@/services/haptics';
+import { notifySuccess, tapLight, tapMedium } from '@/services/haptics';
 import { displayWeight } from '@/services/healthMetrics';
 import { useHealthPrefs } from '@/services/useHealthPrefs';
 
@@ -353,6 +353,25 @@ export default function Today() {
                         {slot.name}{slot.dose ? ` · ${slot.dose}` : ''}
                       </Text>
                       {slot.isInjection ? <Text style={styles.doseSub}>{t('medForm.formInjection')}</Text> : null}
+                      {taken ? (
+                        <Pressable
+                          onPress={() => {
+                            tapLight();
+                            router.push({
+                              pathname: '/dose-note',
+                              params: { medId: String(slot.medId), name: slot.name, scheduledFor: `${localISODate()}T${slot.time}:00` },
+                            });
+                          }}
+                          hitSlop={8}
+                          style={styles.noteLink}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('doseNote.addFor', { name: slot.name })}
+                          testID={`dose-note-${slot.key}`}
+                        >
+                          <Ionicons name="create-outline" size={15} color={Colors.primary} />
+                          <Text style={styles.noteLinkText}>{t('doseNote.short')}</Text>
+                        </Pressable>
+                      ) : null}
                     </View>
                     <Ionicons
                       name={taken ? 'checkmark-circle' : 'ellipse-outline'}
@@ -508,6 +527,8 @@ export default function Today() {
 }
 
 const styles = StyleSheet.create({
+  noteLink: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, alignSelf: 'flex-start', minHeight: 28 },
+  noteLinkText: { ...Typography.footnote, color: Colors.primary, fontWeight: '600' },
   screen: { flex: 1, backgroundColor: Colors.background },
   scrollContent: { padding: Spacing.lg, paddingBottom: Spacing.xxl },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm, marginBottom: Spacing.md },

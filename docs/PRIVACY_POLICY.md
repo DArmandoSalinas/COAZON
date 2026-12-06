@@ -23,8 +23,16 @@ Según lo que usted ingrese:
   usted indique, alergias, nombre de su médico, hábito de tabaco.
 - Salud registrada por usted: medicamentos, tomas, mediciones (presión,
   frecuencia cardíaca, peso), estudios, citas, contactos de emergencia.
-- Opcional con IA: imagen de receta o texto que usted envíe para ayuda de
-  registro (procesado por un proveedor de IA; no se usa para diagnosticar).
+- Opcional con IA: imagen de una receta o de la caja de un medicamento, o texto
+  que usted envíe para ayuda de registro (procesado por un proveedor de IA; no se
+  usa para diagnosticar). La imagen no se guarda: solo se guardan los campos que
+  usted revisa y confirma.
+- Notas sobre tomas (1.1): lo que usted anote después de una toma (por ejemplo,
+  mareo) y texto libre opcional. Aparecen en su informe; no se envían a la IA ni
+  se muestran a familiares o cuidadores.
+- Sugerencias de nombres de medicamentos (1.1): vienen de una lista incluida en
+  la app (RxNorm de la NLM y el Compendio Nacional de Insumos para la Salud); al
+  escribir un nombre no se envía nada.
 - Técnico: token de sesión en el dispositivo (almacenamiento seguro).
 
 ## 3. Cómo usamos los datos / How we use data

@@ -18,8 +18,8 @@ The App Store Connect API (and EAS Metadata) cannot set App Privacy. Enter these
 | Health & Fitness → **Health** | blood pressure, heart rate, glucose, weight, medications and doses, conditions, allergies, limits, studies, appointments | Yes | No | App Functionality |
 | Health & Fitness → **Fitness** | **Do not select.** No activity or exercise data | n/a | n/a | n/a |
 | Sensitive Info → **Sensitive Info** | **Do not select** (no race, religion, etc.). Smoking status and sex are inside the profile and covered by Health | n/a | n/a | n/a |
-| User Content → **Photos or Videos** | prescription photo, sent for transcription only if the user turns AI on; not stored unless they save the reviewed fields | Yes | No | App Functionality |
-| User Content → **Other User Content** | free-text notes on readings, doses, appointments, studies; family sharing invites and approvals | Yes | No | App Functionality |
+| User Content → **Photos or Videos** | photo of a prescription or a medicine box (1.1), sent for transcription only if the user turns AI on. The image itself is never stored: only the fields the user reviews and confirms are saved | Yes | No | App Functionality |
+| User Content → **Other User Content** | free-text notes on readings, doses, appointments, studies; 1.1 dose notes (fixed tags such as dizziness plus optional text, `dose_notes`); family sharing invites and approvals | Yes | No | App Functionality |
 | Identifiers → **User ID** | internal account id and session id (`auth_sessions`) | Yes | No | App Functionality |
 | Other Data → **Other Data Types** | IP address and user-agent stored with each consent record as proof of consent (`consent_records.ip`, `user_agent`), and rate-limit counters | Yes | No | App Functionality (account security and proof of consent) |
 
@@ -38,6 +38,10 @@ Sentry is wired in code but **no DSN is set** (mobile `extra.sentryDsn` is empty
 ## Tracking
 
 **Tracking: No.** No ads, no data broker, no sharing for advertising. This matches `NSPrivacyTracking: false` and an empty tracking-domains list in `app.json`. Data goes only to processors: Railway (hosting and database), OpenAI (only if the user turns AI on and sends text or a photo), Expo/EAS Updates (app update checks, not linked to the user). Apple does not ask processors to be listed.
+
+## 1.1 changes (branch `1.1`, not in build 8)
+
+No new Apple data type is needed. Dose notes are health information the user types (already covered by Health and Other User Content). Medication-name suggestions come from a list bundled inside the app (RxNorm and the Mexican Compendio Nacional de Insumos), so typing a name sends nothing anywhere. The package photo follows the same path as the prescription photo. Dose notes are excluded from the AI summary payload and are not shown to family or caregivers.
 
 ## Review-time consistency checks
 
