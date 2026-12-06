@@ -183,3 +183,11 @@ describe('found on the English sample (live gpt-4o-mini)', () => {
     expect(scanNotice({ ai_available: false, medications: [] }, t)).toBe('scan.unavailable');
   });
 });
+
+it('keeps a release form printed after the ingredient (Metoprolol succinate ER)', () => {
+  const [m] = prepareForReview([
+    { name: 'Metoprolol succinate ER', brand: '', dose: '1 tablet', form: 'tablet', schedule_type: 'fixed_times', times: ['08:00'], course_type: 'continuous', notes: 'every morning', active_ingredient: 'Metoprolol succinate', strength: '25 mg', presentation: '', source_kind: 'prescription' } as any,
+  ], 'us');
+  expect(m.name).toBe('Metoprolol succinate ER');
+  expect(m.brand).toBe('');
+});
