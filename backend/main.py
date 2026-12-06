@@ -22,13 +22,21 @@ _SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
 if _SENTRY_DSN:
     try:
         import sentry_sdk
+        from sentry_sdk.integrations.fastapi import FastApiIntegration
+        from sentry_sdk.integrations.starlette import StarletteIntegration
 
         from log_scrub import sentry_init_options
 
         sentry_sdk.init(
             dsn=_SENTRY_DSN,
             environment=(os.getenv("COAZON_ENV") or "development").strip().lower(),
-            traces_sample_rate=0.1,
+            release=(os.getenv("GIT_COMMIT_SHA") or os.getenv("RAILWAY_GIT_COMMIT_SHA") or "").strip()[:12] or None,
+            traces_sample_rate=0.05,
+            # Route templates (/medications/{med_id}), not function names or concrete URLs.
+            integrations=[
+                StarletteIntegration(transaction_style="url"),
+                FastApiIntegration(transaction_style="url"),
+            ],
             **sentry_init_options(),  # send_default_pii=False, no locals, no bodies, scrubbed events
         )
     except Exception:  # noqa: BLE001

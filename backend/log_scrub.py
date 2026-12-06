@@ -84,42 +84,82 @@ def install_scrub_filter() -> None:
         named.addFilter(filt)
 
 
+_ALLOWED_TOP = {
+    "event_id", "timestamp", "start_timestamp", "platform", "level", "logger", "transaction",
+    "transaction_info", "release", "environment", "sdk", "type", "spans", "fingerprint",
+}
+_ALLOWED_FRAME = {"filename", "abs_path", "function", "module", "lineno", "colno", "in_app"}
+_ALLOWED_CONTEXTS = {"runtime", "trace"}
+_ALLOWED_TAGS = {"status_code", "handled", "mechanism", "runtime", "runtime.name", "release", "environment"}
+_MAX_MESSAGE = 200
+
+
+def _clean_exception(exc: dict) -> dict:
+    """Keep exception type, module, mechanism and code frames. The message text and frame variables
+    are dropped: they can echo request content (names of medicines, notes, readings)."""
+    values = exc.get("values")
+    out_values = []
+    for item in values if isinstance(values, list) else []:
+        if not isinstance(item, dict):
+            continue
+        clean: dict = {k: item[k] for k in ("type", "module", "mechanism") if k in item}
+        frames = (item.get("stacktrace") or {}).get("frames")
+        if isinstance(frames, list):
+            clean["stacktrace"] = {
+                "frames": [
+                    {k: f[k] for k in _ALLOWED_FRAME if k in f} for f in frames if isinstance(f, dict)
+                ]
+            }
+        out_values.append(clean)
+    return {"values": out_values}
+
+
 def sentry_before_send(event: dict, hint: dict | None = None) -> dict:
-    """Drop request bodies and the user block; scrub every free-text field. send_default_pii stays off."""
-    event.pop("request", None)
-    event.pop("user", None)
-    if "message" in event and isinstance(event["message"], str):
-        event["message"] = scrub(event["message"])
-    logentry = event.get("logentry")
-    if isinstance(logentry, dict):
-        event["logentry"] = scrub_obj(logentry)
-    extra = event.get("extra")
-    if isinstance(extra, dict):
-        event["extra"] = scrub_obj(extra)
-    # Exception messages can echo request content (e.g. a provider error quoting a prompt).
+    """Allow-list scrubber: an event leaves the server with only a stack trace (code locations),
+    the route template, status code, release and environment. Request data, headers, cookies,
+    user, breadcrumbs, locals, extras and exception message text are all dropped."""
+    out: dict = {k: v for k, v in event.items() if k in _ALLOWED_TOP}
     exc = event.get("exception")
-    values = exc.get("values") if isinstance(exc, dict) else None
-    if isinstance(values, list):
-        for item in values:
-            if isinstance(item, dict) and isinstance(item.get("value"), str):
-                item["value"] = scrub(item["value"])
-    crumbs = event.get("breadcrumbs")
-    crumb_values = crumbs.get("values") if isinstance(crumbs, dict) else crumbs
-    if isinstance(crumb_values, list):
-        for crumb in crumb_values:
-            if isinstance(crumb, dict):
-                if isinstance(crumb.get("message"), str):
-                    crumb["message"] = scrub(crumb["message"])
-                if isinstance(crumb.get("data"), dict):
-                    crumb["data"] = scrub_obj(crumb["data"])
-    return event
+    if isinstance(exc, dict):
+        out["exception"] = _clean_exception(exc)
+    # Free text that the app wrote itself (log message template, capture_message). Arguments are
+    # dropped, the template is scrubbed and cut.
+    message = event.get("message")
+    logentry = event.get("logentry")
+    if isinstance(logentry, dict) and isinstance(logentry.get("message"), str):
+        message = message or logentry["message"]
+    if isinstance(message, str) and message:
+        out["message"] = scrub(message)[:_MAX_MESSAGE]
+    contexts = event.get("contexts")
+    if isinstance(contexts, dict):
+        out["contexts"] = {k: v for k, v in contexts.items() if k in _ALLOWED_CONTEXTS}
+    tags = event.get("tags")
+    if isinstance(tags, dict):
+        out["tags"] = {k: str(v)[:64] for k, v in tags.items() if k in _ALLOWED_TAGS}
+    # A route template (/medications/{med_id}) is kept; a concrete URL path is not.
+    name = out.get("transaction")
+    if isinstance(name, str) and (name.startswith("http") or "?" in name):
+        out["transaction"] = "unknown-route"
+    return out
 
 
-def sentry_before_send_transaction(event: dict, hint: dict | None = None) -> dict:
-    """Performance traces keep timings, not request content (query strings, bodies, user)."""
-    event.pop("request", None)
-    event.pop("user", None)
-    return event
+def sentry_before_send_transaction(event: dict, hint: dict | None = None) -> dict | None:
+    """Performance traces keep route template and timings only: no request, user, query string or spans data."""
+    out = sentry_before_send(event, hint)
+    out["type"] = "transaction"
+    spans = out.get("spans")
+    if isinstance(spans, list):
+        out["spans"] = [
+            {k: sp[k] for k in ("span_id", "parent_span_id", "trace_id", "op", "start_timestamp", "timestamp") if k in sp}
+            for sp in spans
+            if isinstance(sp, dict)
+        ]
+    return out
+
+
+def sentry_before_breadcrumb(crumb: dict, hint: dict | None = None) -> dict | None:
+    """No breadcrumbs: SQL, HTTP URLs and log lines can carry health content."""
+    return None
 
 
 def sentry_init_options() -> dict:
@@ -127,7 +167,11 @@ def sentry_init_options() -> dict:
     return {
         "send_default_pii": False,  # health data: never attach user PII
         "include_local_variables": False,  # stack-frame variables can hold health values
+        "include_source_context": False,
         "max_request_body_size": "never",
+        "max_breadcrumbs": 0,
+        "server_name": "coazon-api",  # hide the container hostname
         "before_send": sentry_before_send,
         "before_send_transaction": sentry_before_send_transaction,
+        "before_breadcrumb": sentry_before_breadcrumb,
     }

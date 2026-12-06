@@ -82,15 +82,62 @@ def test_sentry_options_and_event_scrubbing():
     assert opts["send_default_pii"] is False
     assert opts["include_local_variables"] is False
     assert opts["max_request_body_size"] == "never"
+    assert opts["max_breadcrumbs"] == 0
+    assert opts["before_breadcrumb"]({"message": "x"}, None) is None
     event = {
-        "request": {"data": {"x": 1}},
-        "user": {"email": "a@b.com"},
-        "exception": {"values": [{"type": "ValueError", "value": "bad 185 mmHg for a@b.com"}]},
+        "event_id": "abc",
+        "level": "error",
+        "release": "3a1fbe2",
+        "environment": "production",
+        "transaction": "/medications/{med_id}",
+        "request": {
+            "data": {"name": "Metformina 850"},
+            "headers": {"Authorization": "Bearer abc.def", "Cookie": "s=1"},
+            "query_string": "q=130/80",
+            "url": "https://api/x?email=a@b.com",
+        },
+        "user": {"email": "a@b.com", "ip_address": "1.2.3.4"},
+        "server_name": "container-xyz",
+        "extra": {"notes": "mareo con Losartan"},
+        "tags": {"status_code": 500, "email": "a@b.com"},
+        "exception": {
+            "values": [
+                {
+                    "type": "ValueError",
+                    "value": "bad 185 mmHg for a@b.com Losartan",
+                    "stacktrace": {
+                        "frames": [
+                            {
+                                "filename": "routes/metrics.py",
+                                "function": "create",
+                                "lineno": 12,
+                                "vars": {"systolic": 185},
+                                "context_line": "x = 130/80",
+                            }
+                        ]
+                    },
+                }
+            ]
+        },
         "breadcrumbs": {"values": [{"message": "glucose: 250", "data": {"q": "130/80"}}]},
+        "logentry": {"message": "glucose: 250 for a@b.com", "params": ["Losartan"]},
     }
     out = opts["before_send"](event, None)
     text = json.dumps(out)
-    assert "request" not in out and "user" not in out
-    assert "a@b.com" not in text and "185" not in text and "130/80" not in text and "250" not in text
-    trace = opts["before_send_transaction"]({"request": {"query_string": "x"}, "user": {"id": 1}}, None)
+    for forbidden in ("request", "user", "breadcrumbs", "extra", "Authorization", "Cookie", "a@b.com",
+                      "185", "130/80", "250", "Losartan", "Metformina", "mareo", "container-xyz", "vars"):
+        assert forbidden not in text, forbidden
+    assert out["transaction"] == "/medications/{med_id}"
+    assert out["release"] == "3a1fbe2" and out["environment"] == "production"
+    assert out["exception"]["values"][0]["type"] == "ValueError"
+    assert out["exception"]["values"][0]["stacktrace"]["frames"][0]["function"] == "create"
+    assert out["tags"] == {"status_code": "500"}
+    trace = opts["before_send_transaction"](
+        {"request": {"query_string": "x"}, "user": {"id": 1}, "transaction": "https://x/y?z=1",
+         "spans": [{"span_id": "s", "op": "db", "description": "SELECT * FROM medications WHERE name='Losartan'"}]},
+        None,
+    )
     assert "request" not in trace and "user" not in trace
+    assert trace["transaction"] == "unknown-route"
+    assert "Losartan" not in json.dumps(trace) and "description" not in json.dumps(trace)
+
