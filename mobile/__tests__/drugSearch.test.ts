@@ -65,3 +65,18 @@ describe('suggestion helpers', () => {
     expect(matchDrugName('Metformina 850 mg')?.name).toBe('Metformina');
   });
 });
+
+describe('bundled list (real file)', () => {
+  it('keeps both forms when the Compendio lists "cápsula o tableta", so no form is pre-picked', () => {
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const real = require('../services/drugSearch');
+      real.setDrugDbForTests(null);
+      const m = real.matchDrugName('Enalapril', 'mx');
+      expect(m.forms).toEqual(expect.arrayContaining(['cápsula', 'tableta']));
+      expect(real.formFromSource(m.forms)).toBeNull();
+      const l = real.matchDrugName('Losartán', 'mx');
+      expect(real.formFromSource(l.forms)).toBe('tablet');
+    });
+  });
+});

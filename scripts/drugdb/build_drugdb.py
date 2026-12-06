@@ -118,10 +118,14 @@ def compendio(txt: Path):
                 break
             desc = l[:62]
             d = desc[19:].strip() if len(desc) > 19 else ""
+            d = re.sub(r"\s{2,}.*$", "", d)  # drop the "Indicaciones" column that can start inside the slice
             if d and d == d.upper() and any(w in d for w in FORM_WORDS):
-                f = re.sub(r"\s{2,}.*$", "", d.split(" O ")[0].strip().lower()).rstrip(". ")
-                f = re.sub(r"\s(al|de|con|en|para)$", "", f).replace("capsula", "cápsula").replace("suspension", "suspensión")
-                forms.add(f)
+                # "CÁPSULA O TABLETA" lists two forms; keep both (the app leaves the form unpicked then).
+                for part in re.sub(r"\s{2,}.*$", "", d.strip()).split(" O "):
+                    f = part.strip().lower().rstrip(". ")
+                    f = re.sub(r"\s(al|de|con|en|para)$", "", f).replace("capsula", "cápsula").replace("suspension", "suspensión")
+                    if f:
+                        forms.add(f)
             for m in re.finditer(r"(\d+(?:[.,]\d+)?)\s?(mg|µg|mcg|g|UI|U|mEq)\b", desc):
                 num = m.group(1).replace(",", ".")
                 num = re.sub(r"\.0+$", "", num)
