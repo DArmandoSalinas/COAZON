@@ -36,4 +36,4 @@ Anything that needs a new consent, a new processor, or a lawyer stays in the las
 | Push notices to caregivers | Notices are in-app only. A push would put another person's health event on a lock screen. Decide the wording and opt-in with counsel first. |
 | A second PDF path or email-to-doctor | The report share already exists. Sending it ourselves would be a new recipient. |
 | EU or UK availability | Out of scope for v1 (Diego, 5 Dec 2026): MX and US only. Needs representatives, restored policy sections and counsel first. |
-| Turning Sentry on | No DSN today. If it is turned on, confirm scrubbing and the DPA first. |
+| Turning Sentry on | Done 2026-12-06: API on, app from 1.1 (allow-list scrubbers, tests). Open: accept the Sentry DPA, turn on "Prevent Storing of IP Addresses", add an auth token as an EAS secret for source maps. |

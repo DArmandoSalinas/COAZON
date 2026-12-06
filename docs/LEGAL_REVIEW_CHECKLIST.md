@@ -12,7 +12,7 @@ Ordered by the harm if we get it wrong. Every item is open. Do not mark the prod
 8. **CPRA sensitive personal information.** Controls exist even if the business is under the threshold. Confirm whether a "limit the use of sensitive PI" link is required at launch.
 9. **LGPD (out of scope for v1).** Highlighted consent is the health checkbox. Confirm the Encarregado wording and ANPD detail.
 10. **Quebec Law 25 (out of scope for v1).** Privacy officer is a placeholder. A transfer assessment is not done. Do not treat Quebec as finished.
-11. **Processor agreements.** OpenAI, Railway, Sentry (off today), Vercel, ImprovMX. See DPA_REGISTER.md for the mechanism and URL of each (Railway DocuSign and ImprovMX countersignature are still unsigned; Vercel's DPA excludes the Hobby plan). Confirm OpenAI training is off for the API key we will use and whether Mexican and US state health-privacy laws need processor-contract terms beyond these DPAs.
+11. **Processor agreements.** OpenAI, Railway, Sentry (API on since 2026-12-06, app from 1.1; DPA not yet accepted), Vercel, ImprovMX. See DPA_REGISTER.md for the mechanism and URL of each (Railway DocuSign and ImprovMX countersignature are still unsigned; Vercel's DPA excludes the Hobby plan). Confirm OpenAI training is off for the API key we will use and whether Mexican and US state health-privacy laws need processor-contract terms beyond these DPAs.
 12. **Retention of the deletion receipt.** A hash and a timestamp, no health data. Confirm that keeping it is allowed.
 13. **Medical device boundary.** REGULATORY_POSITION.md. COFEPRIS, FDA general wellness / device software, EU MDR Rule 11, MHRA, ANVISA.
 14. **Liability cap and indemnities.** Terms are a draft. Do not ship the cap until counsel edits it.

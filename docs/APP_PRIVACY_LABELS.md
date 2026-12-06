@@ -33,7 +33,7 @@ Select **no** for: Financial Info, Location (country is typed by the user, never
 
 ## Diagnostics
 
-Sentry is wired in code but **no DSN is set** (mobile `extra.sentryDsn` is empty and Railway has no `SENTRY_DSN`), so no crash or performance data is collected today. Answer **No** for Crash Data, Performance Data and Other Diagnostic Data. If a DSN is turned on later (it is set up with `sendDefaultPii: false` and scrubbing), change to: Diagnostics → Crash Data and Performance Data → **not linked** → not tracking → App Functionality, and update the privacy policy and this file first.
+**Build 8 (1.0.0): answer No** for Crash Data, Performance Data and Other Diagnostic Data. Build 8 has no Sentry DSN, so the app sends nothing to Sentry. **From 1.1, before submitting 1.1:** the app sends crash reports to Sentry (release builds only). Answer **Yes** for Diagnostics → **Crash Data** → **not linked to the user** (no account id, no IP stored, no device identifier attached) → **not used for tracking** → purpose **App Functionality**. Do not select Performance Data (tracing is off in the app) or Other Diagnostic Data. Keep "Prevent Storing of IP Addresses" on in the Sentry project; if it is ever off, the IP address makes the data linkable and this answer must change. Update the published privacy policy with the 1.1 changes in `legal/drafts/1.1-privacy-changes.md` first.
 
 ## Tracking
 

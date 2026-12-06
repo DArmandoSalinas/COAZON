@@ -17,7 +17,9 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api-production-5ee0.up.railway.app",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
-        "EXPO_PUBLIC_LEGAL_BASE_URL": "https://coazon.app/legal/"
+        "EXPO_PUBLIC_LEGAL_BASE_URL": "https://coazon.app/legal/",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://7280424db4bb321e97952db1c5580a85@o4512556220416000.ingest.us.sentry.io/4512556222775296",
+        "EXPO_PUBLIC_APP_ENV": "preview"
       }
     },
     "production": {
@@ -26,7 +28,9 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api-production-5ee0.up.railway.app",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
-        "EXPO_PUBLIC_LEGAL_BASE_URL": "https://coazon.app/legal/"
+        "EXPO_PUBLIC_LEGAL_BASE_URL": "https://coazon.app/legal/",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://7280424db4bb321e97952db1c5580a85@o4512556220416000.ingest.us.sentry.io/4512556222775296",
+        "EXPO_PUBLIC_APP_ENV": "production"
       }
     }
   },

@@ -116,6 +116,9 @@ Rules:
 
 ## Sentry (crash reporting) — activation checklist
 
+Status 2026-12-06: org `coazon` (US). API: `SENTRY_DSN` set on Railway (done). App: DSN is in the `preview` and `production` profiles of `eas.json` (public identifier), active in 1.1 release builds only. Still open: accept the DPA, "Prevent Storing of IP Addresses", and (optional) `SENTRY_AUTH_TOKEN` as an EAS secret for source maps.
+
+
 Both sides ship **disabled by default** and are safe no-ops until configured:
 
 1. Create two Sentry projects (e.g. `coazon-mobile`, `coazon-api`).

@@ -13,7 +13,7 @@ Health & Fitness. Not Medical.
 | Email, name | Yes | No | App functionality |
 | Health (the logs they enter) | Yes | No | App functionality |
 | Photos (prescription, only if they use AI) | Yes, transient | No | App functionality |
-| Product interaction / crash data, if Sentry is on | Yes | No | App functionality. No health values in the event |
+| Crash data (Sentry; app 1.1 and later, not build 8) | Yes | No | App functionality. No health values in the event |
 | Purchases | Not collected in v1 | No | — |
 
 No tracking. No third-party advertising. No data used to track across apps.
