@@ -336,10 +336,20 @@ export default function Today() {
           <View style={styles.doseList}>
             {slots.map((slot) => {
               const taken = takenKeys.has(slot.key);
+              const openNote = () => {
+                tapLight();
+                router.push({
+                  pathname: '/dose-note',
+                  params: { medId: String(slot.medId), name: slot.name, scheduledFor: `${localISODate()}T${slot.time}:00` },
+                });
+              };
               return (
                 <Pressable
                   key={slot.key}
                   onPress={() => (taken ? undoTaken(slot) : markTaken(slot))}
+                  // The row is one VoiceOver element, so the nested "add a note" link is offered as an action.
+                  accessibilityActions={taken ? [{ name: 'addNote', label: t('doseNote.addFor', { name: slot.name }) }] : undefined}
+                  onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'addNote') openNote(); }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: taken }}
                   accessibilityHint={taken ? t('today.undoTaken') : t('medForm.markTaken')}
@@ -355,13 +365,7 @@ export default function Today() {
                       {slot.isInjection ? <Text style={styles.doseSub}>{t('medForm.formInjection')}</Text> : null}
                       {taken ? (
                         <Pressable
-                          onPress={() => {
-                            tapLight();
-                            router.push({
-                              pathname: '/dose-note',
-                              params: { medId: String(slot.medId), name: slot.name, scheduledFor: `${localISODate()}T${slot.time}:00` },
-                            });
-                          }}
+                          onPress={openNote}
                           hitSlop={8}
                           style={styles.noteLink}
                           accessibilityRole="button"
