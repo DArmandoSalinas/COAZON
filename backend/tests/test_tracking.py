@@ -159,6 +159,7 @@ def test_extraction_prompt_asks_for_label_fields_and_no_personal_data():
     for key in ("active_ingredient", "strength", "presentation", "source_kind"):
         assert key in text
     assert "datos personales" in text
+    assert "No traduzcas" in text
 
 
 def test_blank_enum_fields_from_the_model_get_safe_defaults():

@@ -160,6 +160,8 @@ _OCR_INSTRUCTIONS = (
     "quantity es ese número de unidades. "
     "Una caja sin indicaciones no tiene horario: deja times vacío, no lo inventes. "
     "Ignora y nunca copies datos personales (nombre del paciente o del médico, cédula, dirección, teléfono). "
+    "Escribe dose, presentation y notes en el MISMO idioma de la imagen: si está en inglés, en inglés "
+    "(ej. '1 tablet', 'box of 30 tablets', 'with breakfast'); si está en español, en español. No traduzcas. "
     "Si un dato no aparece, usa valores vacíos o null. No agregues medicamentos que no estén en la imagen."
 )
 
