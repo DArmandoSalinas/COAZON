@@ -140,7 +140,7 @@ function langSwitch(lang, t) {
 }
 
 function shot(lang, file, alt, eager = false) {
-  const b = `/assets/screens/${lang}-${file}`;
+  const b = `/assets/screens/v2/${lang}-${file}`;
   return `<img src="${b}-360.webp" srcset="${b}-360.webp 360w, ${b}-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" alt="${esc(alt)}" />`;
 }
 
@@ -388,7 +388,7 @@ for (const lang of LANGS) {
   }
   if (!COPY[lang].disclaimer.includes(lang === 'es' ? 'no es un dispositivo médico' : 'not a medical device')) errors.push(`${lang}: medical-device disclaimer missing`);
   for (const [f] of COPY[lang].shots) {
-    for (const w of [360, 720]) if (!existsSync(join(ROOT, `assets/screens/${lang}-${f}-${w}.webp`))) errors.push(`missing screenshot ${lang}-${f}-${w}.webp`);
+    for (const w of [360, 720]) if (!existsSync(join(ROOT, `assets/screens/v2/${lang}-${f}-${w}.webp`))) errors.push(`missing screenshot ${lang}-${f}-${w}.webp`);
   }
   if (!existsSync(join(ROOT, `assets/og/og-${lang}.jpg`))) errors.push(`missing assets/og/og-${lang}.jpg`);
 }

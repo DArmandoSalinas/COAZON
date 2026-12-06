@@ -15,7 +15,7 @@ const HEART = 'M32 56C32 56 6 41.5 6 23.5C6 14.9 12.9 8 21.5 8C26.3 8 30.6 10.4 
 
 const html = (lang) => {
   const t = COPY[lang];
-  const shot = (f) => `data:image/webp;base64,${b64(`assets/screens/${lang}-${f}-720.webp`)}`;
+  const shot = (f) => `data:image/webp;base64,${b64(`assets/screens/v2/${lang}-${f}-720.webp`)}`;
   return `<!doctype html><html><head><style>
   @font-face{font-family:F;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:500 650}
   *{box-sizing:border-box}body{margin:0;width:1200px;height:630px;overflow:hidden;background:#f4efe6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1a1d21;position:relative}
