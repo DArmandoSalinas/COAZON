@@ -159,3 +159,10 @@ describe('generic name on a box is not a brand (live gpt-4o-mini, caja-es)', () 
     expect(m.name).toBe('Losartán');
   });
 });
+
+it('clears a brand the model filled with the generic name', () => {
+  const [m] = prepareForReview([
+    { name: 'Losartán', brand: 'Losartán', dose: '1 tableta', form: 'tablet', schedule_type: 'daily', times: [], course_type: 'continuous', notes: '', active_ingredient: 'Losartán potásico', strength: '50 mg', presentation: '', source_kind: 'package' } as any,
+  ]);
+  expect(m.brand).toBe('');
+});

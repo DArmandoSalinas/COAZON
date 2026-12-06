@@ -114,12 +114,13 @@ export function prepareForReview(raw: ParsedMedication[], prefer: DrugSource = '
     if (ingredient) {
       name = match && match.kind === 'generic' ? match.name : ingredient.charAt(0).toUpperCase() + ingredient.slice(1);
       // "Losartán" read off a box whose ingredient is "Losartán potásico" is the generic name, not a brand.
-      const readIsGeneric =
-        fold(readName) === fold(ingredient)
-        || fold(ingredient).startsWith(`${fold(readName)} `)
-        || (match?.kind === 'generic' && fold(readName) === fold(match.name))
-        || matchDrugName(readName, prefer)?.kind === 'generic';
-      if (!brand && readName && !readIsGeneric) brand = readName;
+      const isGeneric = (label: string) =>
+        fold(label) === fold(ingredient)
+        || fold(ingredient).startsWith(`${fold(label)} `)
+        || (match?.kind === 'generic' && fold(label) === fold(match.name))
+        || matchDrugName(label, prefer)?.kind === 'generic';
+      if (!brand && readName && !isGeneric(readName)) brand = readName;
+      if (brand && isGeneric(brand)) brand = '';
     } else if (match && match.kind === 'brand' && match.ingredient) {
       name = match.ingredient;
       brand = brand || match.name;
