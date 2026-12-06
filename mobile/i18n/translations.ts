@@ -563,6 +563,9 @@ export const es = {
     bpMorningBody: 'Registra tu presión de la mañana (antes de medicamentos).',
     bpEveningBody: 'Registra tu presión de la noche (antes de dormir).',
     channelName: 'Recordatorios',
+    refillTitle: 'Quedan pocas dosis',
+    refillBody: 'Quedan {n} de {name}, según tus registros.',
+    refillBodyPrivate: 'Uno de tus medicamentos está por terminarse, según tus registros.',
   },
   scan: {
     title: 'Escanear receta',
@@ -1248,6 +1251,9 @@ export const en: typeof es = {
     bpMorningBody: 'Log your morning blood pressure (before medications).',
     bpEveningBody: 'Log your evening blood pressure (before bed).',
     channelName: 'Reminders',
+    refillTitle: 'Running low',
+    refillBody: '{n} left of {name}, based on your records.',
+    refillBodyPrivate: 'One of your medications is running low, based on your records.',
   },
   scan: {
     title: 'Scan prescription',

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { ApiError, createMetricEntry, getAiStatus, nlLog } from '@/services/api';
 import { friendlyError } from '@/services/errors';
+import { noteRecordSaved } from '@/services/reviewPrompt';
 import { parseMetricText, type NlMetricKey } from '@/services/nlMetric';
 import {
   defaultWhenState,
@@ -260,6 +261,8 @@ export default function MetricForm() {
       } else {
         notifySuccess();
         router.back();
+        // Only after a calm save: never right after an alert.
+        setTimeout(() => { void noteRecordSaved(); }, 800);
       }
     } catch (e) {
       setError(friendlyError(e, t, 'common.saveError'));

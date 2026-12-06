@@ -11,7 +11,7 @@ Anything that needs a new consent, a new processor, or a lawyer stays in the las
 | 1 | Welcome line says what the app is: a diary, reminders, and a summary. Done in the copy change next to this note. | Medium | Low | Low. Removes "heart care" wording. |
 | 2 | App Store screenshots at 1320×2868 and 1284×2778, ES and EN, with a demo account already past consent and limits. The booted iPhone 17 Pro captures 1206×2622, which is not a required size. | High for review | Medium | Low if the shots show logging, not a clinical judgment. |
 | 3 | Empty states on Today, medications, and metrics that name the next action in one sentence. Done 5 Dec (Today and metrics already had a button; medications copy now names the next step). | Medium | Low | Low |
-| 4 | Ask for an App Store review only after a person has saved a record and a reminder, using StoreKit. No new data leaves the phone beyond Apple, which is already the store. | Medium | Low | Low. Still a new native call, so it needs the EAS build. |
+| 4 | Ask for an App Store review only after a person has saved a record and a reminder, using StoreKit. No new data leaves the phone beyond Apple, which is already the store. Done 5 Dec for 1.1 (`services/reviewPrompt.ts`, `expo-store-review`): needs a medication with a reminder and records on 3 different days, never right after an alert, once per version, 120 days apart; device-only state wiped on sign-out. The module loads lazily, so the JS is a no-op on build 8. Ships with the next EAS build. | Medium | Low | Low. Still a new native call, so it needs the EAS build. |
 | 5 | Offline queue already exists. Show a quiet "se enviará cuando haya red" when a save is waiting, and clear it on logout (already cleared). Done 5 Dec for doses. | Medium | Low | Low |
 
 | 6 | Glucose and weight first-class: time-of-day contexts, kg/lb, BMI, choose what to track, fixed glucose safety thresholds, report sections. Done 5 Dec (Phase B in LAUNCH_REPORT). | High | Medium | Medium: thresholds wording is checklist item 17. |
@@ -25,6 +25,7 @@ Anything that needs a new consent, a new processor, or a lawyer stays in the las
 | Live Activity for the next dose, same name-hiding rule | Medium | High | Same |
 | Siri / App Intents to open "add a reading" | Medium | High | The shortcut must not speak a health value back |
 | Refill reminder based on the end date the person already entered | Medium | Medium | Copy stays a reminder, not a supply instruction |
+| Running-low notification for the "Avisar cuando queden / Warn when this many left" field. Done 5 Dec for 1.1 (`services/refill.ts`): local only, once per stock level at 10:00, name hidden by the same default as dose reminders, copy says "según tus registros / based on your records". | Medium | Low | Low |
 | Onboarding that is three screens: country and consent, limits, first reminder | Medium | Medium | Must not skip the consent checkboxes |
 
 ## Needs Diego or counsel — not built

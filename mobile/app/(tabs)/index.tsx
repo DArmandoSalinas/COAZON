@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { noteRecordSaved } from '@/services/reviewPrompt';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -170,6 +171,7 @@ export default function Today() {
               const saved = await recordDoseEventResilient({ medication_id: slot.medId, scheduled_for: scheduledFor, status: 'taken' });
               notifySuccess();
               if (!saved) await refreshQueued();
+              else setTimeout(() => { void noteRecordSaved(); }, 800);
             } catch {
               setTakenKeys((prev) => { const n = new Set(prev); n.delete(slot.key); return n; });
             }

@@ -8,6 +8,7 @@ import { apiPaths, getMedications, readCachedGet, type Medication } from '@/serv
 import { localISODate } from '@/services/dates';
 import { formatISODay } from '@/services/datetime';
 import { treatmentStatus } from '@/services/schedule';
+import { needsRefill, remainingUnits } from '@/services/refill';
 import { BrandTint, Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { tapLight } from '@/services/haptics';
 
@@ -26,18 +27,6 @@ function scheduleSummary(med: Medication, t: (k: string) => string): string {
   }
 }
 
-/** Estimated units left = starting quantity − doses taken. Descriptive only. */
-function remainingUnits(med: Medication): number | null {
-  if (med.quantity == null) return null;
-  return Math.max(0, med.quantity - (med.doses_taken ?? 0));
-}
-
-function needsRefill(med: Medication): boolean {
-  const left = remainingUnits(med);
-  if (left == null) return false;
-  const threshold = med.refill_threshold ?? 7;
-  return left <= threshold;
-}
 
 /** The next dose change that has not yet taken effect. */
 function upcomingDoseChange(med: Medication): { date: string; dose: string } | null {

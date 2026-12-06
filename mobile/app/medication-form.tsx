@@ -27,6 +27,7 @@ import {
   type ScheduleType,
 } from '@/services/api';
 import { friendlyError } from '@/services/errors';
+import { noteReminderSaved } from '@/services/reviewPrompt';
 import {
   syncMedicationReminders,
   syncTreatmentEndReminders,
@@ -229,6 +230,7 @@ export default function MedicationForm() {
       const meds = await getMedications();
       await syncMedicationReminders(meds, t);
       await syncTreatmentEndReminders(meds, t);
+      if (payload.times.length > 0 || payload.schedule_type === 'every_x_hours') void noteReminderSaved();
       notifySuccess();
       router.back();
     } catch (e) {

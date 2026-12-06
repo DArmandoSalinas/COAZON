@@ -113,6 +113,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { cancelAllReminders } = await import('@/services/notifications');
       await cancelAllReminders();
     } catch { /* ignore */ }
+    try {
+      const { clearReviewState } = await import('@/services/reviewPrompt');
+      await clearReviewState();
+    } catch { /* ignore */ }
     // Wipe cached health data + offline queue so the next account sees nothing.
     try {
       const { cacheClearAll } = await import('@/services/cache');

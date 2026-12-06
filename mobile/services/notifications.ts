@@ -24,6 +24,7 @@ import {
   type ScheduleMed,
 } from './schedule';
 import { recordDoseEventResilient } from './offlineQueue';
+import { planRefillReminders, REFILL_PREFIX, type RefillLog } from './refill';
 
 try {
   Notifications.setNotificationHandler({
@@ -51,6 +52,10 @@ export interface ReminderMed {
   is_injection?: boolean;
   course_type?: string;
   end_date?: string | null;
+  quantity?: number | null;
+  doses_taken?: number | null;
+  refill_threshold?: number | null;
+  archived?: boolean;
 }
 
 const MED_PREFIX = 'coazon-med';
@@ -112,6 +117,7 @@ async function cancelAllCoazon(): Promise<void> {
   await cancelByPrefix(MED_PREFIX);
   await cancelByPrefix(METRIC_PREFIX);
   await cancelByPrefix(END_PREFIX);
+  await cancelByPrefix(REFILL_PREFIX);
 }
 
 async function schedulePlanned(item: PlannedReminder): Promise<void> {
@@ -271,6 +277,28 @@ function planTreatmentEndReminders(
   return out;
 }
 
+// --- Refill ("running low") reminders ----------------------------------------
+
+const REFILL_LOG_KEY = 'coazon.refillNotified';
+
+async function readRefillLog(): Promise<RefillLog> {
+  try {
+    const raw = await SecureStore.getItemAsync(REFILL_LOG_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeRefillLog(log: RefillLog): Promise<void> {
+  try {
+    await SecureStore.setItemAsync(REFILL_LOG_KEY, JSON.stringify(log));
+  } catch (e) {
+    captureException(e, { area: 'notifications.refillLog.save' });
+  }
+}
+
 // --- Unified refresh ---------------------------------------------------------
 
 let _lastMeds: ReminderMed[] = [];
@@ -329,8 +357,18 @@ export async function refreshReminderWindow(meds?: ReminderMed[], t?: Translator
     );
     const measurePlans = planMeasurementReminders(measurePrefs, translator, now);
 
+    const refill = planRefillReminders(_lastMeds, await readRefillLog(), {
+      now,
+      title: translator ? translator('notif.refillTitle') : 'Quedan pocas dosis',
+      bodyFor: (med, left) => {
+        if (hideNames) return translator ? translator('notif.refillBodyPrivate') : 'Uno de tus medicamentos está por terminarse, según tus registros.';
+        return translator ? translator('notif.refillBody', { n: left, name: med.name }) : `Quedan ${left} de ${med.name}, según tus registros.`;
+      },
+    });
+    await writeRefillLog(refill.log);
+
     const selected = selectWithinBudget(
-      [...dosePlans, ...endPlans, ...measurePlans],
+      [...dosePlans, ...endPlans, ...refill.plans, ...measurePlans],
       IOS_NOTIFICATION_BUDGET,
     );
 
@@ -402,7 +440,7 @@ export async function syncTreatmentEndReminders(meds: TreatmentMed[], t?: Transl
 
 /** Device-only reminder settings. Cleared when the account is deleted. */
 export async function clearLocalReminderPrefs(): Promise<void> {
-  for (const key of [MEASURE_PREF_KEY, END_PREFS_KEY, 'coazon.notif.hideMedNames']) {
+  for (const key of [MEASURE_PREF_KEY, END_PREFS_KEY, REFILL_LOG_KEY, 'coazon.notif.hideMedNames']) {
     try { await SecureStore.deleteItemAsync(key); } catch { /* ignore */ }
   }
 }
