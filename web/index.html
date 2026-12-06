@@ -13,7 +13,7 @@
   <meta name="color-scheme" content="light" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="preload" href="/assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=4df89f0aee" />
+  <link rel="stylesheet" href="/styles.css?v=2a98124d24" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png" />
@@ -46,8 +46,9 @@
       <span class="wordmark">COAZON</span>
     </a>
     <nav class="nav" aria-label="Secciones">
-      <a href="#funciones">Funciones</a>
+      <a href="#por-que">Por qué</a>
       <a href="#pantallas">Pantallas</a>
+      <a href="#version-1-1">Versión 1.1</a>
       <a href="#familia">Familia</a>
       <a href="#privacidad">Privacidad</a>
       <a href="#preguntas">Preguntas</a>
@@ -65,7 +66,7 @@
       <div class="hero-copy">
         <p class="eyebrow">Para iPhone · México y Estados Unidos</p>
         <h1 id="hero-title">Tu diario de salud, en orden.</h1>
-        <p class="lede">Presión, glucosa, peso y medicamentos en un solo diario. Recordatorios a tiempo y un resumen claro para tu consulta.</p>
+        <p class="lede">Presión, glucosa, peso y medicamentos en un solo diario. Recordatorios que suenan en tu teléfono aunque no haya internet, y un PDF claro para tu médico.</p>
         <ul class="points"><li>Gratis</li><li>Sin anuncios</li><li>No vendemos tus datos</li></ul>
         <div class="hero-actions">
           <p class="store store--soon"><span class="store-dot" aria-hidden="true"></span><span><small>Pronto en el</small><strong>App Store</strong></span></p>
@@ -74,7 +75,7 @@
         <p class="disclaimer">COAZON no diagnostica, no prescribe y no es un dispositivo médico.</p>
       </div>
       <figure class="hero-visual">
-        <div class="phone"><img src="/assets/screens/v2/es-01-hoy-360.webp" srcset="/assets/screens/v2/es-01-hoy-360.webp 360w, /assets/screens/v2/es-01-hoy-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" fetchpriority="high" decoding="async" alt="Pantalla Hoy de COAZON con los recordatorios de medicamentos del día" /></div>
+        <div class="phone"><picture><source type="image/avif" srcset="/assets/screens/v3/es-today-360.avif 360w, /assets/screens/v3/es-today-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/es-today-360.webp" srcset="/assets/screens/v3/es-today-360.webp 360w, /assets/screens/v3/es-today-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" fetchpriority="high" decoding="async" alt="Pantalla Hoy de COAZON con los recordatorios de medicamentos del día" /></picture></div>
         <div class="note note--reminder" aria-hidden="true">
           <p class="note-kicker">Recordatorio</p>
           <p class="note-value">Es hora de tu dosis</p>
@@ -88,6 +89,25 @@
         <figcaption>Captura real con una cuenta de demostración.</figcaption>
       </figure>
     </section>
+    <section class="section" id="por-que" aria-labelledby="why-title">
+      <div class="section-head">
+        <p class="eyebrow">Por qué COAZON</p>
+        <h2 id="why-title">Hecho para cuidarte, no para venderte.</h2>
+        <p class="section-lede">Lo que lo hace distinto, dicho tal cual.</p>
+      </div>
+      <ul class="why">
+        <li><h3>Sin anuncios</h3><p>Ni banners ni patrocinios dentro de la app.</p></li>
+        <li><h3>No vendemos tus datos</h3><p>Ni los usamos para anuncios. No hay rastreo publicitario.</p></li>
+        <li><h3>Recordatorios en tu teléfono</h3><p>Se programan en el iPhone. No dependen de internet ni de una IA para sonar.</p></li>
+        <li><h3>IA opcional</h3><p>Viene apagada. Todo se puede escribir a mano, y si la IA no responde, sigues sin ella.</p></li>
+        <li><h3>Las fotos no se guardan</h3><p>La foto de una receta o caja se lee y se descarta. Solo se guarda lo que tú apruebas.</p></li>
+        <li><h3>Español e inglés</h3><p>Toda la app en los dos idiomas, para ti y para quien te acompaña.</p></li>
+        <li><h3>México y Estados Unidos</h3><p>Hecho para los dos países, con sus avisos de privacidad.</p></li>
+        <li><h3>Familia, con tu aprobación</h3><p>Nadie ve nada hasta que tú apruebas a la persona y eliges qué ve.</p></li>
+        <li><h3>Un PDF para tu médico</h3><p>Tus mediciones y tomas en un reporte listo para la consulta.</p></li>
+        <li><h3>Sitio sin cookies</h3><p>Esta página no usa cookies ni analítica.</p></li>
+      </ul>
+    </section>
     <section class="section" id="funciones" aria-labelledby="feat-title">
       <div class="section-head">
         <p class="eyebrow">Qué puedes hacer</p>
@@ -100,14 +120,14 @@
         <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M12 3.5 5 6.3v5.4c0 4.4 3 7.6 7 8.8 4-1.2 7-4.4 7-8.8V6.3Z"/><path d="m9 12 2.1 2.1L15.2 10"/></svg><h3>Tus límites, tus alertas</h3><p>Cada medición se compara con los límites que configuraste con tu médico. Una glucosa muy baja o muy alta muestra además un aviso fijo de seguridad. Son reglas fijas: ninguna IA decide una alerta.</p></li>
         <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20Z"/><path d="M14 3.5V8h4"/><path d="M9.5 12.5h5M9.5 16h5"/></svg><h3>Resumen para tu médico</h3><p>Tus mediciones y tomas de las últimas semanas en un reporte PDF, listo para la consulta. Tú decides con quién lo compartes.</p></li>
         <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M15.6 14.6c2.6-.3 4.6 1.4 5 4.4"/></svg><h3>Compartir con tu familia</h3><p>Opcional. Invita a un familiar o cuidador a ver tus tomas, mediciones o alertas. Tú eliges qué ve, solo puede consultar y le quitas el acceso cuando quieras.</p></li>
-        <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M12 3.5 13.7 9 19 10.7 13.7 12.4 12 18l-1.7-5.6L5 10.7 10.3 9Z"/><path d="M18.5 3.5v3M17 5h3"/></svg><h3>IA opcional</h3><p>Lee una receta con IA solo si tú la enciendes, y revisas cada dato antes de guardarlo. La app funciona completa sin ella.</p></li>
+        <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M12 3.5 13.7 9 19 10.7 13.7 12.4 12 18l-1.7-5.6L5 10.7 10.3 9Z"/><path d="M18.5 3.5v3M17 5h3"/></svg><h3>IA opcional</h3><p>Si tú la enciendes, la IA lee una receta y tú revisas cada dato antes de guardarlo. La app funciona completa sin ella.</p></li>
       </ul>
     </section>
     <section class="section" id="pantallas" aria-labelledby="shots-title">
       <div class="section-head section-head--row">
         <div>
           <p class="eyebrow">Así se ve</p>
-          <h2 id="shots-title">La app, pantalla por pantalla.</h2>
+          <h2 id="shots-title">Lo que ya hace hoy.</h2>
         </div>
         <div class="gallery-nav" hidden>
           <button type="button" class="round" data-dir="-1" aria-label="Pantalla anterior"><span aria-hidden="true">←</span></button>
@@ -115,15 +135,27 @@
         </div>
       </div>
       <ul class="gallery" aria-label="Capturas de la app" tabindex="0">
-        <li><figure><img src="/assets/screens/v2/es-01-hoy-360.webp" srcset="/assets/screens/v2/es-01-hoy-360.webp 360w, /assets/screens/v2/es-01-hoy-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Hoy de COAZON" /><figcaption>Recordatorios de tus medicamentos</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/es-02-medicinas-360.webp" srcset="/assets/screens/v2/es-02-medicinas-360.webp 360w, /assets/screens/v2/es-02-medicinas-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Medicinas de COAZON" /><figcaption>Tus medicamentos y horarios, en un solo lugar</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/es-03-metricas-360.webp" srcset="/assets/screens/v2/es-03-metricas-360.webp 360w, /assets/screens/v2/es-03-metricas-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Métricas de COAZON" /><figcaption>Registra presión, frecuencia cardíaca, glucosa y peso</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/es-05-registro-360.webp" srcset="/assets/screens/v2/es-05-registro-360.webp 360w, /assets/screens/v2/es-05-registro-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Registrar medición de COAZON" /><figcaption>Anota cada medición y revísala antes de guardar</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/es-06-limites-360.webp" srcset="/assets/screens/v2/es-06-limites-360.webp 360w, /assets/screens/v2/es-06-limites-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Mis límites de COAZON" /><figcaption>Revisa los límites que te indicó tu médico</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/es-04-reporte-360.webp" srcset="/assets/screens/v2/es-04-reporte-360.webp 360w, /assets/screens/v2/es-04-reporte-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Reporte de COAZON" /><figcaption>Un resumen de tus registros para la consulta</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/es-07-privacidad-360.webp" srcset="/assets/screens/v2/es-07-privacidad-360.webp 360w, /assets/screens/v2/es-07-privacidad-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Privacidad y datos de COAZON" /><figcaption>No vendemos tus datos ni los usamos para anuncios</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/es-bp-360.avif 360w, /assets/screens/v3/es-bp-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/es-bp-360.webp" srcset="/assets/screens/v3/es-bp-360.webp 360w, /assets/screens/v3/es-bp-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Métricas de COAZON con la presión arterial" /></picture><figcaption>Presión arterial y su tendencia</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/es-glucose-360.avif 360w, /assets/screens/v3/es-glucose-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/es-glucose-360.webp" srcset="/assets/screens/v3/es-glucose-360.webp 360w, /assets/screens/v3/es-glucose-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Métricas de COAZON con la glucosa" /></picture><figcaption>Glucosa con el momento del día</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/es-weight-360.avif 360w, /assets/screens/v3/es-weight-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/es-weight-360.webp" srcset="/assets/screens/v3/es-weight-360.webp 360w, /assets/screens/v3/es-weight-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Métricas de COAZON con el peso" /></picture><figcaption>Peso en kg o lb</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/es-report-360.avif 360w, /assets/screens/v3/es-report-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/es-report-360.webp" srcset="/assets/screens/v3/es-report-360.webp 360w, /assets/screens/v3/es-report-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Reporte de COAZON" /></picture><figcaption>El resumen que exportas en PDF para tu médico</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/es-share-360.avif 360w, /assets/screens/v3/es-share-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/es-share-360.webp" srcset="/assets/screens/v3/es-share-360.webp 360w, /assets/screens/v3/es-share-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Compartir con familia de COAZON con un código de invitación" /></picture><figcaption>Familia: código de un solo uso y tu aprobación</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/es-privacy-360.avif 360w, /assets/screens/v3/es-privacy-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/es-privacy-360.webp" srcset="/assets/screens/v3/es-privacy-360.webp 360w, /assets/screens/v3/es-privacy-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Privacidad y datos de COAZON" /></picture><figcaption>IA, notificaciones y tus datos, bajo tu control</figcaption></figure></li>
       </ul>
       <p class="disclaimer">Capturas reales con una cuenta de demostración. Los nombres y valores son de ejemplo.</p>
+    </section>
+    <section class="section soon" id="version-1-1" aria-labelledby="soon-title">
+      <div class="section-head">
+        <p class="eyebrow">Lo que viene</p>
+        <h2 id="soon-title">Registrar medicamentos, más fácil.</h2>
+        <p class="section-lede">Estas funciones están terminadas y en pruebas. Aún no están en la versión del App Store.</p>
+      </div>
+      <ul class="soon-list">
+        <li class="soon-item"><div class="soon-shot"><picture><source type="image/avif" srcset="/assets/screens/v3/es-scan-360.avif 360w, /assets/screens/v3/es-scan-720.avif 720w" sizes="(max-width: 600px) 60vw, 240px" /><img src="/assets/screens/v3/es-scan-360.webp" srcset="/assets/screens/v3/es-scan-360.webp 360w, /assets/screens/v3/es-scan-720.webp 720w" sizes="(max-width: 600px) 60vw, 240px" width="360" height="782" loading="lazy" decoding="async" alt="Revisión de un medicamento leído de una foto en COAZON" /></picture></div><div class="soon-copy"><p class="badge-soon">Llega en la versión 1.1</p><h3>Foto de la receta o la caja</h3><p>Toma una foto y la IA propone nombre, dosis y horario. Revisas cada dato y nada se guarda hasta que tú apruebas. La foto no se guarda. Sin IA, lo escribes a mano.</p></div></li>
+        <li class="soon-item"><div class="soon-shot"><picture><source type="image/avif" srcset="/assets/screens/v3/es-add-360.avif 360w, /assets/screens/v3/es-add-720.avif 720w" sizes="(max-width: 600px) 60vw, 240px" /><img src="/assets/screens/v3/es-add-360.webp" srcset="/assets/screens/v3/es-add-360.webp 360w, /assets/screens/v3/es-add-720.webp 720w" sizes="(max-width: 600px) 60vw, 240px" width="360" height="782" loading="lazy" decoding="async" alt="Sugerencias de medicamentos al escribir en COAZON" /></picture></div><div class="soon-copy"><p class="badge-soon">Llega en la versión 1.1</p><h3>Sugerencias al escribir</h3><p>Al escribir el nombre aparecen sugerencias del Compendio Nacional de Insumos (México) y de RxNorm (Estados Unidos), con sus concentraciones. Funcionan sin internet, y siempre puedes escribir cualquier nombre.</p></div></li>
+        <li class="soon-item"><div class="soon-shot"><picture><source type="image/avif" srcset="/assets/screens/v3/es-meds-360.avif 360w, /assets/screens/v3/es-meds-720.avif 720w" sizes="(max-width: 600px) 60vw, 240px" /><img src="/assets/screens/v3/es-meds-360.webp" srcset="/assets/screens/v3/es-meds-360.webp 360w, /assets/screens/v3/es-meds-720.webp 720w" sizes="(max-width: 600px) 60vw, 240px" width="360" height="782" loading="lazy" decoding="async" alt="Medicamentos en COAZON con las tomas de 30 días" /></picture></div><div class="soon-copy"><p class="badge-soon">Llega en la versión 1.1</p><h3>Tus tomas de 30 días y aviso de reposición</h3><p>Cada medicamento muestra cuántas tomas marcaste en los últimos 30 días. Y si llevas la cuenta de tu caja, la app te avisa cuando quedan pocas.</p></div></li>
+        <li class="soon-item"><div class="soon-shot"><picture><source type="image/avif" srcset="/assets/screens/v3/es-note-360.avif 360w, /assets/screens/v3/es-note-720.avif 720w" sizes="(max-width: 600px) 60vw, 240px" /><img src="/assets/screens/v3/es-note-360.webp" srcset="/assets/screens/v3/es-note-360.webp 360w, /assets/screens/v3/es-note-720.webp 720w" sizes="(max-width: 600px) 60vw, 240px" width="360" height="782" loading="lazy" decoding="async" alt="Pantalla Anotar algo de COAZON" /></picture></div><div class="soon-copy"><p class="badge-soon">Llega en la versión 1.1</p><h3>Notas en tus tomas</h3><p>Anota cómo te sentiste, como mareo o dolor de cabeza, con tus palabras. Aparecen en tu reporte para que lo platiques con tu médico. COAZON no las interpreta.</p></div></li>
+      </ul>
     </section>
     <section class="section" id="como" aria-labelledby="how-title">
       <div class="section-head">
@@ -160,7 +192,7 @@
         </div>
         <ul class="checks">
           <li>No vendemos datos ni los usamos para anuncios. No hay rastreo publicitario.</li>
-          <li>La IA es opcional. Una foto de receta no se guarda, salvo que tú guardes los datos después de revisarlos.</li>
+          <li>La IA es opcional y viene apagada. La foto de una receta no se guarda: solo los datos que tú revisas y apruebas.</li>
           <li>Puedes exportar un archivo con tu información o eliminar tu cuenta desde la app.</li>
           <li>Si cambia un documento legal, la app te lo vuelve a pedir antes de seguir.</li>
           <li>Este sitio no usa cookies ni analítica. Solo recuerda tu idioma en tu navegador.</li>

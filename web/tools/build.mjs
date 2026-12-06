@@ -142,10 +142,12 @@ function langSwitch(lang, t) {
       </nav>`;
 }
 
-function shot(lang, file, alt, eager = false) {
-  const b = `/assets/screens/v2/${lang}-${file}`;
-  return `<img src="${b}-360.webp" srcset="${b}-360.webp 360w, ${b}-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" alt="${esc(alt)}" />`;
+// Real simulator captures, made by tools/shots.py: AVIF first, WebP fallback, fixed size.
+function shot(lang, key, alt, eager = false, sizes = '(max-width: 600px) 72vw, 260px') {
+  const b = `/assets/screens/v3/${lang}-${key}`;
+  return `<picture><source type="image/avif" srcset="${b}-360.avif 360w, ${b}-720.avif 720w" sizes="${sizes}" /><img src="${b}-360.webp" srcset="${b}-360.webp 360w, ${b}-720.webp 720w" sizes="${sizes}" width="360" height="782" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" alt="${esc(alt)}" /></picture>`;
 }
+const SHOT_KEYS = (t) => ['today', ...t.shots.map(([k]) => k), ...t.soonItems.map(([k]) => k)];
 
 function page(lang) {
   const t = COPY[lang];
@@ -153,8 +155,9 @@ function page(lang) {
   const header = `<header class="topbar">
     ${brand(lang)}
     <nav class="nav" aria-label="${esc(t.navLabel)}">
-      <a href="#funciones">${esc(t.navFeatures)}</a>
+      <a href="#por-que">${esc(t.navWhy)}</a>
       <a href="#pantallas">${esc(t.navScreens)}</a>
+      <a href="#version-1-1">${esc(t.navSoon)}</a>
       <a href="#familia">${esc(t.navFamily)}</a>
       <a href="#privacidad">${esc(t.navPrivacy)}</a>
       <a href="#preguntas">${esc(t.navFaq)}</a>
@@ -178,7 +181,7 @@ function page(lang) {
         <p class="disclaimer">${esc(t.disclaimer)}</p>
       </div>
       <figure class="hero-visual">
-        <div class="phone">${shot(lang, t.shots[0][0], t.heroShotAlt, true)}</div>
+        <div class="phone">${shot(lang, 'today', t.heroShotAlt, true)}</div>
         <div class="note note--reminder" aria-hidden="true">
           <p class="note-kicker">${esc(t.noteKicker)}</p>
           <p class="note-value">${esc(t.noteValue)}</p>
@@ -191,6 +194,28 @@ function page(lang) {
         </div>
         <figcaption>${esc(t.heroShotCaption)}</figcaption>
       </figure>
+    </section>`;
+
+  const why = `<section class="section" id="por-que" aria-labelledby="why-title">
+      <div class="section-head">
+        <p class="eyebrow">${esc(t.whyEyebrow)}</p>
+        <h2 id="why-title">${esc(t.whyTitle)}</h2>
+        <p class="section-lede">${esc(t.whyLede)}</p>
+      </div>
+      <ul class="why">
+        ${t.why.map(([h, p]) => `<li><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join('\n        ')}
+      </ul>
+    </section>`;
+
+  const soon = `<section class="section soon" id="version-1-1" aria-labelledby="soon-title">
+      <div class="section-head">
+        <p class="eyebrow">${esc(t.soonEyebrow)}</p>
+        <h2 id="soon-title">${esc(t.soonTitle)}</h2>
+        <p class="section-lede">${esc(t.soonLede)}</p>
+      </div>
+      <ul class="soon-list">
+        ${t.soonItems.map(([k, h, p, alt]) => `<li class="soon-item"><div class="soon-shot">${shot(lang, k, alt, false, '(max-width: 600px) 60vw, 240px')}</div><div class="soon-copy"><p class="badge-soon">${esc(t.soonBadge)}</p><h3>${esc(h)}</h3><p>${esc(p)}</p></div></li>`).join('\n        ')}
+      </ul>
     </section>`;
 
   const features = `<section class="section" id="funciones" aria-labelledby="feat-title">
@@ -309,8 +334,10 @@ function page(lang) {
   ${header}
   <main id="contenido">
     ${hero}
+    ${why}
     ${features}
     ${screens}
+    ${soon}
     ${how}
     ${family}
     ${privacy}
@@ -390,9 +417,11 @@ for (const lang of LANGS) {
     if (text.includes(banned)) errors.push(`${lang}: banned phrase "${banned}"`);
   }
   if (!COPY[lang].disclaimer.includes(lang === 'es' ? 'no es un dispositivo médico' : 'not a medical device')) errors.push(`${lang}: medical-device disclaimer missing`);
-  for (const [f] of COPY[lang].shots) {
-    for (const w of [360, 720]) if (!existsSync(join(ROOT, `assets/screens/v2/${lang}-${f}-${w}.webp`))) errors.push(`missing screenshot ${lang}-${f}-${w}.webp`);
+  for (const k of SHOT_KEYS(COPY[lang])) {
+    for (const w of [360, 720]) for (const ext of ['avif', 'webp']) if (!existsSync(join(ROOT, `assets/screens/v3/${lang}-${k}-${w}.${ext}`))) errors.push(`missing screenshot ${lang}-${k}-${w}.${ext}`);
   }
+  // Everything labeled as coming in 1.1 must say so.
+  if (!/1\.1/.test(COPY[lang].soonBadge)) errors.push(`${lang}: soonBadge must name version 1.1`);
   if (!existsSync(join(ROOT, `assets/og/og-${lang}.jpg`))) errors.push(`missing assets/og/og-${lang}.jpg`);
 }
 if (APP_STORE_ID !== null && !LIVE) errors.push('APP_STORE_ID must be null or a numeric string');

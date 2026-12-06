@@ -13,7 +13,7 @@
   <meta name="color-scheme" content="light" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="preload" href="/assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=4df89f0aee" />
+  <link rel="stylesheet" href="/styles.css?v=2a98124d24" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png" />
@@ -46,8 +46,9 @@
       <span class="wordmark">COAZON</span>
     </a>
     <nav class="nav" aria-label="Sections">
-      <a href="#funciones">Features</a>
+      <a href="#por-que">Why</a>
       <a href="#pantallas">Screens</a>
+      <a href="#version-1-1">Version 1.1</a>
       <a href="#familia">Family</a>
       <a href="#privacidad">Privacy</a>
       <a href="#preguntas">Questions</a>
@@ -65,7 +66,7 @@
       <div class="hero-copy">
         <p class="eyebrow">For iPhone · Mexico and the United States</p>
         <h1 id="hero-title">Your health diary, in order.</h1>
-        <p class="lede">Blood pressure, glucose, weight, and medications in one diary. Timely reminders and a clear summary for your doctor visit.</p>
+        <p class="lede">Blood pressure, glucose, weight, and medications in one diary. Reminders that ring on your phone even without internet, and a clear PDF for your doctor.</p>
         <ul class="points"><li>Free</li><li>No ads</li><li>We do not sell your data</li></ul>
         <div class="hero-actions">
           <p class="store store--soon"><span class="store-dot" aria-hidden="true"></span><span><small>Coming soon to the</small><strong>App Store</strong></span></p>
@@ -74,7 +75,7 @@
         <p class="disclaimer">COAZON does not diagnose, does not prescribe, and is not a medical device.</p>
       </div>
       <figure class="hero-visual">
-        <div class="phone"><img src="/assets/screens/v2/en-01-today-360.webp" srcset="/assets/screens/v2/en-01-today-360.webp 360w, /assets/screens/v2/en-01-today-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" fetchpriority="high" decoding="async" alt="COAZON Today screen with the day’s medication reminders" /></div>
+        <div class="phone"><picture><source type="image/avif" srcset="/assets/screens/v3/en-today-360.avif 360w, /assets/screens/v3/en-today-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/en-today-360.webp" srcset="/assets/screens/v3/en-today-360.webp 360w, /assets/screens/v3/en-today-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" fetchpriority="high" decoding="async" alt="COAZON Today screen with the day’s medication reminders" /></picture></div>
         <div class="note note--reminder" aria-hidden="true">
           <p class="note-kicker">Reminder</p>
           <p class="note-value">Time for your dose</p>
@@ -88,6 +89,25 @@
         <figcaption>Real capture from a demo account.</figcaption>
       </figure>
     </section>
+    <section class="section" id="por-que" aria-labelledby="why-title">
+      <div class="section-head">
+        <p class="eyebrow">Why COAZON</p>
+        <h2 id="why-title">Built to look after you, not to sell to you.</h2>
+        <p class="section-lede">What makes it different, stated plainly.</p>
+      </div>
+      <ul class="why">
+        <li><h3>No ads</h3><p>No banners or sponsors inside the app.</p></li>
+        <li><h3>We do not sell your data</h3><p>Or use it for ads. There is no ad tracking.</p></li>
+        <li><h3>Reminders on your phone</h3><p>They are scheduled on the iPhone. They do not need internet or AI to ring.</p></li>
+        <li><h3>Optional AI</h3><p>It starts off. You can type everything by hand, and if the AI does not answer, you carry on without it.</p></li>
+        <li><h3>Photos are not stored</h3><p>A photo of a prescription or box is read and discarded. Only what you approve is saved.</p></li>
+        <li><h3>Spanish and English</h3><p>The whole app in both languages, for you and for whoever helps you.</p></li>
+        <li><h3>Mexico and the United States</h3><p>Built for both countries, with their privacy notices.</p></li>
+        <li><h3>Family, with your approval</h3><p>Nobody sees anything until you approve the person and choose what they see.</p></li>
+        <li><h3>A PDF for your doctor</h3><p>Your readings and doses in a report ready for the visit.</p></li>
+        <li><h3>A site with no cookies</h3><p>This page uses no cookies and no analytics.</p></li>
+      </ul>
+    </section>
     <section class="section" id="funciones" aria-labelledby="feat-title">
       <div class="section-head">
         <p class="eyebrow">What you can do</p>
@@ -100,14 +120,14 @@
         <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M12 3.5 5 6.3v5.4c0 4.4 3 7.6 7 8.8 4-1.2 7-4.4 7-8.8V6.3Z"/><path d="m9 12 2.1 2.1L15.2 10"/></svg><h3>Your limits, your alerts</h3><p>Each reading is compared with the limits you set with your doctor. A very low or very high glucose also shows a fixed safety message. Fixed rules: no AI decides an alert.</p></li>
         <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20Z"/><path d="M14 3.5V8h4"/><path d="M9.5 12.5h5M9.5 16h5"/></svg><h3>A summary for your doctor</h3><p>Your readings and doses from recent weeks in a PDF report, ready for the visit. You choose who sees it.</p></li>
         <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M15.6 14.6c2.6-.3 4.6 1.4 5 4.4"/></svg><h3>Family sharing</h3><p>Optional. Invite a family member or caregiver to see your doses, readings, or alerts. You choose what they see, they can only view, and you remove access anytime.</p></li>
-        <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M12 3.5 13.7 9 19 10.7 13.7 12.4 12 18l-1.7-5.6L5 10.7 10.3 9Z"/><path d="M18.5 3.5v3M17 5h3"/></svg><h3>Optional AI</h3><p>Reads a prescription with AI only if you turn it on, and you review every field before saving. The app works fully without it.</p></li>
+        <li class="card"><svg class="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M12 3.5 13.7 9 19 10.7 13.7 12.4 12 18l-1.7-5.6L5 10.7 10.3 9Z"/><path d="M18.5 3.5v3M17 5h3"/></svg><h3>Optional AI</h3><p>If you turn it on, AI reads a prescription and you review every field before saving. The app works fully without it.</p></li>
       </ul>
     </section>
     <section class="section" id="pantallas" aria-labelledby="shots-title">
       <div class="section-head section-head--row">
         <div>
           <p class="eyebrow">See it</p>
-          <h2 id="shots-title">The app, screen by screen.</h2>
+          <h2 id="shots-title">What it does today.</h2>
         </div>
         <div class="gallery-nav" hidden>
           <button type="button" class="round" data-dir="-1" aria-label="Previous screen"><span aria-hidden="true">←</span></button>
@@ -115,15 +135,27 @@
         </div>
       </div>
       <ul class="gallery" aria-label="App screenshots" tabindex="0">
-        <li><figure><img src="/assets/screens/v2/en-01-today-360.webp" srcset="/assets/screens/v2/en-01-today-360.webp 360w, /assets/screens/v2/en-01-today-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Today screen" /><figcaption>Reminders for your medications</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/en-02-medications-360.webp" srcset="/assets/screens/v2/en-02-medications-360.webp 360w, /assets/screens/v2/en-02-medications-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Medications screen" /><figcaption>Your medications and schedules in one place</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/en-03-metrics-360.webp" srcset="/assets/screens/v2/en-03-metrics-360.webp 360w, /assets/screens/v2/en-03-metrics-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Metrics screen" /><figcaption>Log blood pressure, heart rate, glucose, and weight</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/en-05-log-360.webp" srcset="/assets/screens/v2/en-05-log-360.webp 360w, /assets/screens/v2/en-05-log-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Log a reading screen" /><figcaption>Log each reading and review it before saving</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/en-06-limits-360.webp" srcset="/assets/screens/v2/en-06-limits-360.webp 360w, /assets/screens/v2/en-06-limits-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON My limits screen" /><figcaption>Review the limits your doctor gave you</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/en-04-report-360.webp" srcset="/assets/screens/v2/en-04-report-360.webp 360w, /assets/screens/v2/en-04-report-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Report screen" /><figcaption>A summary of your records for your doctor visit</figcaption></figure></li>
-        <li><figure><img src="/assets/screens/v2/en-07-privacy-360.webp" srcset="/assets/screens/v2/en-07-privacy-360.webp 360w, /assets/screens/v2/en-07-privacy-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Privacy and data screen" /><figcaption>We do not sell your data or use it for ads</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/en-bp-360.avif 360w, /assets/screens/v3/en-bp-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/en-bp-360.webp" srcset="/assets/screens/v3/en-bp-360.webp 360w, /assets/screens/v3/en-bp-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Metrics showing blood pressure" /></picture><figcaption>Blood pressure and its trend</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/en-glucose-360.avif 360w, /assets/screens/v3/en-glucose-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/en-glucose-360.webp" srcset="/assets/screens/v3/en-glucose-360.webp 360w, /assets/screens/v3/en-glucose-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Metrics showing glucose" /></picture><figcaption>Glucose with the time of day</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/en-weight-360.avif 360w, /assets/screens/v3/en-weight-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/en-weight-360.webp" srcset="/assets/screens/v3/en-weight-360.webp 360w, /assets/screens/v3/en-weight-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Metrics showing weight" /></picture><figcaption>Weight in kg or lb</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/en-report-360.avif 360w, /assets/screens/v3/en-report-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/en-report-360.webp" srcset="/assets/screens/v3/en-report-360.webp 360w, /assets/screens/v3/en-report-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Report screen" /></picture><figcaption>The summary you export as a PDF for your doctor</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/en-share-360.avif 360w, /assets/screens/v3/en-share-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/en-share-360.webp" srcset="/assets/screens/v3/en-share-360.webp 360w, /assets/screens/v3/en-share-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Share with family screen with an invite code" /></picture><figcaption>Family: a one-time code and your approval</figcaption></figure></li>
+        <li><figure><picture><source type="image/avif" srcset="/assets/screens/v3/en-privacy-360.avif 360w, /assets/screens/v3/en-privacy-720.avif 720w" sizes="(max-width: 600px) 72vw, 260px" /><img src="/assets/screens/v3/en-privacy-360.webp" srcset="/assets/screens/v3/en-privacy-360.webp 360w, /assets/screens/v3/en-privacy-720.webp 720w" sizes="(max-width: 600px) 72vw, 260px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Privacy and data screen" /></picture><figcaption>AI, notifications, and your data, under your control</figcaption></figure></li>
       </ul>
       <p class="disclaimer">Real captures from a demo account. Names and values are examples.</p>
+    </section>
+    <section class="section soon" id="version-1-1" aria-labelledby="soon-title">
+      <div class="section-head">
+        <p class="eyebrow">What is next</p>
+        <h2 id="soon-title">Logging medications, made easier.</h2>
+        <p class="section-lede">These features are built and in testing. They are not in the App Store version yet.</p>
+      </div>
+      <ul class="soon-list">
+        <li class="soon-item"><div class="soon-shot"><picture><source type="image/avif" srcset="/assets/screens/v3/en-scan-360.avif 360w, /assets/screens/v3/en-scan-720.avif 720w" sizes="(max-width: 600px) 60vw, 240px" /><img src="/assets/screens/v3/en-scan-360.webp" srcset="/assets/screens/v3/en-scan-360.webp 360w, /assets/screens/v3/en-scan-720.webp 720w" sizes="(max-width: 600px) 60vw, 240px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON reviewing a medication read from a photo" /></picture></div><div class="soon-copy"><p class="badge-soon">Coming in 1.1</p><h3>Photo of the prescription or box</h3><p>Take a photo and AI suggests the name, dose, and schedule. You check every field, and nothing is saved until you approve it. The photo is not stored. Without AI, you type it in.</p></div></li>
+        <li class="soon-item"><div class="soon-shot"><picture><source type="image/avif" srcset="/assets/screens/v3/en-add-360.avif 360w, /assets/screens/v3/en-add-720.avif 720w" sizes="(max-width: 600px) 60vw, 240px" /><img src="/assets/screens/v3/en-add-360.webp" srcset="/assets/screens/v3/en-add-360.webp 360w, /assets/screens/v3/en-add-720.webp 720w" sizes="(max-width: 600px) 60vw, 240px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON medication suggestions while typing" /></picture></div><div class="soon-copy"><p class="badge-soon">Coming in 1.1</p><h3>Suggestions as you type</h3><p>As you type a name, suggestions come from RxNorm (United States) and Mexico’s Compendio Nacional de Insumos, with their strengths. They work offline, and you can always type any name.</p></div></li>
+        <li class="soon-item"><div class="soon-shot"><picture><source type="image/avif" srcset="/assets/screens/v3/en-meds-360.avif 360w, /assets/screens/v3/en-meds-720.avif 720w" sizes="(max-width: 600px) 60vw, 240px" /><img src="/assets/screens/v3/en-meds-360.webp" srcset="/assets/screens/v3/en-meds-360.webp 360w, /assets/screens/v3/en-meds-720.webp 720w" sizes="(max-width: 600px) 60vw, 240px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON medications with 30-day dose counts" /></picture></div><div class="soon-copy"><p class="badge-soon">Coming in 1.1</p><h3>Your 30-day doses and a refill warning</h3><p>Each medication shows how many doses you marked in the last 30 days. If you track the count in your box, the app warns you when it runs low.</p></div></li>
+        <li class="soon-item"><div class="soon-shot"><picture><source type="image/avif" srcset="/assets/screens/v3/en-note-360.avif 360w, /assets/screens/v3/en-note-720.avif 720w" sizes="(max-width: 600px) 60vw, 240px" /><img src="/assets/screens/v3/en-note-360.webp" srcset="/assets/screens/v3/en-note-360.webp 360w, /assets/screens/v3/en-note-720.webp 720w" sizes="(max-width: 600px) 60vw, 240px" width="360" height="782" loading="lazy" decoding="async" alt="COAZON Add a note screen" /></picture></div><div class="soon-copy"><p class="badge-soon">Coming in 1.1</p><h3>Notes on your doses</h3><p>Write how you felt, like dizziness or a headache, in your own words. Notes appear in your report so you can bring them up with your doctor. COAZON does not interpret them.</p></div></li>
+      </ul>
     </section>
     <section class="section" id="como" aria-labelledby="how-title">
       <div class="section-head">
@@ -160,7 +192,7 @@
         </div>
         <ul class="checks">
           <li>We do not sell data or use it for ads. There is no ad tracking.</li>
-          <li>AI is optional. A prescription photo is not kept unless you save the fields after you review them.</li>
+          <li>AI is optional and starts off. A prescription photo is not stored: only the fields you review and approve.</li>
           <li>You can export a file of your information or delete your account in the app.</li>
           <li>If a legal document changes, the app asks again before you continue.</li>
           <li>This site uses no cookies and no analytics. It only remembers your language in your browser.</li>
