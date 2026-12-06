@@ -113,7 +113,10 @@ export async function noteRecordSaved(now: Date = new Date()): Promise<boolean> 
   try {
     const state = withDay(await load(), now);
     const version = appVersion();
-    if (!shouldAskForReview(state, { now, appVersion: version })) {
+    // Development builds only: EXPO_PUBLIC_QA_REVIEW_PROMPT=1 skips the day/version/interval rules so the
+    // real StoreKit sheet can be checked on a simulator. Release builds ignore it (__DEV__ is false).
+    const qaForce = typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_QA_REVIEW_PROMPT === '1';
+    if (!qaForce && !shouldAskForReview(state, { now, appVersion: version })) {
       await save(state);
       return false;
     }
