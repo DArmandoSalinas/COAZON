@@ -129,7 +129,7 @@ export default function More() {
                 onPress={() => {
                   tapLight();
                   void (async () => {
-                    await setChoice(opt);
+                    await setChoice(opt, { explicit: true });
                     if (opt === 'en' || opt === 'es') {
                       await updatePreferences({ language: opt }).catch(() => {});
                     }

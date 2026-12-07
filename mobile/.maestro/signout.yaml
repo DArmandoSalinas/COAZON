@@ -8,4 +8,4 @@ name: Sign out from More (with the confirmation alert)
 # The alert repeats the label three times; tap its right-hand (destructive) button.
 - waitForAnimationToEnd
 - tapOn: { point: "67%,55%" }
-- extendedWaitUntil: { visible: "Welcome to COAZON|Bienvenido a COAZON", timeout: 10000 }
+- extendedWaitUntil: { visible: "^Español$|Welcome to COAZON|Bienvenido a COAZON", timeout: 10000 }

@@ -3,6 +3,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { ConsentBox } from '@/components/ConsentBox';
 import { COUNTRIES } from '@/constants/countries';
 import { useAuth } from '@/context/AuthContext';
+import { useProfile } from '@/context/ProfileContext';
+import { reconsentVisible } from '@/services/languagePicker';
 import { useLang } from '@/i18n';
 import { ApiError, exportAccount, postConsent } from '@/services/api';
 import { Share } from 'react-native';
@@ -22,8 +24,11 @@ const DOC_LABEL: Record<string, 'launch.terms' | 'launch.health' | 'launch.consu
 const BUNDLE: Record<string, string> = { privacy_policy: 'terms', terms: 'terms' };
 
 export function ReconsentModal() {
-  const { gate } = useAuth();
-  const visible = !!gate && !gate.consentOk;
+  const { gate, state } = useAuth();
+  const { hasProfile } = useProfile();
+  const { confirmed } = useLang();
+  // The language picker comes first: no consent text until a language is chosen.
+  const visible = reconsentVisible({ confirmed, authState: state, gate, hasProfile });
   // Mount the form only while it is needed, so checkboxes and the typed
   // password never carry over to the next account on this device.
   if (!visible) return null;

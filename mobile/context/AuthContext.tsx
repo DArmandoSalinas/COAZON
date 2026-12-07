@@ -75,14 +75,14 @@ function gateFromMe(me: Me): ConsentGate {
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const { setChoice } = useLang();
+  const { applyAccountLanguage, resetLanguage } = useLang();
   const [state, setState] = useState<AuthState>('loading');
   const [gate, setGate] = useState<ConsentGate | null>(null);
 
   const applyAccountLang = useCallback(async (language?: string | null) => {
     const next = langFromAccount(language);
-    if (next) await setChoice(next);
-  }, [setChoice]);
+    if (next) await applyAccountLanguage(next);
+  }, [applyAccountLanguage]);
 
   const refreshGate = useCallback(async () => {
     const me = await getMe();
@@ -126,10 +126,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { clearDoseEventQueue } = await import('@/services/offlineQueue');
       await clearDoseEventQueue();
     } catch { /* ignore */ }
-    await setChoice('system');
+    await resetLanguage();
     setGate(null);
     setState('unauthenticated');
-  }, [setChoice]);
+  }, [resetLanguage]);
 
   useEffect(() => {
     let cancelled = false;

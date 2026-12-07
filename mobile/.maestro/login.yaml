@@ -1,6 +1,9 @@
 appId: host.exp.Exponent
 name: Sign in with EMAIL / PASSWORD
 ---
+# 1.1: the language picker is the first screen until a language is chosen.
+- extendedWaitUntil: { visible: "^Español$|Welcome to COAZON|Bienvenido a COAZON", timeout: 20000 }
+- tapOn: { text: "^Español$", optional: true }
 - extendedWaitUntil: { visible: "Welcome to COAZON|Bienvenido a COAZON", timeout: 20000 }
 - tapOn: "Email|Correo electrónico"
 - inputText: ${EMAIL}

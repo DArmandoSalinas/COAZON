@@ -15,6 +15,7 @@ import {
 } from '@expo-google-fonts/source-sans-3';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ReconsentModal } from '@/components/ReconsentModal';
+import { LanguageGate } from '@/components/LanguageGate';
 import { ProfileProvider, useProfile } from '@/context/ProfileContext';
 import { LanguageProvider, useLang } from '@/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -60,11 +61,12 @@ function RouteGuard() {
   // Keep the server's copy of the app language current, so alarm messages,
   // the report and AI answers come back in the language shown in the app.
   useEffect(() => {
-    if (state !== 'authenticated' || syncedLang.current === lang) return;
+    // Wait for the account (gate) so the device language never overwrites the saved one.
+    if (state !== 'authenticated' || !gate || syncedLang.current === lang) return;
     updatePreferences({ language: lang })
       .then(() => { syncedLang.current = lang; })
       .catch(() => { /* retried on the next change or launch */ });
-  }, [state, lang]);
+  }, [state, lang, gate]);
   const navState = useRootNavigationState();
   const navReady = !!navState?.key;
   const [checkPhase, setCheckPhase] = useState<'idle' | 'checking' | 'error'>('idle');
@@ -206,6 +208,7 @@ function RootLayout() {
             <ProfileProvider>
               <RouteGuard />
               <ReconsentModal />
+              <LanguageGate />
               <StatusBar style="dark" />
               <Stack
                 screenOptions={{
