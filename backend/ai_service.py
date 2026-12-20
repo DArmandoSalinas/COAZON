@@ -19,7 +19,42 @@ from typing import Any
 
 log = logging.getLogger("coazon.ai")
 
-_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+# Official replacement for gpt-4o-mini and gpt-4o (API shutdown 14 Jan 2027).
+DEFAULT_OPENAI_MODEL = "gpt-6-luna"
+
+# gpt-4o-mini ran as a non-reasoning chat model. GPT-6 Luna defaults to
+# reasoning_effort=medium, which rejects temperature. "none" keeps the previous
+# effective effort so JSON OCR, summaries, and the existing temperatures stay valid.
+_REASONING_EFFORT = "none"
+
+
+def openai_model() -> str:
+    """Text model for summaries, questions, and natural-language logging."""
+    return (os.getenv("OPENAI_MODEL") or "").strip() or DEFAULT_OPENAI_MODEL
+
+
+def openai_vision_model() -> str:
+    """Vision model for prescription photos. Falls back to OPENAI_MODEL."""
+    return (os.getenv("OPENAI_VISION_MODEL") or "").strip() or openai_model()
+
+
+def _completion_request(
+    *,
+    model: str,
+    temperature: float,
+    messages: list,
+    json_object: bool = False,
+) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "store": False,  # do not keep the response as OpenAI application state
+        "temperature": temperature,
+        "reasoning_effort": _REASONING_EFFORT,
+        "messages": messages,
+    }
+    if json_object:
+        kwargs["response_format"] = {"type": "json_object"}
+    return kwargs
 
 _CONSULT = "Consulta a tu médico."
 
@@ -159,20 +194,21 @@ def parse_prescription(image_base64: str) -> list[dict[str, Any]]:
     client = _client()
     data_url = image_base64 if image_base64.startswith("data:") else f"data:image/jpeg;base64,{image_base64}"
     resp = client.chat.completions.create(
-        model=_MODEL,
-        store=False,  # do not keep the response as OpenAI application state
-        temperature=0,
-        response_format={"type": "json_object"},
-        messages=[
-            {"role": "system", "content": _GUARDRAILS + " " + _OCR_INSTRUCTIONS},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "Extrae los medicamentos de esta receta."},
-                    {"type": "image_url", "image_url": {"url": data_url}},
-                ],
-            },
-        ],
+        **_completion_request(
+            model=openai_vision_model(),
+            temperature=0,
+            json_object=True,
+            messages=[
+                {"role": "system", "content": _GUARDRAILS + " " + _OCR_INSTRUCTIONS},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "Extrae los medicamentos de esta receta."},
+                        {"type": "image_url", "image_url": {"url": data_url}},
+                    ],
+                },
+            ],
+        )
     )
     data = _safe_json(resp.choices[0].message.content or "{}")
     meds = data.get("medications", [])
@@ -317,14 +353,15 @@ def parse_nl_log(text: str, hint: str | None = None) -> dict[str, Any]:
 
     client = _client()
     resp = client.chat.completions.create(
-        model=_MODEL,
-        store=False,  # do not keep the response as OpenAI application state
-        temperature=0,
-        response_format={"type": "json_object"},
-        messages=[
-            {"role": "system", "content": _GUARDRAILS + " " + _NL_INSTRUCTIONS},
-            {"role": "user", "content": redact_contact_details(text)},
-        ],
+        **_completion_request(
+            model=openai_model(),
+            temperature=0,
+            json_object=True,
+            messages=[
+                {"role": "system", "content": _GUARDRAILS + " " + _NL_INSTRUCTIONS},
+                {"role": "user", "content": redact_contact_details(text)},
+            ],
+        )
     )
     data = _safe_json(resp.choices[0].message.content or "{}")
     if not data.get("understood") and local:
@@ -337,20 +374,21 @@ def parse_nl_log(text: str, hint: str | None = None) -> dict[str, Any]:
 def summarize_report(report_json: str) -> str:
     client = _client()
     resp = client.chat.completions.create(
-        model=_MODEL,
-        store=False,  # do not keep the response as OpenAI application state
-        temperature=0.2,
-        messages=[
-            {
-                "role": "system",
-                "content": _GUARDRAILS + _LOGGING_GUARD + (
-                    " Escribe un resumen breve, descriptivo y factual (2-4 frases) de los datos para llevar "
-                    "a la consulta. Describe tendencias observadas SIN recomendar cambios ni interpretar clínicamente. "
-                    "Si el diario está incompleto, esa debe ser una de las frases."
-                ),
-            },
-            {"role": "user", "content": f"Datos del periodo (JSON):\n{report_json}"},
-        ],
+        **_completion_request(
+            model=openai_model(),
+            temperature=0.2,
+            messages=[
+                {
+                    "role": "system",
+                    "content": _GUARDRAILS + _LOGGING_GUARD + (
+                        " Escribe un resumen breve, descriptivo y factual (2-4 frases) de los datos para llevar "
+                        "a la consulta. Describe tendencias observadas SIN recomendar cambios ni interpretar clínicamente. "
+                        "Si el diario está incompleto, esa debe ser una de las frases."
+                    ),
+                },
+                {"role": "user", "content": f"Datos del periodo (JSON):\n{report_json}"},
+            ],
+        )
     )
     text = (resp.choices[0].message.content or "").strip()
     text = filter_ai_output(text)
@@ -364,19 +402,20 @@ def summarize_report(report_json: str) -> str:
 def answer_question(question: str) -> str:
     client = _client()
     resp = client.chat.completions.create(
-        model=_MODEL,
-        store=False,  # do not keep the response as OpenAI application state
-        temperature=0.2,
-        messages=[
-            {
-                "role": "system",
-                "content": _GUARDRAILS + (
-                    " Responde de forma general y educativa preguntas sobre para qué sirven los medicamentos "
-                    "o qué significan términos, en máximo 4 frases. No des dosis ni indicaciones personales."
-                ),
-            },
-            {"role": "user", "content": redact_contact_details(question)},
-        ],
+        **_completion_request(
+            model=openai_model(),
+            temperature=0.2,
+            messages=[
+                {
+                    "role": "system",
+                    "content": _GUARDRAILS + (
+                        " Responde de forma general y educativa preguntas sobre para qué sirven los medicamentos "
+                        "o qué significan términos, en máximo 4 frases. No des dosis ni indicaciones personales."
+                    ),
+                },
+                {"role": "user", "content": redact_contact_details(question)},
+            ],
+        )
     )
     text = (resp.choices[0].message.content or "").strip()
     text = filter_ai_output(text)
