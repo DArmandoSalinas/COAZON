@@ -21,6 +21,8 @@ Project is linked from `backend/` via the Railway CLI (`railway status`).
    | `ALLOWED_ORIGINS` | web origins only; native apps don't send `Origin`, so this can stay minimal |
    | `LOG_LEVEL` | `INFO` |
    | `OPENAI_API_KEY` | optional — leave unset to run without AI (app fully works manually) |
+   | `OPENAI_MODEL` | optional — default `gpt-6-luna` (replaces `gpt-4o-mini` / `gpt-4o`, API shutdown 14 Jan 2027). Used for summaries, questions, and natural-language logging |
+   | `OPENAI_VISION_MODEL` | optional — prescription photo reading. Unset uses `OPENAI_MODEL`, then `gpt-6-luna` |
    | `TRUSTED_PROXY_COUNT` | `1` (Railway's proxy) |
    | `LAUNCH_COUNTRIES` | unset (default `MX,US`). Outer gate: any other country is closed regardless of the variables below |
    | `EU_REPRESENTATIVE` | unset. EU is out of scope for v1 |
